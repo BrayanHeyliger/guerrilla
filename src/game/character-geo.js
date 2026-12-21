@@ -801,8 +801,8 @@ export const TANK = { center: new V3(0, 0.848, -0.176), tilt: -0.1, r: 0.066, h:
 // tee torso: y → half-width a, half-depth b, superellipse n, centre z
 const TEE = {
   y: [0.60, 0.64, 0.698, 0.72, 0.76, 0.80, 0.84, 0.875, 0.905, 0.93, 0.95, 0.968, 0.982, 0.992, 0.998],
-  a: [0.134, 0.132, 0.118, 0.114, 0.108, 0.107, 0.112, 0.118, 0.122, 0.125, 0.123, 0.108, 0.085, 0.064, 0.05],
-  b: [0.101, 0.099, 0.086, 0.084, 0.081, 0.082, 0.086, 0.088, 0.086, 0.08, 0.072, 0.064, 0.057, 0.051, 0.046],
+  a: [0.142, 0.14, 0.13, 0.126, 0.12, 0.12, 0.126, 0.133, 0.138, 0.14, 0.137, 0.116, 0.088, 0.064, 0.05],
+  b: [0.108, 0.106, 0.096, 0.094, 0.09, 0.09, 0.094, 0.096, 0.094, 0.086, 0.076, 0.066, 0.057, 0.051, 0.046],
   n: [2.3, 2.3, 2.3, 2.3, 2.35, 2.4, 2.5, 2.6, 2.7, 2.9, 3.0, 2.7, 2.4, 2.2, 2.0],
   zc: [-0.012, -0.012, -0.012, -0.012, -0.012, -0.012, -0.011, -0.011, -0.011, -0.012, -0.012, -0.012, -0.011, -0.009, -0.007],
 };
@@ -902,7 +902,7 @@ function addTee(B) {
     const fwd = new V3().crossVectors(d, side).normalize().multiplyScalar(sx);
     const L = 0.37, S0 = -0.035, nTh = 20;
     const ss = densitySamples(22, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
-    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0505, 0.0405, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
+    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.056, 0.05, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
     const ctr = (x) => sh.clone().addScaledVector(d, x).addScaledVector(side, 0.005 * sstep(0.012, S0, x));
     const ring = (c, r) => { const row = []; for (let i = 0; i < nTh; i++) { const th = (i / nTh) * TAU; row.push(c.clone().addScaledVector(side, r * Math.cos(th)).addScaledVector(fwd, r * 0.93 * Math.sin(th))); } return row; };
     const rows = ss.map((x) => ring(ctr(x), rad(x)));
@@ -931,7 +931,7 @@ function addShorts(B) {
     const an = R['foot' + s].clone(); an.y = 0.118;
     const dA = kn.clone().sub(hp).normalize(), dB = an.clone().sub(kn).normalize();
     const lenA = kn.distanceTo(hp), lenB = an.distanceTo(kn);
-    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.0555, 0.0535, 0.0585, 0.066, 0.0735, 0.0745], y);
+    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.074, 0.07, 0.074, 0.08, 0.087, 0.088], y);
     const at = (t) => (t <= lenA ? hp.clone().addScaledVector(dA, t) : kn.clone().addScaledVector(dB, t - lenA));
     const frame = (t) => { const d = t <= lenA ? dA : dB; const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize(); const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize(); return { side, fwd }; };
     const ring = (t, dr = 0) => { const c0 = at(t); c0.x += sx * 0.002; const { side, fwd } = frame(t); const r = rY(c0.y) + dr; const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c0.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };

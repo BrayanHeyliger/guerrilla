@@ -485,8 +485,8 @@ export class Character {
     };
     this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.985;
     // GUERRILLA: human proportions: smaller head, taller body
-    this.bones.head.scale.setScalar(0.54);
-    this.model.scale.setScalar(1.2);
+    this.bones.head.scale.setScalar(0.47);
+    this.model.scale.setScalar(1.26);
     this._addFaceGear(this.style.acc, this.style.accCol);
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
@@ -768,10 +768,10 @@ export class Character {
     if (acc === 'shades') {
       const lens = new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
       const frame = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.4 });
-      const lg = new THREE.BoxGeometry(0.078, 0.056, 0.014);
+      const lg = new THREE.BoxGeometry(0.06, 0.04, 0.012);
       for (const sx of [1, -1]) {
         const a = 0.34 * sx;
-        const m = new THREE.Mesh(lg, lens); m.position.set(0.075 * sx, 0.024, 0.172 * Math.cos(0.4) + 0.016); m.rotation.y = sx * 0.3; g.add(m);
+        const m = new THREE.Mesh(lg, lens); m.position.set(0.07 * sx, 0.024, 0.172 * Math.cos(0.4) + 0.016); m.rotation.y = sx * 0.3; g.add(m);
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.01, 0.17), frame); arm.position.set(sx * 0.166, 0.026, 0.07); arm.rotation.y = sx * -0.08; g.add(arm);
       }
       const br = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.01), frame); br.position.set(0, 0.032, 0.178); g.add(br);
