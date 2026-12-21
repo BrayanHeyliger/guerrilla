@@ -125,29 +125,30 @@ export const ADDED_BONES = EXTRA_BONES.map((b) => b[0]);
 // Head surface (analytic, so face decals and hair hug it exactly)
 // ------------------------------------------------------------------------------------------------
 export const HEAD_C = new V3(0, 1.214, 0.012);
-const HR = { x: 0.178, y: 0.176, z: 0.165 };
+const HR = { x: 0.150, y: 0.194, z: 0.172 };
 
 /** Sculpted head: unit direction (dx,dy,dz) → surface point relative to HEAD_C. */
 function headShape(dx, dy, dz, out) {
   let x = dx * HR.x, y = dy * HR.y, z = dz * HR.z;
   if (dy < 0) {
-    const k = Math.pow(-dy, 1.3);
-    x *= 1 - 0.235 * k;
-    if (dz > 0) z *= 1 - 0.04 * k;
-    y *= 1 - 0.03 * k;
+    const k = Math.pow(-dy, 1.15);
+    x *= 1 - 0.17 * k;
+    if (dz > 0) z *= 1 - 0.03 * k;
+    y *= 1 - 0.015 * k;
   }
   if (dz < 0) z *= 1 + 0.06 * -dz * (1 - Math.abs(dy));       // fuller back of the skull
   if (dy > 0) y *= 1 - 0.045 * dy * dy;                        // slightly flattened crown
   const az = Math.atan2(dx, dz), el = Math.asin(clamp(dy, -1, 1));
   const aa = Math.abs(az);
   let off = 0;
-  off += 0.0088 * Math.exp(-(((aa - 0.6) / 0.36) ** 2) - (((el + 0.31) / 0.22) ** 2));   // cheeks
-  off += 0.0058 * Math.exp(-((az / 0.24) ** 2) - (((el + 0.84) / 0.15) ** 2));           // chin
-  off += 0.0056 * Math.exp(-((az / 0.058) ** 2) - (((el + 0.128) / 0.064) ** 2));        // nose
-  off += 0.0012 * Math.exp(-((az / 0.1) ** 2) - (((el + 0.06) / 0.07) ** 2));            // nose bridge
-  off -= 0.0032 * Math.exp(-((az / 0.55) ** 2) - (((el - 0.14) / 0.2) ** 2));            // mask plane
+  off += 0.0055 * Math.exp(-(((aa - 0.62) / 0.34) ** 2) - (((el + 0.2) / 0.2) ** 2));   // cheekbones
+  off += 0.0125 * Math.exp(-((az / 0.26) ** 2) - (((el + 0.9) / 0.2) ** 2));            // chin
+  off += 0.0185 * Math.exp(-((az / 0.07) ** 2) - (((el + 0.16) / 0.085) ** 2));         // nose
+  off += 0.0045 * Math.exp(-((az / 0.09) ** 2) - (((el - 0.0) / 0.12) ** 2));             // nose bridge
+  off -= 0.0035 * Math.exp(-(((aa - 0.27) / 0.2) ** 2) - (((el - 0.08) / 0.1) ** 2));     // eye sockets
   off -= 0.0034 * Math.exp(-(((aa - 1.15) / 0.25) ** 2) - (((el - 0.25) / 0.2) ** 2));   // temples
-  off += 0.0018 * Math.exp(-((az / 0.5) ** 2) - (((el - 0.4) / 0.1) ** 2));              // soft brow
+  off += 0.0075 * Math.exp(-((az / 0.62) ** 2) - (((el - 0.3) / 0.075) ** 2));            // brow ridge
+  off += 0.0035 * Math.exp(-((az / 0.14) ** 2) - (((el + 0.46) / 0.07) ** 2));            // lips
   off -= 0.0025 * Math.exp(-((az / 0.16) ** 2) - (((el + 0.6) / 0.06) ** 2));            // under-lip dip
   const r = Math.hypot(x, y, z);
   return out.set(x, y, z).multiplyScalar((r + off) / r);
@@ -181,9 +182,9 @@ export function capOffset(az, el) {
   return 0.0075 + 0.003 * sstep(0.45, 1.0, el) + 0.0135 * back * sstep(-0.7, 0.4, el) + 0.0025 * sstep(0.8, 1.4, el);
 }
 
-export const EYE = { az: 0.34, el: 0.12, daz: 0.112, del: 0.1, tilt: 0.06 };
-export const MOUTH = { el: -0.45, halfAz: 0.11 };
-export const BROW = { az0: 0.19, az1: 0.54, el: 0.455 };
+export const EYE = { az: 0.27, el: 0.1, daz: 0.096, del: 0.058, tilt: 0.05 };
+export const MOUTH = { el: -0.52, halfAz: 0.1 };
+export const BROW = { az0: 0.13, az1: 0.43, el: 0.255 };
 const EAR = { az: 1.5, el: -0.035 };
 
 // face bone rest positions (derived from the head surface; see docs/RIG.md)
@@ -1428,6 +1429,27 @@ const STYLES = [
     ])(),
     cap: { pole: [0.52, 0.8, 0.3] },
     gear: 'swoop',
+  },
+  { // 8 — "Crop": short natural cut, no loose locks (just the scalp cap)
+    name: 'Crop',
+    strands: [],
+    cap: { pole: [0, 1, 0] },
+  },
+  { // 9 — "Quiff": short sides, a small swept-up front
+    name: 'Quiff',
+    strands: [
+      { pts: [IN(0.12, 1.12), S(0.1, 0.98, 0.006), [0.0, 0.205, 0.128], [0.0, 0.222, 0.172], [0.0, 0.214, 0.2]], r0: 0.032, r1: 0.014, flat: 0.5, K: 2.4, G: 0.15, suck: false, curl: 0.2 },
+    ],
+    cap: { pole: [0, 1, 0.1] },
+  },
+  { // 10 — "Long": slim straight locks to the shoulders, centre part
+    name: 'Long',
+    strands: (() => {
+      const lock = (a, r0, y2) => ({ pts: [IN(a, 0.95), S(a, 0.45), S(a, 0.0), [Math.sin(a) * 0.17, -0.1, Math.cos(a) * 0.15], [Math.sin(a) * 0.178, y2 * 0.7, Math.cos(a) * 0.15 - 0.01], [Math.sin(a) * 0.172, y2, Math.cos(a) * 0.13 - 0.02]], r0, r1: 0.02, flat: 0.5, K: 1.3, G: 1.0, suck: true, curl: 0.1 });
+      const L = [lock(1.1, 0.046, -0.28), lock(1.5, 0.05, -0.3), lock(2.0, 0.05, -0.34), lock(2.6, 0.05, -0.33)];
+      return [...L, ...L.map((l) => ({ ...l, pts: mirror(l.pts) })), ];
+    })(),
+    cap: { pole: [0, 1, 0] },
   },
 ];
 export const HAIR_STYLE_NAMES = STYLES.map((s) => s.name);

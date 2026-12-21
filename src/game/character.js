@@ -817,17 +817,17 @@ export class Character {
     if (acc === 'shades') {
       const lens = new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
       const frame = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.4 });
-      const lg = new THREE.BoxGeometry(0.06, 0.04, 0.012);
+      const lg = new THREE.BoxGeometry(0.056, 0.032, 0.01);
       for (const sx of [1, -1]) {
         const a = 0.34 * sx;
-        const m = new THREE.Mesh(lg, lens); m.position.set(0.07 * sx, 0.024, 0.172 * Math.cos(0.4) + 0.016); m.rotation.y = sx * 0.3; g.add(m);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.01, 0.17), frame); arm.position.set(sx * 0.166, 0.026, 0.07); arm.rotation.y = sx * -0.08; g.add(arm);
+        const m = new THREE.Mesh(lg, lens); m.position.set(0.046 * sx, 0.022, 0.172); m.rotation.y = sx * 0.25; g.add(m);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.01, 0.17), frame); arm.position.set(sx * 0.152, 0.024, 0.085); arm.rotation.y = sx * -0.02; g.add(arm);
       }
-      const br = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.01), frame); br.position.set(0, 0.032, 0.178); g.add(br);
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.01), frame); br.position.set(0, 0.03, 0.178); g.add(br);
     } else if (acc === 'phones') {
       const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(col || '#2b5cff'), roughness: 0.35, metalness: 0.1 });
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.194, 0.0085, 8, 40, Math.PI), mat); band.rotation.z = 0; band.position.y = -0.004; g.add(band);
-      for (const sx of [1, -1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.036, 24), mat); cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.19, -0.008, 0.0); g.add(cup); }
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.0085, 8, 40, Math.PI), mat); band.rotation.z = 0; band.scale.y = 1.24; band.position.y = -0.004; g.add(band);
+      for (const sx of [1, -1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.03, 24), mat); cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.158, -0.012, -0.004); g.add(cup); }
     }
     head.add(g);
   }
@@ -885,7 +885,7 @@ export class Character {
     // GUERRILLA: no squid. Holding dive on dry ground just walks slowly; in your own water (swim) or on a wall (climb)
     // the character stays human and skates on a hydro-board (pose + board layered on top of the kid form).
     const rawForm = s.form || 'kid';
-    const skateNow = rawForm === 'swim' || rawForm === 'climb';
+    const skateNow = rawForm === 'swim' || rawForm === 'climb' || rawForm === 'squid';
     const form = rawForm === 'squid' || skateNow ? 'kid' : rawForm;
     this.grounded = s.grounded ?? true;
     if (form !== this.form) {
@@ -901,7 +901,7 @@ export class Character {
       if (Math.abs(tgt - this.skateK) < 0.003) this.skateK = tgt;
       const bk = this.skateK;
       this.board.visible = bk > 0.02;
-      this.board.scale.set(bk, bk, 0.16 * bk);
+      this.board.scale.set(1.15 * bk, bk, 0.23 * bk);
     }
 
     this._trackRoot(dt, s);
@@ -1295,7 +1295,7 @@ export class Character {
     const P = this.P, sp = this.sp, H = this.hold, tr = this.tr;
     const t = this.t;
     poseNeutral(P);
-    const gw = this.gaitW, v = this.gs, rw = this.runW * gw;
+    const gw = this.gaitW * (1 - this.skateK), v = this.gs, rw = this.runW * gw;
     const ph = this.phase, duty = this.duty;
     const pL = frac(ph);
     const air = this.wAir;
@@ -1771,6 +1771,11 @@ export class Character {
     X[SPINE] += 0.26; X[CHEST] += 0.12; X[NECK] -= 0.22; X[HEAD] -= 0.08;
     X[UARML] = lerp(X[UARML], 0.55, 0.8); X[UARML + 2] = lerp(X[UARML + 2], 0.7, 0.8); X[FARML] = lerp(X[FARML], -0.25, 0.8);
     X[HANDPL] = 2; X[EARS] += 0.5;
+    // glide: both feet stay glued to the board (no stepping, no plant/slide), gentle carve into turns, soft knee flex
+    X[WPL] = 0; X[WPR] = 0;
+    const carve = clamp(-this.yawRate * 0.06, -0.2, 0.2);
+    X[SPINE + 2] += carve; X[CHEST + 2] += carve * 0.6; X[HIPS + 2] += carve * 0.5;
+    X[HIPS_P + 1] += 0.012 * Math.sin(this.t * 5.5);
     poseLerp(P, P, X, k);
   }
 

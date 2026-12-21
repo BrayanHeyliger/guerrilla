@@ -55,7 +55,7 @@ export const IRIS_NAMES = ['Brown', 'Dark Brown', 'Hazel', 'Green', 'Blue', 'Gre
 
 // ---- hair: built by character-geo.js (STYLES, same order). Tentacle hair always takes the team ink colour. ----------
 export const HAIR_COLORS = ['#17120f', '#3a2618', '#6a4426', '#a87b45', '#d8b878', '#7d2f1d', '#26262c', '#e6d3a0'];
-export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop'];
+export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop', 'Crop', 'Quiff', 'Long'];
 export const HAIR_STYLES = HAIR_STYLE_NAMES.length;
 
 // ---- headgear (optional, `hat`): built into the hair mesh by character-geo.js (HAT_KINDS, same order). Every style's
@@ -70,13 +70,13 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 4, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
-  { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { hood: true, hair: 5, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
-  { id: 'pixie', art: 'assets/art/chars/pixie.jpg', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { hood: true, hair: 4, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
-  { id: 'blitz', art: 'assets/art/chars/blitz.jpg', name: 'Blitz', blurb: 'Yellow cap and an olive jacket.', style: { hood: true, hair: 7, hairCol: 2, skin: 5, outfit: 6, eyes: 2, hat: 1, brows: 3 } },
-  { id: 'ryder', art: 'assets/art/chars/blue.jpg', name: 'Ryder', blurb: 'Headphones on, white hoodie.', style: { hood: true, hair: 7, hairCol: 0, skin: 5, outfit: 8, eyes: 1, hat: 0, acc: 'phones', brows: 0 } },
-  { id: 'nova', art: 'assets/art/chars/nova.jpg', name: 'Nova', blurb: 'Black beanie, long brown hair, dark jacket.', style: { hair: 3, hairCol: 5, skin: 0, outfit: 5, eyes: 2, hat: 2, brows: 2 } },
-  { id: 'zane', art: 'assets/art/chars/zane.jpg', name: 'Zane', blurb: 'Curls, green and black hoodie.', style: { hood: true, hair: 5, hairCol: 0, skin: 3, outfit: 9, eyes: 7, hat: 0, brows: 1 } },
+  { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 8, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
+  { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { hood: true, hair: 9, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
+  { id: 'pixie', art: 'assets/art/chars/pixie.jpg', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { hood: true, hair: 10, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
+  { id: 'blitz', art: 'assets/art/chars/blitz.jpg', name: 'Blitz', blurb: 'Yellow cap and an olive jacket.', style: { hood: true, hair: 8, hairCol: 2, skin: 5, outfit: 6, eyes: 2, hat: 1, brows: 3 } },
+  { id: 'ryder', art: 'assets/art/chars/blue.jpg', name: 'Ryder', blurb: 'Headphones on, white hoodie.', style: { hood: true, hair: 10, hairCol: 0, skin: 5, outfit: 8, eyes: 1, hat: 0, acc: 'phones', brows: 0 } },
+  { id: 'nova', art: 'assets/art/chars/nova.jpg', name: 'Nova', blurb: 'Black beanie, long brown hair, dark jacket.', style: { hair: 10, hairCol: 5, skin: 0, outfit: 5, eyes: 2, hat: 2, brows: 2 } },
+  { id: 'zane', art: 'assets/art/chars/zane.jpg', name: 'Zane', blurb: 'Curls, green and black hoodie.', style: { hood: true, hair: 8, hairCol: 0, skin: 3, outfit: 9, eyes: 7, hat: 0, brows: 1 } },
 ];
 
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
