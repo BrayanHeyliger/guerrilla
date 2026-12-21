@@ -3,6 +3,7 @@
 // `<part>_<char>[_<side>][_jointA|jointB]` (side -1 = right = -X). We convert each part into kid space
 // (Y-up, facing +Z, feet at y = 0), split the leg at the knee, and Character._applyGlb() hangs the parts on bones.
 import * as THREE from 'three';
+import { buildNico } from './kid-nico.js';
 
 export const GLB_KID_COUNT = 7;
 const SCALE = 0.4;            // GLB units → kid space (character ≈ 1.51 tall, hips ≈ 0.6)
@@ -11,6 +12,8 @@ let cache = null, promise = null;
 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.72, metalness: 0.02 });
 export const glbKidMaterial = mat;
+export const smoothKidMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.03 });
+let nico = null;
 
 function toKidSpace(src, cx) {
   const g = src.index ? src.toNonIndexed() : src.clone();
@@ -63,7 +66,7 @@ function boneFor(base, side, joint) {
 }
 
 export function glbKidsReady() { return !!cache; }
-export function getGlbKid(i) { return cache && cache[((i % GLB_KID_COUNT) + GLB_KID_COUNT) % GLB_KID_COUNT]; }
+export function getGlbKid(i) { if (i === 7) return nico || (nico = { parts: buildNico() }); return cache && cache[((i % GLB_KID_COUNT) + GLB_KID_COUNT) % GLB_KID_COUNT]; }
 
 export function loadGlbKids(url = new URL('../../assets/models/personajes.glb', import.meta.url).href) {
   if (promise) return promise;

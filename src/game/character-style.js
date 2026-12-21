@@ -89,7 +89,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hat = wrap(st.hat ?? 0, HATS.length);
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (hair * 3 + skin * 5 + (seed >> 4)) % HAIR_COLORS.length, HAIR_COLORS.length);
-  const glb = st.glb === -1 ? -1 : wrap(st.glb ?? (seed >> 2) % 7, 7);   // GUERRILLA: 0..6 = the GLB kids, -1 = old procedural body
+  const glb = st.glb === -1 ? -1 : st.glb === 7 ? 7 : wrap(st.glb ?? (seed >> 2) % 7, 7);   // GUERRILLA: 0..6 = the GLB kids, -1 = old procedural body
   return { ...st, hair, skin, outfit, eyes, hat, brows, hairCol, glb };
 }
 
