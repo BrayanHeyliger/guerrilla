@@ -181,7 +181,7 @@ export function capOffset(az, el) {
   return 0.0075 + 0.003 * sstep(0.45, 1.0, el) + 0.0135 * back * sstep(-0.7, 0.4, el) + 0.0025 * sstep(0.8, 1.4, el);
 }
 
-export const EYE = { az: 0.355, el: 0.14, daz: 0.172, del: 0.222, tilt: 0.1 };
+export const EYE = { az: 0.34, el: 0.12, daz: 0.112, del: 0.1, tilt: 0.06 };
 export const MOUTH = { el: -0.45, halfAz: 0.11 };
 export const BROW = { az0: 0.19, az1: 0.54, el: 0.455 };
 const EAR = { az: 1.5, el: -0.035 };
@@ -565,13 +565,13 @@ function buildEarGeo(sx) {
   const A = new V3(sx * 0.63, 0.43, -0.65).normalize();                 // ear axis: out, up, back
   const F = new V3(sx * 0.46, 0.1, 0.88); F.addScaledVector(A, -F.dot(A)).normalize(); // concha faces forward-out
   const W = new V3().crossVectors(A, F).normalize();
-  const L = 0.106, nU = 18, nTh = 16;
+  const L = 0.056, nU = 18, nTh = 16;
   const rows = [], meta = [];
   const C = new V3();
   for (let j = 0; j <= nU; j++) {
     const u = j / nU;
     C.copy(root).addScaledVector(A, u * L).addScaledVector(F, -0.011 * u * u).addScaledVector(W, 0.004 * Math.sin(Math.PI * u));
-    const w = 0.0268 * Math.pow(1 - u, 0.8) * sstep(-0.4, 0.28, u) + 0.0011;
+    const w = 0.0225 * Math.pow(1 - u, 0.55) * sstep(-0.4, 0.28, u) + 0.0011;
     const t = 0.0075 * (1 - 0.55 * u) + 0.0009;
     const dent = 0.62 * t * sstep(0.1, 0.34, u) * sstep(0.94, 0.62, u);
     const row = [];
@@ -1873,7 +1873,7 @@ function strandSpec(sd, si, capCenter) {
   }
   const radius = (t) => {
     let r = lerp(sd.r0, sd.r1 * 0.92, Math.pow(sstep(0.0, 0.88, t), sd.taper ?? 0.78)); // firm taper (taper > 1 stays full longer)
-    if (!sd.noClub) r *= 1 + 0.24 * Math.exp(-(((t - 0.83) / 0.06) ** 2));          // tentacle club near the tip
+    if (!sd.noClub) r *= 1 + 0.0 * Math.exp(-(((t - 0.83) / 0.06) ** 2));          // tentacle club near the tip
     return r * lerp(1, 0.62, sstep(0.91, 1, t));
   };
   // lens-shaped ribbon: thin crisp edges, a soft ridge along the top, flatter sucker side underneath.

@@ -484,6 +484,9 @@ export class Character {
       legR: lim('thighR', 'shinR', 'footR', new THREE.Vector3(1, 0, 0)),
     };
     this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.985;
+    // GUERRILLA: human proportions: smaller head, taller body
+    this.bones.head.scale.setScalar(0.74);
+    this.model.scale.setScalar(1.14);
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
