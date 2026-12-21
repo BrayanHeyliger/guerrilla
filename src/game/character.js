@@ -488,6 +488,7 @@ export class Character {
     this.bones.head.scale.setScalar(0.47);
     this.model.scale.setScalar(1.26);
     this._addFaceGear(this.style.acc, this.style.accCol);
+    this._addClothGear(this.style);
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -758,6 +759,28 @@ export class Character {
     if (this.form !== 'kid') return this.squid.pivot.getWorldPosition(out);
     this.bones.head.updateWorldMatrix(true, false);
     return out.copy(HEAD_CTR).applyMatrix4(this.bones.head.matrixWorld);
+  }
+
+  /** GUERRILLA: streetwear details on bones: cargo pockets, strap, hood. */
+  _addClothGear(st) {
+    const o = STYLE.OUTFITS[st.outfit] || STYLE.OUTFITS[0];
+    const pants = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.shorts), roughness: 0.8 });
+    const jk = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.shirt), roughness: 0.75, side: THREE.DoubleSide });
+    const acc = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.strap), roughness: 0.6 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xb9c0cc, roughness: 0.3, metalness: 0.9 });
+    const pk = new THREE.BoxGeometry(0.03, 0.12, 0.085), fl = new THREE.BoxGeometry(0.034, 0.03, 0.09), bt = new THREE.BoxGeometry(0.036, 0.1, 0.022);
+    for (const [n, sx] of [['thighL', 1], ['thighR', -1]]) {
+      const b = this.bones[n]; if (!b) continue;
+      const m = new THREE.Mesh(pk, pants); m.position.set(sx * 0.082, -0.14, 0.015); b.add(m);
+      const f = new THREE.Mesh(fl, pants); f.position.set(sx * 0.086, -0.075, 0.015); b.add(f);
+      const bl = new THREE.Mesh(bt, acc); bl.position.set(sx * 0.082, -0.07, 0.07); b.add(bl);
+    }
+    const chest = this.bones.chest;
+    if (chest && st.hood) {
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 10, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.4), jk);
+      hood.scale.set(1.05, 0.8, 0.8); hood.position.set(0, 0.145, -0.06); hood.rotation.x = 0.35; chest.add(hood);
+    }
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.012), metal); buckle.position.set(0, 0.0, 0.0); buckle.visible = false;
   }
 
   /** GUERRILLA: sunglasses / headphones glued to the head bone ('shades' | 'phones'). */
