@@ -165,7 +165,7 @@ export const INK_COLOR = /* glsl */`
     vec3 inkCol = team * (0.93 + 0.13 * tone);
     // translucent thin lip reads lighter and a touch more saturated; the thick body a little deeper
     float lip = (1.0 - hs) * near;
-    inkCol = mix(inkCol, inkCol * 1.16 + team * 0.05, lip * 0.35);
+    inkCol = mix(inkCol, inkCol * 1.2 + vec3(0.22), lip * 0.6);   // foamy, brighter water edge
     inkCol *= 1.0 - 0.05 * hs;
     inkCol *= 1.0 - 0.3 * seamShadow * gInk;
     // fresh ink: a touch brighter + richer for the first moments, settling to its dry colour
@@ -182,12 +182,13 @@ export const INK_COLOR = /* glsl */`
       // walls: the edge soaks into the surface — a damp, slightly tinted halo instead of a shadow
       base *= mix(vec3(1.0), team * 0.35 + 0.5, halo * 0.55);
     }
-    base = mix(base, gInkCol, gInk);
+    // water, not paint: the ground shows through a tinted, translucent film
+    base = mix(base, mix(base * (team * 0.55 + 0.5), gInkCol, wallF ? 0.7 : 0.6), gInk);
   }`;
 
 // roughness of the pigment layer under the coat
 export const INK_ROUGH = /* glsl */`
-roughnessFactor = mix(gBaseRough, mix(0.26, 0.14, gFresh), gInk);`;
+roughnessFactor = mix(gBaseRough, mix(0.12, 0.05, gFresh), gInk);`;
 
 // ---------------------------------------------------------------------------------------------------- normal
 // Inside levelMaterial's normal block before the face frame is built: adds the gel micro-surface to \`slope\`.

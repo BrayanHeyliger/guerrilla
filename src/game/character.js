@@ -326,6 +326,13 @@ export class Character {
     this.model = new THREE.Group(); this.root.add(this.model);
     this.kid = new THREE.Group(); this.model.add(this.kid);
     this.squidRoot = new THREE.Group(); this.model.add(this.squidRoot);
+    // GUERRILLA: a hydro-board the character skates on while diving through its own water (replaces the squid form)
+    this.skateK = 0;
+    this.board = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.16, 0.66, 4, 16),
+      new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x2cc4ff, emissiveIntensity: 0.85, roughness: 0.22, metalness: 0.15, transparent: true, opacity: 0.94 }));
+    this.board.rotation.x = Math.PI / 2; this.board.position.y = 0.018; this.board.visible = false; this.board.castShadow = false;
+    this.model.add(this.board);
 
     // materials
     const u = this.u = makeCharUniforms();
@@ -799,7 +806,11 @@ export class Character {
     this.phys = this.inWorld ? G.physics : null;
 
     // ---- inputs ----
-    const form = s.form || 'kid';
+    // GUERRILLA: no squid. Holding dive on dry ground just walks slowly; in your own water (swim) or on a wall (climb)
+    // the character stays human and skates on a hydro-board (pose + board layered on top of the kid form).
+    const rawForm = s.form || 'kid';
+    const skateNow = rawForm === 'swim' || rawForm === 'climb';
+    const form = rawForm === 'squid' || skateNow ? 'kid' : rawForm;
     this.grounded = s.grounded ?? true;
     if (form !== this.form) {
       const k0 = this.form === 'kid', k1 = form === 'kid';
@@ -808,6 +819,14 @@ export class Character {
     }
     this.formT += dt;
     this.kidForm = this.form === 'kid';
+    {
+      const tgt = skateNow && this.kidForm ? 1 : 0;
+      this.skateK += (tgt - this.skateK) * Math.min(1, dt * 14);
+      if (Math.abs(tgt - this.skateK) < 0.003) this.skateK = tgt;
+      const bk = this.skateK;
+      this.board.visible = bk > 0.02;
+      this.board.scale.set(bk, bk, 0.16 * bk);
+    }
 
     this._trackRoot(dt, s);
     this._updateStates(dt, s);
@@ -1334,6 +1353,7 @@ export class Character {
     if (this.fidget >= 0) this._poseFidget(P, this.fidget, this.fidgetT);
     if (tr[T_LAND] < 0.8 && this.landAmp > 0.3 && this.kidForm && this.grounded && tr[T_SPAWN] > 1.4) this._poseLand(P, tr[T_LAND]);
     if (this.formT < 0.5) this._poseForm(P);
+    if (this.skateK > 0.002) this._poseSkate(P);
     if (tr[T_ADMIRE] < 1.6 || tr[T_FLIP] < 1.0 || tr[T_WINK] < 0.8) this._poseLocker(P);
     if (tr[T_SLOSH] < 0.66 && this.hold.fire === 'slosh') this._poseSlosh(P, tr[T_SLOSH]);
     if (tr[T_DODGE] < this.dodgeDur + 0.3) this._poseDodge(P, tr[T_DODGE]);
@@ -1662,6 +1682,20 @@ export class Character {
       X[MCURVE] += 0.7 * k; X[MTILT] += 0.25 * k; X[MOPEN] = Math.max(X[MOPEN], 0.15 * k); X[BROW] -= 0.2 * k; X[EARS] += 0.5 * k;
     }
     poseLerp(P, P, X, clamp(w * 4, 0, 1));
+  }
+
+  // Skating on water: surfer stance on the hydro-board: pelvis low, knees bent, feet staggered along the board, torso
+  // leaning into the run, head up, free arm out for balance. Blended in by skateK, so entering/leaving eases.
+  _poseSkate(P) {
+    const k = this.skateK, X = this.PX; X.set(P);
+    const fy = ANKLE_H + 0.034;
+    setE(X, FOOTL, 0.115, fy, 0.2); setE(X, FOOTLR, 0, 0.1, 0);
+    setE(X, FOOTR, -0.115, fy, -0.2); setE(X, FOOTRR, 0, -0.1, 0);
+    X[HIPS_P + 1] = -0.17; X[HIPS_P + 2] = -0.035;
+    X[SPINE] += 0.26; X[CHEST] += 0.12; X[NECK] -= 0.22; X[HEAD] -= 0.08;
+    X[UARML] = lerp(X[UARML], 0.55, 0.8); X[UARML + 2] = lerp(X[UARML + 2], 0.7, 0.8); X[FARML] = lerp(X[FARML], -0.25, 0.8);
+    X[HANDPL] = 2; X[EARS] += 0.5;
+    poseLerp(P, P, X, k);
   }
 
   // Kid-side acting for the transform: diving in, a dip with the free arm thrown up (like diving into water); springing

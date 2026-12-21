@@ -245,21 +245,13 @@ export function richText(str) {
 
 // ------------------------------------------------------------------ logo
 /** Big display logo: letters + ink splat + animated drips. size: 'xl' | 'md' | 'sm' */
-export function logoMarkup(title = 'INKWAVE', subtitle = 'Turf Riot', size = 'xl') {
+export function logoMarkup(title = 'GUERRILLA', subtitle = 'Dive · Fight · Win', size = 'xl') {
   const letters = [...title].map((ch, i) => `<span class="iw-logo__l" style="--i:${i}" data-l="${esc(ch)}">${esc(ch)}</span>`).join('');
-  const s = splatShape(300, 110, 88, { seed: 23, arms: 11, drops: 9, armLen: 0.55 });
-  // drips hanging off the splat, grow + drop
-  const drips = [[190, 150, 1.0], [262, 162, 1.35], [335, 158, 0.8], [402, 150, 1.15]].map(([x, y, k], i) =>
-    `<g class="iw-drip" style="--d:${i}"><path class="iw-fa" d="M${x - 7} ${y} L${x + 7} ${y} L${x + 5} ${y + 28 * k} Q${x} ${y + 38 * k} ${x - 5} ${y + 28 * k} Z"/>
-     <circle class="iw-fa iw-drip__drop" cx="${x}" cy="${y + 36 * k}" r="5.5"/></g>`).join('');
   return `<div class="iw-logo iw-logo--${size}">
     <svg class="iw-logo__splat" viewBox="0 0 600 240" aria-hidden="true">
-      <g transform="translate(300 110) scale(1.7 1.02) translate(-300 -110)">
-        <path class="iw-fb" transform="translate(-30 12) rotate(-10 300 110)" d="${s.core}"/>
-        <path class="iw-fa" d="${s.core}"/>
-      </g>
-      ${s.drops.map((d) => `<circle class="iw-fa" cx="${(300 + (d.x - 300) * 1.7).toFixed(1)}" cy="${d.y}" r="${d.r}"/>`).join('')}
-      ${drips}
+      <path class="iw-fb" d="M10 150 Q120 70 250 128 T500 104 Q560 92 592 70 Q570 150 480 176 Q360 206 250 172 T10 196 Z"/>
+      <path class="iw-fa" d="M30 138 Q140 62 270 118 T520 92 Q556 86 580 70 Q548 134 470 156 Q360 184 252 150 T30 176 Z"/>
+      <circle class="iw-fa" cx="70" cy="60" r="9"/><circle class="iw-fa" cx="540" cy="190" r="7"/><circle class="iw-fb" cx="110" cy="38" r="5"/>
     </svg>
     <div class="iw-logo__word">${letters}</div>
     ${subtitle ? `<div class="iw-logo__sub"><span>${esc(subtitle)}</span></div>` : ''}
