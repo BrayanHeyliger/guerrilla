@@ -489,6 +489,7 @@ export class Character {
     this.model.scale.setScalar(1.26);
     this._addFaceGear(this.style.acc, this.style.accCol);
     this._addClothGear(this.style);
+    this._addVest();
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -541,6 +542,7 @@ export class Character {
     const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
     g.add(fill); g.add(glass);
     this.tank = { group: g, glass, fill, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
+    g.visible = false;   // GUERRILLA: the ink level lives in the HUD; the back wears a vest instead
   }
 
   _buildSquid() {
@@ -759,6 +761,30 @@ export class Character {
     if (this.form !== 'kid') return this.squid.pivot.getWorldPosition(out);
     this.bones.head.updateWorldMatrix(true, false);
     return out.copy(HEAD_CTR).applyMatrix4(this.bones.head.matrixWorld);
+  }
+
+  /** GUERRILLA: tactical plate-carrier vest with the logo patch on the back (replaces the visible water tank). */
+  _addVest() {
+    const chest = this.bones.chest, hips = this.bones.hips; if (!chest || !hips) return;
+    if (this.tank) this.tank.group.visible = false;
+    const tb = (this.xb && this.xb.tank) || this.bones.tank; if (tb) tb.scale.setScalar(0.001);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#10131a'; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = '#1e7bff'; x.beginPath();
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 40 : 56; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+    x.closePath(); x.fill();
+    x.fillStyle = '#10131a'; x.beginPath(); x.moveTo(64, 36); x.lineTo(84, 70); x.lineTo(72, 70); x.lineTo(72, 92); x.lineTo(56, 92); x.lineTo(56, 70); x.lineTo(44, 70); x.closePath(); x.fill();
+    x.fillStyle = '#1e7bff'; for (const [dx] of [[-24], [-8], [10]]) { x.beginPath(); x.arc(64 + dx, 12, 4, 0, 7); x.fill(); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.85 });
+    const strap = new THREE.MeshStandardMaterial({ color: 0x0f1218, roughness: 0.8 });
+    const patch = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.035), plate); back.position.set(0, 0.0, -0.095); chest.add(back);
+    const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), patch); pt.position.set(0, 0.0, -0.1135); pt.rotation.y = Math.PI; chest.add(pt);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.03), plate); front.position.set(0, -0.01, 0.095); chest.add(front);
+    for (const sx of [1, -1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.17), strap); st.position.set(sx * 0.07, 0.07, -0.005); chest.add(st); }
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 28, 1, true), strap); belt.position.set(0, 0.07, -0.005); belt.scale.set(1, 1, 0.78); hips.add(belt);
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.05), plate); pouch.position.set(0.15, 0.06, -0.01); hips.add(pouch);
   }
 
   /** GUERRILLA: streetwear details on bones: cargo pockets, strap, hood. */
