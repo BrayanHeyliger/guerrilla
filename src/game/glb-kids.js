@@ -68,7 +68,9 @@ export function getGlbKid(i) { return cache && cache[((i % GLB_KID_COUNT) + GLB_
 
 export function loadGlbKids(url = new URL('../../assets/models/personajes.glb', import.meta.url).href) {
   if (promise) return promise;
-  promise = new GLTFLoader().loadAsync(url).then((gltf) => {
+  const loader = new GLTFLoader();
+  const viaB64 = () => import('../../assets/models/personajes-b64.js').then((m) => { const bin = atob(m.default); const u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); return loader.parseAsync(u.buffer, ''); });
+  promise = loader.loadAsync(url).catch(viaB64).then((gltf) => {
     const kids = Array.from({ length: GLB_KID_COUNT }, () => ({ parts: [], cx: 0 }));
     const nodes = []; gltf.scene.traverse((o) => { if (o.isMesh) nodes.push(o); });
     // character centre = torso centre in X
