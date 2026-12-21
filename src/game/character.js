@@ -33,6 +33,7 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
+import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
 
@@ -794,13 +795,26 @@ export class Character {
   /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
   _applyGlb() {
     const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
-    const kid = gi === 7 ? getGlbKid(7) : getGlbKid(gi);
+    if (gi === 7) {   // Nico: one continuous skinned body + two projected texture patches, built from this rig's rest pose
+      this._glbDone = true;
+      for (const k in this.meshes) this.meshes[k].visible = false;
+      for (const g of this._gear || []) g.visible = false;
+      this.model.scale.setScalar(1.12);
+      this.bones.head.scale.setScalar(this.style.glbHead ?? 1.3);
+      const nk = buildNico(this.rest, BONE_INDEX);
+      const sm = new THREE.SkinnedMesh(nk.body, smoothKidMaterial); sm.bind(this.skeleton, IDENT);
+      sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'nico_body'; this.kid.add(sm);
+      this.glbParts = [sm];
+      for (const part of nk.patches) { const b = this.bones[part.bone]; const m = new THREE.Mesh(part.geo, part.mat); m.frustumCulled = false; m.name = part.name; m.position.copy(this.rest[part.bone]).negate(); b.add(m); this.glbParts.push(m); }
+      return;
+    }
+    const kid = getGlbKid(gi);
     if (!kid) { if (!this._glbWait) { this._glbWait = true; loadGlbKids().then(() => { if (this.skeleton) this._applyGlb(); }).catch(() => {}); } return; }
     this._glbDone = true;
     for (const k in this.meshes) this.meshes[k].visible = false;
     for (const g of this._gear || []) g.visible = false;
-    this.bones.head.scale.setScalar(this.style.glbHead ?? (gi === 7 ? 1 : 0.8));   // the GLB heads are chibi-big: a bit smaller reads more like a real kid
-    this.model.scale.setScalar(gi === 7 ? 1.12 : 1.06);
+    this.bones.head.scale.setScalar(this.style.glbHead ?? 0.8);
+    this.model.scale.setScalar(1.06);
     this.glbParts = [];
     for (const part of kid.parts) {
       const b = this.bones[part.bone]; if (!b) continue;
