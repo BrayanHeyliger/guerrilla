@@ -800,13 +800,13 @@ export const TANK = { center: new V3(0, 0.848, -0.176), tilt: -0.1, r: 0.066, h:
 
 // tee torso: y → half-width a, half-depth b, superellipse n, centre z
 const TEE = {
-  y: [0.698, 0.72, 0.76, 0.80, 0.84, 0.875, 0.905, 0.93, 0.95, 0.968, 0.982, 0.992, 0.998],
-  a: [0.118, 0.114, 0.108, 0.107, 0.112, 0.118, 0.122, 0.125, 0.123, 0.108, 0.085, 0.064, 0.05],
-  b: [0.086, 0.084, 0.081, 0.082, 0.086, 0.088, 0.086, 0.08, 0.072, 0.064, 0.057, 0.051, 0.046],
-  n: [2.3, 2.3, 2.35, 2.4, 2.5, 2.6, 2.7, 2.9, 3.0, 2.7, 2.4, 2.2, 2.0],
-  zc: [-0.012, -0.012, -0.012, -0.012, -0.011, -0.011, -0.011, -0.012, -0.012, -0.012, -0.011, -0.009, -0.007],
+  y: [0.60, 0.64, 0.698, 0.72, 0.76, 0.80, 0.84, 0.875, 0.905, 0.93, 0.95, 0.968, 0.982, 0.992, 0.998],
+  a: [0.134, 0.132, 0.118, 0.114, 0.108, 0.107, 0.112, 0.118, 0.122, 0.125, 0.123, 0.108, 0.085, 0.064, 0.05],
+  b: [0.101, 0.099, 0.086, 0.084, 0.081, 0.082, 0.086, 0.088, 0.086, 0.08, 0.072, 0.064, 0.057, 0.051, 0.046],
+  n: [2.3, 2.3, 2.3, 2.3, 2.35, 2.4, 2.5, 2.6, 2.7, 2.9, 3.0, 2.7, 2.4, 2.2, 2.0],
+  zc: [-0.012, -0.012, -0.012, -0.012, -0.012, -0.012, -0.011, -0.011, -0.011, -0.012, -0.012, -0.012, -0.011, -0.009, -0.007],
 };
-const TEE_HEM = 0.698, TEE_TOP = 0.998;
+const TEE_HEM = 0.60, TEE_TOP = 0.998;
 /** Point on the tee at angle th (0 = front, +pi/2 = +X) and height y, offset outward by `off`. */
 function teePoint(th, y, off, out) {
   const a = interpTable(TEE.y, TEE.a, y), b = interpTable(TEE.y, TEE.b, y), n = interpTable(TEE.y, TEE.n, y), zc = interpTable(TEE.y, TEE.zc, y);
@@ -900,9 +900,9 @@ function addTee(B) {
     const d = el.clone().sub(sh).normalize();
     const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize();
     const fwd = new V3().crossVectors(d, side).normalize().multiplyScalar(sx);
-    const L = 0.1, S0 = -0.035, nTh = 20;
-    const ss = densitySamples(11, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
-    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0505, 0.0468, x / L) + 0.0016 * sstep(L - 0.016, L, x));
+    const L = 0.37, S0 = -0.035, nTh = 20;
+    const ss = densitySamples(22, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
+    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0505, 0.0405, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
     const ctr = (x) => sh.clone().addScaledVector(d, x).addScaledVector(side, 0.005 * sstep(0.012, S0, x));
     const ring = (c, r) => { const row = []; for (let i = 0; i < nTh; i++) { const th = (i / nTh) * TAU; row.push(c.clone().addScaledVector(side, r * Math.cos(th)).addScaledVector(fwd, r * 0.93 * Math.sin(th))); } return row; };
     const rows = ss.map((x) => ring(ctr(x), rad(x)));
@@ -911,7 +911,7 @@ function addTee(B) {
     const g = gridGeo(rows, { wrapU: true, poles: { start: ctr(S0 - 0.0008) }, outward: (p, out) => { const k = p.clone().sub(sh).dot(d); out.copy(sh).addScaledVector(d, k); }, uv: (i, j) => [i / nTh, svals[j] - S0] });
     B.add(g, {
       ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, L - S0),
-      weights: (p) => { const k = p.clone().sub(sh).dot(d); const w = sstep(-0.03, 0.016, k); return [['uArm' + s, w], ['clav' + s, (1 - w) * 0.75], ['chest', (1 - w) * 0.25]]; },
+      weights: (p) => { const k = p.clone().sub(sh).dot(d); const w = sstep(-0.03, 0.016, k); const u = sstep(0.24, 0.18, k); return [['uArm' + s, w * u], ['clav' + s, (1 - w) * 0.75 * u], ['chest', (1 - w) * 0.25 * u], ['fArm' + s, 1 - u]]; },
     });
   }
 }
@@ -927,24 +927,29 @@ function addShorts(B) {
     const d = kn.clone().sub(hp).normalize();
     const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize();
     const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize();
-    const L = 0.158, nT = 28;
-    const r0 = (x) => 0.0685 + 0.0065 * sstep(0, L, x);
-    const ctr = (x) => hp.clone().addScaledVector(d, x).addScaledVector(side, 0.004);
-    // theta from the front: 0.25 = outer side, 0.75 = inseam
-    const ring = (x, r) => { const c = ctr(x); const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };
-    const xs = densitySamples(9, -0.03, L - 0.008, (x) => 1 + 1.2 * gauss(x - L, 0.03));
-    const rows = xs.map((x) => ring(x, r0(x)));
-    const lg = gridGeo(rows, { wrapU: true, outward: (p, out) => { const k = p.clone().sub(hp).dot(d); out.copy(hp).addScaledVector(d, k); }, uv: (i, j) => [i / nT, xs[j]] });
-    const legW = (p) => { const k = p.clone().sub(hp).dot(d); const w = sstep(-0.005, 0.075, k); return [['hips', 1 - w], ['thigh' + s, w]]; };
-    B.add(lg, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, L), weights: legW });
-    // rolled cuff
+    const nT = 28;
+    const an = R['foot' + s].clone(); an.y = 0.118;
+    const dA = kn.clone().sub(hp).normalize(), dB = an.clone().sub(kn).normalize();
+    const lenA = kn.distanceTo(hp), lenB = an.distanceTo(kn);
+    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.0555, 0.0535, 0.0585, 0.066, 0.0735, 0.0745], y);
+    const at = (t) => (t <= lenA ? hp.clone().addScaledVector(dA, t) : kn.clone().addScaledVector(dB, t - lenA));
+    const frame = (t) => { const d = t <= lenA ? dA : dB; const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize(); const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize(); return { side, fwd }; };
+    const ring = (t, dr = 0) => { const c0 = at(t); c0.x += sx * 0.002; const { side, fwd } = frame(t); const r = rY(c0.y) + dr; const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c0.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };
+    const Ltot = lenA + lenB;
+    const ts = densitySamples(24, -0.03, Ltot - 0.006, (x) => 1 + 1.0 * gauss(x - lenA, 0.05) + 1.2 * gauss(x - Ltot, 0.03));
+    const rows = ts.map((t) => ring(t));
+    const axisAtY = (y, out) => { const t = y >= kn.y ? (hp.y - y) / (hp.y - kn.y) * lenA : lenA + (kn.y - y) / (kn.y - an.y) * lenB; out.copy(at(t)); out.x += sx * 0.002; return out; };
+    const lg = gridGeo(rows, { wrapU: true, outward: (p, out) => axisAtY(p.y, out), uv: (i, j) => [i / nT, ts[j]] });
+    const legW = (p) => { const k = hp.y - p.y; const wh = sstep(-0.005, 0.075, k); const sh = sstep(0.38, 0.31, p.y); return [['hips', (1 - wh) * (1 - sh)], ['thigh' + s, wh * (1 - sh)], ['shin' + s, sh]]; };
+    B.add(lg, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, Ltot), weights: legW });
+    // cuff band
     const prof = [[-0.017, 0.0005], [-0.014, 0.0038], [0.002, 0.0044], [0.0062, 0.0024], [0.0071, -0.0004], [0.0035, -0.0028], [-0.006, -0.0032]];
-    const crow = prof.map(([dx, dr]) => ring(L + dx, r0(L) + dr));
-    const cg = gridGeo(crow, { wrapU: true, outward: (p, out) => { const k = p.clone().sub(hp).dot(d); out.copy(hp).addScaledVector(d, k); }, uv: (i, j) => [i / nT, j / (prof.length - 1)] });
+    const crow = prof.map(([dx, dr]) => ring(Ltot + dx, dr));
+    const cg = gridGeo(crow, { wrapU: true, outward: (p, out) => axisAtY(p.y, out), uv: (i, j) => [i / nT, j / (prof.length - 1)] });
     B.add(cg, { ex: CS.team, uv: true, v3: cl(PART.cuff, MC.twill), weights: legW });
   }
   // drawcords peeking out under the tee hem
-  for (const sx of [1, -1]) {
+  for (const sx of []) {
     const x = 0.011 * sx;
     const pts = [new V3(x, 0.708, 0.0705), new V3(x, 0.699, 0.0735), new V3(x + 0.0018 * sx, 0.684, 0.0838), new V3(x + 0.0038 * sx, 0.668, 0.0928)];
     const sw = sweep(pts, { seg: 7, radial: 5, capSteps: 2, radius: () => 0.0021, outward: (P, o) => o.set(0, 0, 1) });

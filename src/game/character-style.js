@@ -70,11 +70,11 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'raven', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 4, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, brows: 2 } },
-  { id: 'cash', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { hair: 5, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, brows: 1 } },
-  { id: 'pixie', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { hair: 4, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, brows: 2 } },
+  { id: 'raven', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 4, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', brows: 2 } },
+  { id: 'cash', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { hair: 5, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
+  { id: 'pixie', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { hair: 4, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
   { id: 'blitz', name: 'Blitz', blurb: 'Yellow cap and an olive jacket.', style: { hair: 7, hairCol: 2, skin: 5, outfit: 6, eyes: 2, hat: 1, brows: 3 } },
-  { id: 'ryder', name: 'Ryder', blurb: 'Headphones on, white hoodie.', style: { hair: 7, hairCol: 0, skin: 5, outfit: 8, eyes: 1, hat: 0, brows: 0 } },
+  { id: 'ryder', name: 'Ryder', blurb: 'Headphones on, white hoodie.', style: { hair: 7, hairCol: 0, skin: 5, outfit: 8, eyes: 1, hat: 0, acc: 'phones', brows: 0 } },
   { id: 'nova', name: 'Nova', blurb: 'Black beanie, long brown hair, dark jacket.', style: { hair: 3, hairCol: 5, skin: 0, outfit: 5, eyes: 2, hat: 2, brows: 2 } },
   { id: 'zane', name: 'Zane', blurb: 'Curls, green and black hoodie.', style: { hair: 5, hairCol: 0, skin: 3, outfit: 9, eyes: 7, hat: 0, brows: 1 } },
 ];
