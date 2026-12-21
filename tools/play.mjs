@@ -17,7 +17,7 @@ const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   headless: 'new',
   args: [...(process.env.CHROME ? ['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] : ['--use-angle=metal','--enable-gpu']), '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', `--window-size=${W},${H}`],
-  defaultViewport: { width: W, height: H, deviceScaleFactor: 1 },
+  defaultViewport: { width: W, height: H, deviceScaleFactor: 1, isMobile: opt('mobile', '0') === '1', hasTouch: opt('mobile', '0') === '1' },
 });
 const page = await browser.newPage();
 const logs = [];
