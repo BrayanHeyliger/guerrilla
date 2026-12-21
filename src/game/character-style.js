@@ -27,7 +27,7 @@ export const SKIN_NAMES = ['Rosy', 'Peach', 'Tan', 'Cocoa', 'Porcelain', 'Honey'
 // neutral / earth family so every team ink (orange, cobalt, pink, mint, lemon, grape, aqua, cherry, lime, magenta)
 // reads as the accent without clashing.
 export const OUTFITS = [
-  { shirt: '#1b2030', shorts: '#1d2536', shoe: '#f3f2ee', sole: '#1b2030', sock: '#1d2536', strap: '#2b3550', pattern: 0 },
+  { shirt: '#14171e', shorts: '#181b24', shoe: '#14171e', sole: '#e9edf5', sock: '#14171e', strap: '#12141a', pattern: 0 },
   { shirt: '#e9edf3', shorts: '#222a3a', shoe: '#1c2030', sole: '#e9edf3', sock: '#222a3a', strap: '#c3cad6', pattern: 1 },
   { shirt: '#8d99ab', shorts: '#181c26', shoe: '#f3f2ee', sole: '#2a2c33', sock: '#181c26', strap: '#2a2c33', pattern: 2 },
   { shirt: '#c9d2dc', shorts: '#2e3f63', shoe: '#2b3040', sole: '#f4f2ec', sock: '#2e3f63', strap: '#3a3f4b', pattern: 3 },
@@ -70,7 +70,7 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 4, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', brows: 2 } },
+  { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { hair: 4, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
   { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { hood: true, hair: 5, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
   { id: 'pixie', art: 'assets/art/chars/pixie.jpg', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { hood: true, hair: 4, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
   { id: 'blitz', art: 'assets/art/chars/blitz.jpg', name: 'Blitz', blurb: 'Yellow cap and an olive jacket.', style: { hood: true, hair: 7, hairCol: 2, skin: 5, outfit: 6, eyes: 2, hat: 1, brows: 3 } },
