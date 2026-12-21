@@ -21,7 +21,7 @@
   --fs-m: max(13.5px, calc(var(--u) * 1.1));
   --fs-l: max(16px, calc(var(--u) * 1.4));
   --a: #19b8ff; --a-rgb: 25,184,255; --a-dark: #0d7fb8; --a-deep: #0a4a72; --a-light: #9be3ff; --a-ink: #04162e;
-  --b: #ff3d7f; --b-rgb: 255,61,127; --b-dark: #c01f5a; --b-deep: #6a1236; --b-light: #ff9fc0; --b-ink: #ffffff;
+  --b: #ff6b4f; --b-rgb: 255,107,79; --b-dark: #d8472f; --b-deep: #7a2416; --b-light: #ffb09e; --b-ink: #ffffff;
   position: absolute; inset: 0;
   font-family: 'Rubik', system-ui, sans-serif; font-weight: 500;
   color: #fff; line-height: 1.2;

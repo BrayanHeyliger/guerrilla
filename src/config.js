@@ -6,11 +6,11 @@ export const VERSION = '1.0.0';
 
 // Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
 export const TEAM_PALETTES = [
-  { id: 'azure-coral', a: '#19b8ff', b: '#ff3d7f', names: ['Azure', 'Coral'] },
-  { id: 'aqua-pink', a: '#10d2e6', b: '#ff2d95', names: ['Aqua', 'Pink'] },
-  { id: 'cobalt-magenta', a: '#2f6bff', b: '#e02cd8', names: ['Cobalt', 'Magenta'] },
-  { id: 'ocean-coral', a: '#2fa0ff', b: '#ff5a5a', names: ['Ocean', 'Coral'] },
-  { id: 'sky-fuchsia', a: '#6fd8ff', b: '#f0219c', names: ['Sky', 'Fuchsia'] },
+  { id: 'azure-coral', a: '#19b8ff', b: '#ff6b4f', names: ['Azure', 'Coral'] },
+  { id: 'aqua-pink', a: '#10d2e6', b: '#ff7a5c', names: ['Aqua', 'Coral'] },
+  { id: 'cobalt-magenta', a: '#2f6bff', b: '#ff8a3d', names: ['Cobalt', 'Amber'] },
+  { id: 'ocean-coral', a: '#2fa0ff', b: '#ff6a55', names: ['Ocean', 'Coral'] },
+  { id: 'sky-fuchsia', a: '#6fd8ff', b: '#ff9a52', names: ['Sky', 'Sunset'] },
 ];
 // Used instead when settings.colorblind is on (yellow vs blue is safe for all common CVD types).
 export const COLORBLIND_PALETTE = { id: 'cb-yellow-blue', a: '#ffd21a', b: '#2a52ff', names: ['Sun', 'Sea'] };
