@@ -124,15 +124,15 @@ export const ADDED_BONES = EXTRA_BONES.map((b) => b[0]);
 // ------------------------------------------------------------------------------------------------
 // Head surface (analytic, so face decals and hair hug it exactly)
 // ------------------------------------------------------------------------------------------------
-export const HEAD_C = new V3(0, 1.214, 0.012);
-const HR = { x: 0.150, y: 0.194, z: 0.172 };
+export const HEAD_C = new V3(0, 1.196, 0.012);
+const HR = { x: 0.158, y: 0.178, z: 0.170 };
 
 /** Sculpted head: unit direction (dx,dy,dz) → surface point relative to HEAD_C. */
 function headShape(dx, dy, dz, out) {
   let x = dx * HR.x, y = dy * HR.y, z = dz * HR.z;
   if (dy < 0) {
     const k = Math.pow(-dy, 1.15);
-    x *= 1 - 0.17 * k;
+    x *= 1 - 0.12 * k;
     if (dz > 0) z *= 1 - 0.03 * k;
     y *= 1 - 0.015 * k;
   }
@@ -143,13 +143,13 @@ function headShape(dx, dy, dz, out) {
   let off = 0;
   off += 0.0055 * Math.exp(-(((aa - 0.62) / 0.34) ** 2) - (((el + 0.2) / 0.2) ** 2));   // cheekbones
   off += 0.0125 * Math.exp(-((az / 0.26) ** 2) - (((el + 0.9) / 0.2) ** 2));            // chin
-  off += 0.0185 * Math.exp(-((az / 0.07) ** 2) - (((el + 0.16) / 0.085) ** 2));         // nose
-  off += 0.0045 * Math.exp(-((az / 0.09) ** 2) - (((el - 0.0) / 0.12) ** 2));             // nose bridge
-  off -= 0.0035 * Math.exp(-(((aa - 0.27) / 0.2) ** 2) - (((el - 0.08) / 0.1) ** 2));     // eye sockets
+  off += 0.0185 * Math.exp(-((az / 0.07) ** 2) - (((el + 0.25) / 0.085) ** 2));         // nose
+  off += 0.0045 * Math.exp(-((az / 0.09) ** 2) - (((el + 0.08) / 0.12) ** 2));             // nose bridge
+  off -= 0.0035 * Math.exp(-(((aa - 0.27) / 0.2) ** 2) - (((el - 0.03) / 0.1) ** 2));     // eye sockets
   off -= 0.0034 * Math.exp(-(((aa - 1.15) / 0.25) ** 2) - (((el - 0.25) / 0.2) ** 2));   // temples
-  off += 0.0075 * Math.exp(-((az / 0.62) ** 2) - (((el - 0.3) / 0.075) ** 2));            // brow ridge
-  off += 0.0035 * Math.exp(-((az / 0.14) ** 2) - (((el + 0.46) / 0.07) ** 2));            // lips
-  off -= 0.0025 * Math.exp(-((az / 0.16) ** 2) - (((el + 0.6) / 0.06) ** 2));            // under-lip dip
+  off += 0.0075 * Math.exp(-((az / 0.62) ** 2) - (((el - 0.24) / 0.075) ** 2));            // brow ridge
+  off += 0.0035 * Math.exp(-((az / 0.14) ** 2) - (((el + 0.53) / 0.07) ** 2));            // lips
+  off -= 0.0025 * Math.exp(-((az / 0.16) ** 2) - (((el + 0.67) / 0.06) ** 2));            // under-lip dip
   const r = Math.hypot(x, y, z);
   return out.set(x, y, z).multiplyScalar((r + off) / r);
 }
@@ -182,9 +182,9 @@ export function capOffset(az, el) {
   return 0.0075 + 0.003 * sstep(0.45, 1.0, el) + 0.0135 * back * sstep(-0.7, 0.4, el) + 0.0025 * sstep(0.8, 1.4, el);
 }
 
-export const EYE = { az: 0.27, el: 0.1, daz: 0.096, del: 0.058, tilt: 0.05 };
-export const MOUTH = { el: -0.52, halfAz: 0.1 };
-export const BROW = { az0: 0.13, az1: 0.43, el: 0.255 };
+export const EYE = { az: 0.27, el: 0.03, daz: 0.112, del: 0.07, tilt: 0.05 };
+export const MOUTH = { el: -0.6, halfAz: 0.1 };
+export const BROW = { az0: 0.13, az1: 0.43, el: 0.19 };
 const EAR = { az: 1.5, el: -0.035 };
 
 // face bone rest positions (derived from the head surface; see docs/RIG.md)
@@ -903,7 +903,7 @@ function addTee(B) {
     const fwd = new V3().crossVectors(d, side).normalize().multiplyScalar(sx);
     const L = 0.37, S0 = -0.035, nTh = 20;
     const ss = densitySamples(22, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
-    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.056, 0.05, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
+    const rad = (x) => (x < 0 ? 0.0455 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0495, 0.0425, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
     const ctr = (x) => sh.clone().addScaledVector(d, x).addScaledVector(side, 0.005 * sstep(0.012, S0, x));
     const ring = (c, r) => { const row = []; for (let i = 0; i < nTh; i++) { const th = (i / nTh) * TAU; row.push(c.clone().addScaledVector(side, r * Math.cos(th)).addScaledVector(fwd, r * 0.93 * Math.sin(th))); } return row; };
     const rows = ss.map((x) => ring(ctr(x), rad(x)));
@@ -932,7 +932,7 @@ function addShorts(B) {
     const an = R['foot' + s].clone(); an.y = 0.118;
     const dA = kn.clone().sub(hp).normalize(), dB = an.clone().sub(kn).normalize();
     const lenA = kn.distanceTo(hp), lenB = an.distanceTo(kn);
-    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.074, 0.07, 0.074, 0.08, 0.087, 0.088], y);
+    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.058, 0.055, 0.058, 0.063, 0.07, 0.072], y);
     const at = (t) => (t <= lenA ? hp.clone().addScaledVector(dA, t) : kn.clone().addScaledVector(dB, t - lenA));
     const frame = (t) => { const d = t <= lenA ? dA : dB; const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize(); const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize(); return { side, fwd }; };
     const ring = (t, dr = 0) => { const c0 = at(t); c0.x += sx * 0.002; const { side, fwd } = frame(t); const r = rY(c0.y) + dr; const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c0.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };

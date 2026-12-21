@@ -32,6 +32,7 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
+import { getGlbKid, loadGlbKids, glbKidMaterial } from './glb-kids.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
 
@@ -358,6 +359,7 @@ export class Character {
     };
 
     this._buildRig();
+    this._applyGlb();
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -487,9 +489,11 @@ export class Character {
     // GUERRILLA: human proportions: smaller head, taller body
     this.bones.head.scale.setScalar(0.47);
     this.model.scale.setScalar(1.26);
+    const _gb = ['head', 'chest', 'hips', 'thighL', 'thighR'].map((n) => [this.bones[n], new Set(this.bones[n].children)]);
     this._addFaceGear(this.style.acc, this.style.accCol);
     this._addClothGear(this.style);
     this._addVest();
+    this._gear = []; for (const [bn, before] of _gb) for (const c of bn.children) if (!before.has(c)) this._gear.push(c);
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -779,12 +783,32 @@ export class Character {
     const plate = new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.85 });
     const strap = new THREE.MeshStandardMaterial({ color: 0x0f1218, roughness: 0.8 });
     const patch = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.035), plate); back.position.set(0, 0.0, -0.095); chest.add(back);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.03), plate); back.position.set(0, 0.0, -0.092); chest.add(back);
     const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), patch); pt.position.set(0, 0.0, -0.1135); pt.rotation.y = Math.PI; chest.add(pt);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.03), plate); front.position.set(0, -0.01, 0.095); chest.add(front);
-    for (const sx of [1, -1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.12, 0.17), strap); st.position.set(sx * 0.07, 0.07, -0.005); chest.add(st); }
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.12, 0.026), plate); front.position.set(0, -0.015, 0.088); chest.add(front);
+    for (const sx of [1, -1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.15), strap); st.position.set(sx * 0.062, 0.04, -0.005); chest.add(st); }
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 28, 1, true), strap); belt.position.set(0, 0.07, -0.005); belt.scale.set(1, 1, 0.78); hips.add(belt);
     const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.05), plate); pouch.position.set(0.15, 0.06, -0.01); hips.add(pouch);
+  }
+
+  /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
+  _applyGlb() {
+    const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
+    const kid = getGlbKid(gi);
+    if (!kid) { if (!this._glbWait) { this._glbWait = true; loadGlbKids().then(() => { if (this.skeleton) this._applyGlb(); }).catch(() => {}); } return; }
+    this._glbDone = true;
+    for (const k in this.meshes) this.meshes[k].visible = false;
+    for (const g of this._gear || []) g.visible = false;
+    this.bones.head.scale.setScalar(this.style.glbHead ?? 0.8);   // the GLB heads are chibi-big: a bit smaller reads more like a real kid
+    this.model.scale.setScalar(1.06);
+    this.glbParts = [];
+    for (const part of kid.parts) {
+      const b = this.bones[part.bone]; if (!b) continue;
+      const m = new THREE.Mesh(part.geo, glbKidMaterial);
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.name = part.name;
+      m.position.copy(this.rest[part.bone]).negate(); b.add(m);   // bones are at rest-offset translations; rest rotations are identity
+      this.glbParts.push(m);
+    }
   }
 
   /** GUERRILLA: streetwear details on bones: cargo pockets, strap, hood. */
