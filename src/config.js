@@ -1,7 +1,7 @@
 // Shared tuning + content definitions. Every module reads from here; nothing here imports anything.
 
 export const GAME_TITLE = 'GUERRILLA';
-export const GAME_SUBTITLE = 'Dive · Fight · Win';
+export const GAME_SUBTITLE = 'Skate · Fight · Win';
 export const VERSION = '1.0.0';
 
 // Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.

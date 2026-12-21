@@ -245,7 +245,7 @@ export function richText(str) {
 
 // ------------------------------------------------------------------ logo
 /** Big display logo: letters + ink splat + animated drips. size: 'xl' | 'md' | 'sm' */
-export function logoMarkup(title = 'GUERRILLA', subtitle = 'Dive · Fight · Win', size = 'xl') {
+export function logoMarkup(title = 'GUERRILLA', subtitle = 'Skate · Fight · Win', size = 'xl') {
   const letters = [...title].map((ch, i) => `<span class="iw-logo__l" style="--i:${i}" data-l="${esc(ch)}">${esc(ch)}</span>`).join('');
   return `<div class="iw-logo iw-logo--${size}">
     <svg class="iw-logo__splat" viewBox="0 0 600 240" aria-hidden="true">
