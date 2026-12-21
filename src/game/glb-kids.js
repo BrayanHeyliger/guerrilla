@@ -3,7 +3,6 @@
 // `<part>_<char>[_<side>][_jointA|jointB]` (side -1 = right = -X). We convert each part into kid space
 // (Y-up, facing +Z, feet at y = 0), split the leg at the knee, and Character._applyGlb() hangs the parts on bones.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 export const GLB_KID_COUNT = 7;
 const SCALE = 0.4;            // GLB units → kid space (character ≈ 1.51 tall, hips ≈ 0.6)
@@ -68,9 +67,9 @@ export function getGlbKid(i) { return cache && cache[((i % GLB_KID_COUNT) + GLB_
 
 export function loadGlbKids(url = new URL('../../assets/models/personajes.glb', import.meta.url).href) {
   if (promise) return promise;
-  const loader = new GLTFLoader();
-  const viaB64 = () => import('../../assets/models/personajes-b64.js').then((m) => { const bin = atob(m.default); const u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); return loader.parseAsync(u.buffer, ''); });
-  promise = loader.loadAsync(url).catch(viaB64).then((gltf) => {
+  const loaderP = import('three/addons/loaders/GLTFLoader.js').then((m) => new m.GLTFLoader());   // dynamic: if it can't load, the game still runs with the old bodies
+  const viaB64 = async () => { const m = await import('../../assets/models/personajes-b64.js'); const bin = atob(m.default); const u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); return (await loaderP).parseAsync(u.buffer, ''); };
+  promise = loaderP.then((l) => l.loadAsync(url)).catch(viaB64).then((gltf) => {
     const kids = Array.from({ length: GLB_KID_COUNT }, () => ({ parts: [], cx: 0 }));
     const nodes = []; gltf.scene.traverse((o) => { if (o.isMesh) nodes.push(o); });
     // character centre = torso centre in X
