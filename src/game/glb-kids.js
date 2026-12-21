@@ -11,7 +11,7 @@ let cache = null, promise = null;
 
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.72, metalness: 0.02 });
 export const glbKidMaterial = mat;
-export const smoothKidMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.03 });
+export const smoothKidMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.03, side: THREE.DoubleSide });
 
 function toKidSpace(src, cx) {
   const g = src.index ? src.toNonIndexed() : src.clone();

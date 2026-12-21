@@ -63,7 +63,7 @@ export function buildNico(rest, bi) {
     g.computeVertexNormals(); g.translate(HC.x, HC.y, HC.z); add(['head'], paint(g, SKIN)); }
   const hz = (x, y) => { const a = x / HRX, b = (y - HC.y) / HRY; return HC.z + HRZ * Math.sqrt(Math.max(0.02, 1 - a * a - b * b)); };
   for (const s of [1, -1]) add(['head'], ell(0.012, 0.027, 0.02, s * (HRX - 0.001), HC.y - 0.03, HC.z - 0.004, SKIN, { ws: 10, hs: 8 }));
-  add(['head'], ell(HRX * 1.035, HRY, HRZ * 1.03, HC.x, HC.y + 0.016, HC.z - 0.004, HAIR, { ws: 28, hs: 18, tl: 1.36, rx: -0.05 }));
+  add(['head'], ell(HRX * 1.035, HRY, HRZ * 1.03, HC.x, HC.y + 0.016, HC.z - 0.004, HAIR, { ws: 28, hs: 18, tl: 1.12, rx: -0.05 }));
   { let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const Q = new THREE.Quaternion(), Y = new V(0, 1, 0);
     const tuft = (az, el, len, w, lean, hex) => { const c = Math.cos(el);
@@ -97,8 +97,8 @@ export function buildNico(rest, bi) {
     // leg: baggy black cargo jogger, elastic cuff
     const hp = R('thigh' + S), kn = R('shin' + S), an = R('foot' + S);
     add(['hips', 'thigh' + S, 'shin' + S, 'foot' + S], loft(
-      [[hp.x, hp.y + 0.03, 0], [hp.x + s * 0.002, hp.y - 0.14, 0.006], [kn.x, kn.y, kn.z], [kn.x + s * 0.002, kn.y - 0.12, 0.004], [an.x, an.y + 0.07, an.z + 0.002]],
-      [[0, 0.07, 0.07, PANTS], [0.12, 0.081, 0.078, PANTS], [0.4, 0.07, 0.067, PANTS], [0.52, 0.066, 0.064, PANTS], [0.72, 0.066, 0.066, PANTS], [0.9, 0.061, 0.062, PANTS], [0.935, 0.05, 0.05, PANTS_L], [1, 0.047, 0.047, PANTS_L]], 48, 18));
+      [[hp.x * 0.75, hp.y + 0.03, 0], [hp.x + s * 0.002, hp.y - 0.14, 0.006], [kn.x, kn.y, kn.z], [kn.x + s * 0.002, kn.y - 0.12, 0.004], [an.x, an.y + 0.07, an.z + 0.002]],
+      [[0, 0.05, 0.055, PANTS], [0.16, 0.078, 0.076, PANTS], [0.4, 0.07, 0.067, PANTS], [0.52, 0.066, 0.064, PANTS], [0.72, 0.066, 0.066, PANTS], [0.9, 0.061, 0.062, PANTS], [0.935, 0.05, 0.05, PANTS_L], [1, 0.047, 0.047, PANTS_L]], 48, 18));
     // boot: one lofted shape (shaft → ankle → instep → rounded toe) + flat lug sole
     const bx = an.x;
     add(['shin' + S, 'foot' + S], loft([[bx, 0.19, -0.012], [bx, 0.12, -0.012], [bx, 0.07, 0.02], [bx, 0.05, 0.085], [bx, 0.045, 0.14]],
