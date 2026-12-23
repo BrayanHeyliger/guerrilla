@@ -38,12 +38,10 @@ const K_SHOT = 0, K_LINE = 1, K_BLAST = 2, K_BOMB = 3, K_TRAIL = 4, K_DROP = 5, 
 const REACH = [2.45, 2.1, 2.7, 2.75, 2.3, 1.9, 1.25, 1.35];
 const DRIP_REACH = 3.9;
 
-// Main-blob outline: organic lobes + two narrow "fingers" thrown out by the impact. The GPU splat shader evaluates the
+// Main-blob outline: organic lobes + nothing sharp: water settles into rounded puddles. The GPU splat shader evaluates the
 // identical function (wob), so the gameplay grid and the rendered ink agree on the edge.
 export function blobWobble(ang, seed) {
-  return 1 + 0.12 * Math.sin(3 * ang + seed * 6.2831) + 0.08 * Math.sin(5 * ang + seed * 17.0) +
-    0.05 * Math.sin(7 * ang + seed * 41.0) + 0.03 * Math.sin(11 * ang + seed * 73.0) + 0.018 * Math.sin(17 * ang + seed * 29.0) +
-    0.17 * Math.pow(Math.max(Math.cos(ang - seed * 37.7), 0), 28) + 0.12 * Math.pow(Math.max(Math.cos(ang - seed * 53.3 - 2.1), 0), 36);
+  return 1 + 0.1 * Math.sin(2 * ang + seed * 6.2831) + 0.09 * Math.sin(3 * ang + seed * 17.0) + 0.035 * Math.sin(5 * ang + seed * 41.0);
 }
 const WOB_MAX = 1.5;   // upper bound of blobWobble (reach of the CPU cell loop)
 // roller band segment (face space, along = roll direction): half length / half width / corner rounding, × radius
@@ -72,9 +70,7 @@ varying vec3 vStretch;   // travel direction in face space, smear amount (0 = no
 varying vec4 vGrow;      // x: age / spread time (runs on past 1) · y: drip progress 0..1 · z: 1 = drips only
 float hsh(float n) { return fract(sin(n) * 43758.5453123); }
 float wob(float a, float s) {
-  return 1.0 + 0.12 * sin(3.0 * a + s * 6.2831) + 0.08 * sin(5.0 * a + s * 17.0) + 0.05 * sin(7.0 * a + s * 41.0)
-    + 0.03 * sin(11.0 * a + s * 73.0) + 0.018 * sin(17.0 * a + s * 29.0)
-    + 0.17 * pow(max(cos(a - s * 37.7), 0.0), 28.0) + 0.12 * pow(max(cos(a - s * 53.3 - 2.1), 0.0), 36.0);
+  return 1.0 + 0.1 * sin(2.0 * a + s * 6.2831) + 0.09 * sin(3.0 * a + s * 17.0) + 0.035 * sin(5.0 * a + s * 41.0);
 }
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 // thin tapered ray from a (radius ra) to b (radius rb)
@@ -85,12 +81,12 @@ float sdRay(vec2 p, vec2 a, vec2 b, float ra, float rb) {
 }
 // per kind: rays, satellite droplets, spatter dots, drips
 vec4 kindShape(float k) {
-  if (k < 0.5) return vec4(5.0, 7.0, 8.0, 3.0);     // shot
-  if (k < 1.5) return vec4(3.0, 4.0, 5.0, 2.0);     // charger line
-  if (k < 2.5) return vec4(7.0, 9.0, 10.0, 4.0);    // blast
-  if (k < 3.5) return vec4(10.0, 12.0, 14.0, 5.0);  // bomb / slam / splat-out
-  if (k < 4.5) return vec4(3.0, 4.0, 4.0, 2.0);     // trail drip
-  if (k < 5.5) return vec4(2.0, 2.0, 0.0, 1.0);     // droplet paint
+  if (k < 0.5) return vec4(0.0, 4.0, 3.0, 1.0);     // shot
+  if (k < 1.5) return vec4(0.0, 3.0, 2.0, 1.0);     // charger line
+  if (k < 2.5) return vec4(0.0, 5.0, 4.0, 2.0);     // blast
+  if (k < 3.5) return vec4(0.0, 6.0, 5.0, 2.0);   // bomb / slam / splat-out
+  if (k < 4.5) return vec4(0.0, 2.0, 0.0, 1.0);     // trail drip
+  if (k < 5.5) return vec4(0.0, 1.0, 0.0, 1.0);     // droplet paint
   return vec4(0.0);                                  // roller band, speck
 }
 void main() {

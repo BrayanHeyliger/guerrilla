@@ -126,7 +126,9 @@ void main() {
   float ndl = dot(n, uSunDirV);
   float up = dot(n, uUpV) * 0.5 + 0.5;
   vec3 amb = mix(uGroundCol, uSkyCol, up);
-  vec3 base = vCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
+  // clear water: mostly sky and light, tinted by the team, brightest in the thin middle
+  vec3 wCol = mix(vCol, vec3(0.86, 0.96, 1.0), 0.34 + 0.24 * z * g);
+  vec3 base = wCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
   float edge = 1.0 - z;
   // light passes through the ink and exits on the far side: a saturated glow opposite the sun, strongest near the rim
   vec2 sxy = normalize(vec2(dot(uSunDirV.xy, bx), dot(uSunDirV.xy, vAx)) + 1e-4);
@@ -137,8 +139,8 @@ void main() {
   vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
   float rup = dot(R, uUpV);
   vec3 env = mix(uGroundCol * 0.7, uSkyCol * 1.4, smoothstep(-0.15, 0.35, rup));
-  float fres = (0.04 + 0.96 * pow(edge, 4.0)) * g;
-  vec3 col = mix(base, env, fres * 0.42);
+  float fres = (0.06 + 0.94 * pow(edge, 3.0)) * g;
+  vec3 col = mix(base, env, fres * 0.7);
   float rl = clamp(dot(R, uSunDirV), 0.0, 1.0);
   col += uSunCol * (pow(rl, 150.0) * 7.0 + pow(rl, 16.0) * 0.28) * g;
   col *= mix(0.85, 1.0, g);
