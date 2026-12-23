@@ -158,7 +158,7 @@ export class SubSystem {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       it.age += dt; it.t += dt;
-      const gm = it.ghost && nm;   // (a ghost's splats are its owner's to send; its hits are dropped as a remote's)
+      const gm = it.ghost && nm;   // (a ghost's soaks are its owner's to send; its hits are dropped as a remote's)
       if (gm) nm.mute++;
       try { this._step(it, dt); } finally { if (gm) nm.mute--; }
       if (it.state === 'dead') {

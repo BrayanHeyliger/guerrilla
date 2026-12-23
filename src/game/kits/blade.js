@@ -296,7 +296,7 @@ function endWave(W, at, normal) {
 function updateWaves(dt) {
   const nm = G.netm;
   for (let i = WAVES.length - 1; i >= 0; i--) {
-    const W = WAVES[i], g = W.ghost && nm;   // (a ghost wave's splats are its owner's to send)
+    const W = WAVES[i], g = W.ghost && nm;   // (a ghost wave's soaks are its owner's to send)
     if (g) nm.mute++;
     try { stepWave(W, i, dt); } finally { if (g) nm.mute--; }
   }

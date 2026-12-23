@@ -506,7 +506,7 @@ MAIN_KITS.bow = {
   tick(dt) {
     const nm = G.netm;
     for (let i = arrows.length - 1; i >= 0; i--) {
-      const p = arrows[i], g = p.ghost && nm;   // (a ghost arrow's splats are its owner's to send)
+      const p = arrows[i], g = p.ghost && nm;   // (a ghost arrow's soaks are its owner's to send)
       if (g) nm.mute++;
       try { stepArrow(p, i, dt); } finally { if (g) nm.mute--; }
     }

@@ -570,8 +570,17 @@ export function padGlyph(b) {
   if (b === 'DPad') return `<span class="iw-pad iw-pad--sys"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 H15 V9 H21 V15 H15 V21 H9 V15 H3 V9 H9 Z" fill="currentColor"/></svg></span>`;
   return `<span class="iw-pad iw-pad--bumper">${esc(b)}</span>`;
 }
+// Phone wording: the same hints, naming the on-screen buttons instead of keys.
+const TOUCH_UI = typeof document !== 'undefined' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && (navigator.maxTouchPoints || 0) > 0;
+export function touchText(t) {
+  return String(t ?? '')
+    .replace(/\[?\bSHIFT\b\]?/g, 'the SURF button').replace(/\[?\bLMB\b\]?/g, 'the WATER button').replace(/\[?\bRMB\b\]?/g, 'the BOMB button')
+    .replace(/\b([Pp])ress \[?C\]?\b/g, '$1ress the HORN button').replace(/\b([Pp])ress \[?F\]?(?!\w)/g, '$1ress the WAVE button').replace(/\b([Pp])ress \[?E\]?(?!\w)/g, '$1ress the BOMB button')
+    .replace(/\[?\bTAB\b\]?/g, 'the MAP button').replace(/\[?\bSPACE\b\]?/g, 'the JUMP button').replace(/\b[Cc]lick\b/g, 'tap');
+}
 /** Renders "Hold [SHIFT] to swim" → text with keycaps. `{A}` renders a gamepad glyph. */
 export function richText(str) {
+  if (TOUCH_UI) str = touchText(str);
   return esc(str)
     .replace(/\[([^\]]{1,10})\]/g, (_, k) => (k === 'LMB' ? mouseGlyph('L') : k === 'RMB' ? mouseGlyph('R') : keycap(k)))
     .replace(/\{([A-Za-z]{1,5})\}/g, (_, k) => padGlyph(k));

@@ -15,31 +15,49 @@
 //   * Every control stays clear of the screen edges. Android 10+ gesture navigation owns edge swipes, and it wins:
 //     a control within ~32dp of an edge eats a `pointercancel` instead of a tap.
 import { G } from './ctx.js';
-import { TOUCH } from '../config.js';
+import { TOUCH, PLAYER } from '../config.js';
 
 // Left share of the screen that owns the movement stick. The rest is look / fire / buttons.
 const MOVE_ZONE = 0.44;
+
+
+// Button art: one icon per action, so the pad reads at a glance and needs no translation.
+const I = (d) => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
+const ST = 'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+const ICONS = {
+  fire: I(`<path fill="currentColor" d="M16 3c5 7 9 11.5 9 17a9 9 0 0 1-18 0C7 14.500 11 10 16 3z"/><path d="M11.500 20a4.500 4.500 0 0 0 3.800 4.400" fill="none" stroke="#1f6bff" stroke-width="2.400" stroke-linecap="round"/>`),
+  jump: I(`<path ${ST} d="M7 18l9-9 9 9M7 26l9-9 9 9"/>`),
+  squid: I(`<path fill="currentColor" d="M27 4C17 5 8 12 4.500 25c-.5 2 1 3.200 2.800 2.500C20 23 27 14 27 4z"/><path d="M10 23C15 19 20 14 23 8.500" fill="none" stroke="#1f6bff" stroke-width="2" stroke-linecap="round"/>`),
+  sub: I(`<circle cx="15" cy="19" r="9" fill="currentColor"/><path ${ST} d="M20 10l3-4M23 6l3 1"/>`),
+  special: I(`<path fill="currentColor" d="M3 24c0-11 7-18 16-18 5 0 8 3 9 7-3-2.500-8-2-9 2-.8 4 3 7 10 7v4H3z"/>`),
+  map: I(`<path ${ST} d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/>`),
+  cheer: I(`<path ${ST} d="M5 13v6h5l9 5V8l-9 5zM24 12a6 6 0 0 1 0 8"/>`),
+  pause: I(`<path ${ST} d="M11 7v18M21 7v18"/>`),
+};
 
 // Button layout, anchored to the bottom-right corner (the right thumb's natural arc). x/y are distances from the
 // right / bottom edge in units of the step `u`, r is the radius in the same units, so the whole cluster scales
 // together. +x = left, +y = up. Tuned on device — these are the numbers to move.
 const LAYOUT = [
-  { name: 'fire', label: '', x: 1.50, y: 1.50, r: 1.50, cls: 'is-fire' },
-  { name: 'jump', label: 'JUMP', x: 4.55, y: 1.20, r: 1.05 },
-  { name: 'squid', label: 'SQUID', x: 4.55, y: 3.40, r: 1.05 },
-  { name: 'sub', label: 'SUB', x: 1.50, y: 4.35, r: 1.05 },
-  { name: 'special', label: 'SP', x: 4.20, y: 5.30, r: 1.05 },
+  { name: 'fire', x: 1.75, y: 2.15, r: 1.75, cls: 'is-fire' },
+  { name: 'jump', x: 5.05, y: 1.30, r: 1.20 },
+  { name: 'squid', x: 4.85, y: 3.95, r: 1.25, cls: 'is-surf' },
+  { name: 'sub', x: 2.20, y: 5.50, r: 1.15 },
+  { name: 'special', x: 5.00, y: 6.70, r: 1.20, cls: 'is-special' },
 ];
 // Top-right row: not thumb-arc controls, so they sit on their own line. `top: true` anchors them to the top edge.
 const TOP_LAYOUT = [
-  { name: 'map', label: 'MAP', x: 1.10, y: 1.10, r: 0.90, cls: 'is-small', top: true },
-  { name: 'cheer', label: 'YEAH', x: 2.95, y: 1.10, r: 0.90, cls: 'is-small', top: true },
-  { name: 'pause', label: 'II', x: 4.80, y: 1.10, r: 0.90, cls: 'is-small', top: true },
+  { name: 'pause', x: 0.95, y: 0.95, r: 0.95, cls: 'is-small', top: true },
+  { name: 'map', x: 3.05, y: 0.95, r: 0.95, cls: 'is-small', top: true },
+  { name: 'cheer', x: 5.15, y: 0.95, r: 0.95, cls: 'is-small', top: true },
 ];
 
 // Buttons whose press must also reach the game as a one-frame key edge (the controller reads those via wasPressed).
 // Levels must NOT go through that path: a synthesized `KeyM` would open and close the map inside a single frame,
 // because the controller reads the map as a HELD key.
+// Buttons that carry their own gauge (a ring): water for fire, charge for surf and special, throw cost for the bomb.
+const GAUGED = new Set(['fire', 'squid', 'special', 'sub']);
+
 const EDGE_CODES = { cheer: 'KeyC' };
 
 // Controls that are NOT levels, so lifting the finger must not clear them: `map` is a latch (nobody has a thumb free
@@ -79,7 +97,8 @@ export class TouchControls {
     for (const b of [...LAYOUT, ...TOP_LAYOUT]) {
       const d = document.createElement('div');
       d.className = 'iw-touch__btn' + (b.cls ? ' ' + b.cls : '');
-      if (b.label) d.textContent = b.label;
+      d.dataset.btn = b.name;
+      d.innerHTML = (GAUGED.has(b.name) ? '<svg class="iw-touch__ring" viewBox="0 0 100 100" aria-hidden="true"><circle r="46" cx="50" cy="50"/><circle class="v" r="46" cx="50" cy="50" pathLength="100"/></svg>' : '') + (ICONS[b.name] || '');
       el.appendChild(d);
       this.buttons.push({ name: b.name, el: d, ux: b.x, uy: b.y, ur: b.r, top: !!b.top, cx: 0, cy: 0, r: 0 });
     }
@@ -95,7 +114,7 @@ export class TouchControls {
     // child can never paint over the menus — and the portrait menu is exactly what the gate exists to replace.
     const rotate = document.createElement('div');
     rotate.className = 'iw-touch-rotate';
-    rotate.innerHTML = '<div><i>▭</i><b>Turn your device</b><span>INKWAVE is played in landscape.</span></div>';
+    rotate.innerHTML = '<div><i>▭</i><b>Turn your phone</b><span>GUERRILLA is played sideways.</span></div>';
     parent.appendChild(rotate);
     this.rotateEl = rotate;
 
@@ -146,10 +165,13 @@ export class TouchControls {
     // half its design size on a phone.
     const u = (this.u = Math.max(TOUCH.minStep, Math.min(TOUCH.maxStep, Math.min(w, h) * TOUCH.stepFrac)));
     this.stickR = u * TOUCH.stickR;
-    const m = Math.max(u * TOUCH.edgeSteps, TOUCH.edgeMin);   // absolute floor: the gesture-nav strip is fixed in dp, not in steps
+    const m = Math.max(u * 0.9, 20);   // absolute floor: the gesture-nav strip is fixed in dp, not in steps
+    const cs = this.el ? getComputedStyle(this.el) : null;
+    const inset = (k) => (cs && parseFloat(cs.getPropertyValue(k))) || 0;
+    const sr = Math.max(m, inset('padding-right') + 6), sb = Math.max(u * 0.8, inset('padding-bottom') + 6), stp = Math.max(8, inset('padding-top'));
     for (const b of this.buttons) {
-      b.cx = w - m - b.ux * u;
-      b.cy = b.top ? m + b.uy * u : h - m - b.uy * u;
+      b.cx = w - sr - b.ux * u;
+      b.cy = b.top ? stp + b.uy * u : h - sb - b.uy * u;
       b.r = b.ur * u;
       b.el.style.width = b.el.style.height = `${(b.r * 2).toFixed(1)}px`;
       b.el.style.transform = `translate3d(${(b.cx - b.r).toFixed(1)}px,${(b.cy - b.r).toFixed(1)}px,0)`;
@@ -284,6 +306,24 @@ export class TouchControls {
   }
   _hideStick() { this.stick?.classList.remove('is-on'); }
 
+  // rings on the buttons; quantised to 1 % so a still gauge costs no DOM write
+  _gauges() {
+    const a = G.match?.local; if (!a) return;
+    const cost = (a.sub?.inkCost ?? 70) / PLAYER.inkMax, ink = a.ink / PLAYER.inkMax;
+    const sp = a.specialFrac();
+    this._ring('fire', ink, ink < 0.15);
+    this._ring('squid', a.surfE ?? 1, !!a.surfLock);
+    this._ring('sub', Math.min(1, ink / Math.max(0.01, cost)), ink < cost);
+    this._ring('special', sp, false, sp >= 1);
+  }
+  _ring(name, v, low, ready = false) {
+    const b = this.buttons.find((x) => x.name === name); if (!b) return;
+    const q = Math.round(Math.max(0, Math.min(1, v)) * 100), key = q + (low ? 1000 : 0) + (ready ? 2000 : 0);
+    if (b.gk === key) return; b.gk = key;
+    b.el.style.setProperty('--v', q);
+    b.el.classList.toggle('is-low', low); b.el.classList.toggle('is-ready', ready);
+  }
+
   // ---- per-frame -------------------------------------------------------------------------------------------------
   // Gate: a live match with no menu open. Deliberately NOT match.controller.enabled — that clears when the local
   // player is splatted, which is exactly when the map (and super-jump planning) must still work.
@@ -298,6 +338,7 @@ export class TouchControls {
     // Guarded: this runs before the gate below, so an unguarded toggle here is a DOM write every frame of the match
     // whether or not anything changed. classList.toggle is cheap but it is not free, and it is not on the only path.
     if (armed !== this._armed) { this._armed = armed; this.rotateEl?.classList.toggle('is-armed', armed); }
+    if (live) this._gauges();
     if (live === this.enabled) return;
     this.enabled = live;
     this.el.classList.toggle('is-live', live);

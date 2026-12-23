@@ -32,7 +32,7 @@ const sminK = (a, b, k) => { const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1); r
 // ------------------------------------------------------------------------------------------------
 export const HEAD_C = new V3(0, 1.214, 0.012);
 const HR = { x: 0.178, y: 0.176, z: 0.165 };
-export const EYE = { az: 0.355, el: 0.14, daz: 0.172, del: 0.222, tilt: 0.1 };
+export const EYE = { az: 0.325, el: 0.14, daz: 0.172, del: 0.222, tilt: 0.1 };
 export const MOUTH = { el: -0.41, halfAz: 0.12 };
 export const BROW = { az0: 0.19, az1: 0.54, el: 0.455 };
 export const EAR = { az: 1.5, el: -0.035 };
@@ -65,17 +65,21 @@ export function hairline(az) {
  *  the chin tucks, and a flat under-jaw plane runs from under the chin back to the throat (smooth-min with a plane, so
  *  the jaw line appears wherever it meets the sides). Then the features: brow ridge, recessed mask, button nose with
  *  wings and nostrils, philtrum, mouth mound, mentolabial fold. */
-const JAW_PLANE = { n: new V3(0, -1, 0.35).normalize(), d: 0, k: 0.016 };
-JAW_PLANE.d = 0.152 / Math.hypot(1, 0.35);                         // plane through (0, −0.152, 0) from HEAD_C, rising 35 % forward
+const JAW_PLANE = { n: new V3(0, -1, 0.35).normalize(), d: 0, k: 0.03 };
+JAW_PLANE.d = 0.166 / Math.hypot(1, 0.35);                         // plane through (0, −0.152, 0) from HEAD_C, rising 35 % forward
+// GUERRILLA face: long and narrow (t = jaw taper, sx/sy = width/height stretch)
+const HV = { t: 0.9, sx: 0.78, sy: 1.16 };
 export function headShape(dx, dy, dz, out) {
-  let x = dx * HR.x, y = dy * HR.y, z = dz * HR.z;
+  // stretched ellipsoid, sampled ALONG the ray (dx,dy,dz): headField and the hair treat the head as a radial field
+  const ux = dx / HV.sx, uy = dy / HV.sy, ul = 1 / Math.hypot(ux, uy, dz);
+  let x = ux * ul * HR.x * HV.sx, y = uy * ul * HR.y * HV.sy, z = dz * ul * HR.z;
   const el = Math.asin(clamp(dy, -1, 1)), az = Math.atan2(dx, dz), aa = Math.abs(az);
   const front = Math.max(0, dz);
   if (dy < 0) {
     const k = Math.pow(-dy, 1.3);
     // inverted egg: full width through the cheek line, then a quicker taper into a small chin
-    x *= 1 - 0.235 * k - 0.1 * sstep(-0.3, -0.66, el) - 0.19 * sstep(-0.6, -1.05, el);
-    if (dz > 0) z *= 1 - 0.04 * k - 0.085 * sstep(-0.55, -0.95, el) * front;  // chin tucks back under the mouth
+    x *= 1 - HV.t * (0.235 * k + 0.1 * sstep(-0.3, -0.66, el) + 0.19 * sstep(-0.6, -1.05, el));
+    if (dz > 0) z *= 1 - HV.t * (0.04 * k + 0.085 * sstep(-0.55, -0.95, el) * front);  // chin tucks back under the mouth
     y *= 1 - 0.03 * k;
   }
   x *= 1 + 0.04 * gauss(el + 0.1, 0.32) * sstep(-0.45, 0.25, dz);   // widest across the cheek line (face half only)
@@ -176,8 +180,8 @@ const RES = [
 // l0: aperture centre λ · close: where the lids meet (fraction up from the lower lid) · over: upper-lid overshoot ·
 // lidU/lidL: lid shell radius (eye space, 1 = eyeball) · k: lid/socket blend · dip: socket hollow · apex: eyeball apex
 // depth under the (recessed) skin · yaw: eye axis turned outward · rest: iris rest yaw (converges the gaze) · iris/pupil radii
-export const EYEB = { rx: 0.052, ry: 0.0605, rz: 0.035, xh: 0.5, hu: 0.6, hl: 0.57, l0: 0.0, close: 0.22, over: 0.035,
-  lidU: 1.075, lidL: 1.05, k: 0.07, dip: 0.055, apex: 0.0008, yaw: 0.2, rest: -0.06, iris: 0.37, cornea: 0.045 };
+export const EYEB = { rx: 0.0415, ry: 0.0525, rz: 0.03, xh: 0.5, hu: 0.6, hl: 0.57, l0: 0.0, close: 0.22, over: 0.035,
+  lidU: 1.075, lidL: 1.05, k: 0.07, dip: 0.055, apex: 0.0008, yaw: 0.29, rest: -0.06, iris: 0.37, cornea: 0.045 };
 const lamU = (x) => { const u = x / EYEB.xh, q = 1 - u * u; return q <= 0 ? EYEB.l0 : EYEB.l0 + EYEB.hu * Math.sqrt(q); };
 const lamL = (x) => { const u = x / EYEB.xh, q = 1 - u * u; return q <= 0 ? EYEB.l0 : EYEB.l0 - EYEB.hl * Math.sqrt(q); };
 const lamClose = (x) => lamL(x) + EYEB.close * (lamU(x) - lamL(x));

@@ -1666,7 +1666,7 @@ export class Character {
     const F = this.feet, R = this.root.position;
     // ---- skating: on the water board the feet stay planted on it (one ahead of the other); no stride cycle
     {
-      const on = globalThis.__SKATE !== false && this.kidForm && this.grounded && !this.dance && this.tr[T_LEAP] > 1.9 && this.tr[T_SLAM] > 1.4 && !!s.surf;
+      const on = globalThis.__SKATE !== false && this.kidForm && (this.grounded || this.skate) && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
       const bd = this.board; bd.visible = this.skateW > 0.03;
@@ -1850,7 +1850,8 @@ export class Character {
       const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3);
       P[HIPS_P + 1] -= 0.085 * sk; P[HIPS] += 0.14 * sk; P[SPINE] += 0.1 * sk; P[CHEST] += 0.05 * sk;
       P[HIPS + 2] += bank * 0.5 * sk; P[SPINE + 2] += bank * 0.4 * sk; P[CHEST + 2] += bank * 0.3 * sk;
-      P[UARML + 2] += 0.55 * sk; P[UARMR + 2] -= 0.55 * sk; P[FARML] += 0.12 * sk; P[FARMR] += 0.12 * sk;
+      const ao = sk * (1 - this.wAim);   // arms out for balance — until you aim: then the gun leads
+      P[UARML + 2] += 0.55 * ao; P[UARMR + 2] -= 0.55 * ao; P[FARML] += 0.12 * ao; P[FARMR] += 0.12 * ao;
     }
 
     // ---------------- locomotion

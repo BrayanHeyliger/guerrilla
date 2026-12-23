@@ -41,6 +41,10 @@ export const OUTFITS = [
 ];
 export const OUTFIT_NAMES = ['Aqua Guard', 'Sunset Trunks', 'Lime Rider', 'Banana Boardie', 'Pink Splash', 'Violet Wave', 'Mango Surf', 'Mint Tide', 'Blue Barrel', 'Flamingo Fit'];
 
+// ---- hair colours: natural, sun-bleached. Team identity lives on the rash guard, board and tank ----------------------
+export const HAIR_COLORS = ['#f0c36a', '#5a3218', '#1f1a1c', '#b5542a', '#d99a4a', '#8a5a34', '#f3e3bd', '#3a2418'];
+export const HAIR_COLOR_NAMES = ['Sandy', 'Brown', 'Black', 'Copper', 'Honey', 'Chestnut', 'Platinum', 'Espresso'];
+
 // ---- eyes: iris gradient [top, bottom] ---------------------------------------------------------------------------
 export const IRIS = [
   ['#ffcf3a', '#ff7a00'], // 0 amber
@@ -70,16 +74,16 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'rookie', name: 'Rookie', blurb: 'Fresh off the ferry, ringer tee and long tentacles.', style: { hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'dash', name: 'Dash', blurb: 'Track-top sprinter with a spiky quiff.', style: { hair: 1, skin: 5, outfit: 9, eyes: 1, hat: 0, brows: 1 } },
-  { id: 'pip', name: 'Pip', blurb: 'Twin tails, breton stripes, always first to the ferry deck.', style: { hair: 2, skin: 4, outfit: 4, eyes: 4, hat: 0, brows: 2 } },
-  { id: 'coral', name: 'Coral', blurb: 'Dip-dyed and unbothered.', style: { hair: 3, skin: 3, outfit: 7, eyes: 5, hat: 0, brows: 0 } },
-  { id: 'marlo', name: 'Marlo', blurb: 'Ponytail up, jersey on, game face.', style: { hair: 4, skin: 1, outfit: 8, eyes: 7, hat: 0, brows: 1 } },
-  { id: 'riptide', name: 'Riptide', blurb: 'Mohawk crest and a splatter tee. Loud.', style: { hair: 5, skin: 7, outfit: 5, eyes: 3, hat: 0, brows: 3 } },
-  { id: 'nori', name: 'Nori', blurb: 'Low bun under a bucket hat, splat camo, very patient charger main.', style: { hair: 6, skin: 6, outfit: 6, eyes: 2, hat: 3, brows: 3 } },
+  { id: 'rookie', name: 'Rookie', blurb: 'Fresh off the ferry, team rash guard and long sun-bleached hair.', style: { hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'dash', name: 'Dash', blurb: 'First to paddle out, spiky quiff.', style: { hair: 1, skin: 5, outfit: 9, eyes: 1, hat: 0, brows: 1 } },
+  { id: 'pip', name: 'Pip', blurb: 'Twin tails, always first to the water.', style: { hair: 2, skin: 4, outfit: 4, eyes: 4, hat: 0, brows: 2 } },
+  { id: 'coral', name: 'Coral', blurb: 'Bob cut and unbothered.', style: { hair: 3, skin: 3, outfit: 7, eyes: 5, hat: 0, brows: 0 } },
+  { id: 'marlo', name: 'Marlo', blurb: 'Ponytail up, heat jersey on, game face.', style: { hair: 4, skin: 1, outfit: 8, eyes: 7, hat: 0, brows: 1 } },
+  { id: 'riptide', name: 'Riptide', blurb: 'Mohawk crest and a loud rash guard.', style: { hair: 5, skin: 7, outfit: 5, eyes: 3, hat: 0, brows: 3 } },
+  { id: 'nori', name: 'Nori', blurb: 'Low bun under a bucket hat, very patient sharpshooter.', style: { hair: 6, skin: 6, outfit: 6, eyes: 2, hat: 3, brows: 3 } },
   { id: 'suki', name: 'Suki', blurb: 'Side-swept and too cool for the lobby.', style: { hair: 7, skin: 8, outfit: 1, eyes: 6, hat: 0, brows: 2 } },
   { id: 'kelp', name: 'Kelp', blurb: 'Beanie season, all season.', style: { hair: 3, skin: 2, outfit: 2, eyes: 3, hat: 2, brows: 0 } },
-  { id: 'skipper', name: 'Skipper', blurb: 'Snapback, raglan, harbour regular.', style: { hair: 0, skin: 5, outfit: 3, eyes: 0, hat: 1, brows: 1 } },
+  { id: 'skipper', name: 'Skipper', blurb: 'Snapback, salty hair, harbour regular.', style: { hair: 0, skin: 5, outfit: 3, eyes: 0, hat: 1, brows: 1 } },
 ];
 
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
@@ -91,7 +95,8 @@ export function resolveStyle(st = {}, seed = 0) {
   const eyes = wrap(st.eyes ?? (seed >> 9) % IRIS.length, IRIS.length);
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
   const brows = wrap(st.brows ?? 0, BROWS.length);
-  return { ...st, hair, skin, outfit, eyes, hat, brows };
+  const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
+  return { ...st, hairCol, hair, skin, outfit, eyes, hat, brows };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
@@ -99,7 +104,7 @@ export function randomStyle(rng = Math.random) {
   const pick = (n) => Math.min(n - 1, (rng() * n) | 0);
   return {
     hair: pick(HAIR_STYLES), skin: pick(SKIN_TONES.length), outfit: pick(OUTFITS.length), eyes: pick(IRIS.length),
-    hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
+    hairCol: pick(HAIR_COLORS.length), hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
   };
 }
 
@@ -118,11 +123,9 @@ export function applyStyleUniforms(u, st) {
   const o = OUTFITS[st.outfit] || OUTFITS[0];
   u.uShirt.value.set(o.shirt); u.uShorts.value.set(o.shorts); u.uShoe.value.set(o.shoe);
   u.uSole.value.set(o.sole); u.uSock.value.set(o.sock); u.uStrap.value.set(o.strap); u.uPattern.value = o.pattern;
-  if (globalThis.__BAREFOOT !== false) {   // surfer look: bare feet (shoe, sole and socks take the skin tone)
-    const sk = SKIN_TONES[st.skin] || SKIN_TONES[0];
-    const c = Array.isArray(sk) ? sk[0] : (sk.base || sk);
-    u.uShoe.value.set(c); u.uSole.value.set(c); u.uSock.value.set(c);
-  }
+  u.uAccent.value.set(o.shirt); u.uHair.value.set(HAIR_COLORS[st.hairCol ?? 0] || HAIR_COLORS[0]);
+  // bare feet in flip-flops: the foot + ankle take the skin tone, sole and strap keep the outfit's colours
+  u.uSock.value.set(SKIN_TONES[st.skin] || SKIN_TONES[0]);
   const ir = IRIS[st.eyes] || IRIS[0];
   u.uIris.value.set(ir[0]); u.uIris2.value.set(ir[1]);
 }

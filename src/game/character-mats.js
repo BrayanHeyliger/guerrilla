@@ -78,6 +78,8 @@ function inject(shader, o) {
 export function makeCharUniforms() {
   return {
     uTeam: { value: new THREE.Color('#ff8a14') },
+    uAccent: { value: new THREE.Color('#ffffff') },   // the outfit's own colour (rash-guard graphics)
+    uHair: { value: new THREE.Color('#f2c879') },     // natural hair colour
     uShirt: { value: new THREE.Color('#f3f1ec') },
     uShorts: { value: new THREE.Color('#2a3350') },
     uShoe: { value: new THREE.Color('#2a2d36') },
@@ -183,6 +185,7 @@ export function makeSkinMaterial(u, skinHex) {
   const sssTint = new THREE.Color(1.0, 0.38, 0.26).lerp(new THREE.Color(0.75, 0.3, 0.2), clampN((0.6 - lum) / 0.4));
   m.onBeforeCompile = (shader) => {
     for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uMouth', 'uTeam', 'uFreckle']) shader.uniforms[k] = u[k];
+    shader.uniforms.uTeam = u.uHair;
     shader.uniforms.uLid = u.uLid || { value: new THREE.Vector4() };
     shader.uniforms.uMouth2 = u.uMouth2 || { value: new THREE.Vector4() };
     shader.uniforms.uSkinLum = { value: lum };
@@ -360,7 +363,7 @@ export function makeSkinMaterial(u, skinHex) {
       #define RE_Direct RE_Direct_IwSkin`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\n clearcoatNormal = normal;\n#endif');   // clearcoat 0 → no USE_CLEARCOAT (LIFE fix)
   };
-  m.customProgramCacheKey = () => 'iw-skin4';
+  m.customProgramCacheKey = () => 'gu-skin4';
   return m;
 }
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -374,43 +377,27 @@ const lerpN = (a, b, t) => a + (b - a) * t;
 // colour sources (aEx)
 export const CS = { white: 0, team: 1, shirt: 2, shorts: 3, shoe: 4, sock: 5, sole: 6, strap: 7, shoe2: 8, outsole: 9, metal: 10, darkPlastic: 11, lace: 12, teamDark: 13, trim: 14 };
 // material classes (aCloth.y)
-export const MC = { jersey: 0, twill: 1, rib: 2, leather: 3, foam: 4, rubber: 5, plastic: 6, metal: 7, webbing: 8, mesh: 9, lace: 10, padding: 11, print: 12 };
+export const MC = { jersey: 0, twill: 1, rib: 2, leather: 3, foam: 4, rubber: 5, plastic: 6, metal: 7, webbing: 8, mesh: 9, lace: 10, padding: 11, print: 12, skin: 13 };
 // part ids (aCloth.x)
 export const PART = { none: 0, tee: 1, sleeve: 2, collar: 3, shorts: 4, shortLeg: 5, sock: 6, upper: 7, midsole: 8, outsole: 9, strap: 10, tongue: 11, tankCap: 12, gauge: 13, hem: 14, cuff: 15, cord: 16, collarPad: 17, plate: 18, heelTab: 19, toeCap: 20 };
 
 // squid badge shared by the cloth prints and the headgear embroidery
 const EMBLEM = /* glsl */`
-// squid badge: ink splat with a white squid glyph; returns (splat coverage, glyph coverage)
+// crest: a round patch with a breaking wave; returns (patch coverage, glyph coverage)
 vec2 iwEmblem(vec2 q, float R) {
-  float a = atan(q.y, q.x); float r = length(q);
-  float wob = 1.0 + 0.1 * sin(5.0 * a + 0.6) + 0.06 * sin(9.0 * a + 2.1) + 0.035 * sin(14.0 * a + 1.0);
-  float splat = r - R * wob;
-  splat = min(splat, length(q - vec2(R * 1.18, R * 0.62)) - R * 0.13);
-  splat = min(splat, length(q - vec2(-R * 1.12, -R * 0.7)) - R * 0.1);
-  splat = min(splat, length(q - vec2(R * 0.5, -R * 1.22)) - R * 0.08);
-  // glyph: one silhouette — arrowhead mantle with swept fins flowing into a tall body, low oval eyes, four tentacles
   vec2 g = q / R;
-  float fins = max(abs(g.x) * 1.02 + (g.y - 0.7) * 0.95, -(g.y - 0.22));
-  float body = iwSdBox(g - vec2(0.0, 0.06), vec2(0.17, 0.3), 0.15);
-  float glyph = iwSmin(fins, body, 0.08);
-  float tent = 1e3;
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i) - 1.5;
-    vec2 tq = g - vec2(fi * 0.1, -0.2);
-    tq.x -= fi * 0.1 * smoothstep(0.0, -0.3, tq.y) + 0.03 * sin(tq.y * 13.0 + fi) * smoothstep(-0.05, -0.3, tq.y);
-    float w = mix(0.052, 0.03, smoothstep(-0.02, -0.3, tq.y));
-    tent = min(tent, iwSdBox(tq - vec2(0.0, -0.15), vec2(w, 0.15), 0.028));
-  }
-  glyph = iwSmin(glyph, tent, 0.05);
-  vec2 e1 = (g - vec2(0.075, 0.0)) / vec2(0.04, 0.062), e2 = (g - vec2(-0.075, 0.0)) / vec2(0.04, 0.062);
-  float eyes = (min(length(e1), length(e2)) - 1.0) * 0.04;
-  glyph = max(glyph, -eyes);
-  return vec2(iwFill(splat), iwFill(glyph * R));
+  float disc = length(g) - 1.0;
+  float curl = max(length(g - vec2(-0.08, 0.02)) - 0.66, -(length(g - vec2(0.17, 0.06)) - 0.5));
+  curl = max(curl, -(g.y + 0.42));
+  float sea = max(length(g) - 0.8, g.y + 0.34 + 0.055 * sin(g.x * 10.0));
+  float gap = abs(g.y + 0.5 + 0.055 * sin(g.x * 10.0 + 1.6)) - 0.035;
+  float glyph = min(curl, max(sea, -gap));
+  return vec2(iwFill(disc * R), iwFill(glyph * R));
 }
 `;
 
 const CLOTH_GLSL = /* glsl */`
-uniform vec3 uTeam; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uShoe; uniform vec3 uSole; uniform vec3 uSock; uniform vec3 uStrap; uniform float uPattern;
+uniform vec3 uTeam; uniform vec3 uTeamC; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uShoe; uniform vec3 uSole; uniform vec3 uSock; uniform vec3 uStrap; uniform float uPattern;
 varying vec3 vCloth; varying vec2 vIwUv; varying float vOcc;
 float iwLum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 iwContrast(vec3 c){ return iwLum(c) > 0.42 ? c * 0.74 : c * 1.55 + 0.05; }
@@ -593,6 +580,8 @@ export function makeClothMaterial(u) {
   });
   m.onBeforeCompile = (shader) => {
     for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern']) shader.uniforms[k] = u[k];
+    // heat jerseys: the rash guard is the TEAM colour; the outfit colour becomes its graphics
+    shader.uniforms.uTeamC = u.uTeam; shader.uniforms.uShirt = u.uTeam; shader.uniforms.uTeam = u.uAccent;
     inject(shader, {
       vPars: bodyVPars + 'attribute vec3 aCloth; varying vec3 vCloth; varying vec2 vIwUv; attribute float aOcc; varying float vOcc;',
       vBegin: bodyVBegin + 'vCloth = aCloth; vIwUv = uv; vOcc = aOcc;',
@@ -604,7 +593,7 @@ export function makeClothMaterial(u) {
           float slot = floor(vEx + 0.5);
           vec3 p = vBindPos; vec2 uv = vIwUv;
           vec3 base = vec3(1.0);
-          if (slot == 1.0) base = uTeam;
+          if (slot == 1.0) base = uTeamC;
           else if (slot == 2.0) base = iwShirtCol(p, uv, iwPart);
           else if (slot == 3.0) base = uShorts;
           else if (slot == 4.0) base = uShoe;
@@ -616,7 +605,7 @@ export function makeClothMaterial(u) {
           else if (slot == 10.0) base = vec3(0.78, 0.8, 0.84);
           else if (slot == 11.0) base = uStrap * 0.55 + vec3(0.02);
           else if (slot == 12.0) base = mix(uSock, vec3(0.96), 0.6);
-          else if (slot == 13.0) base = uTeam * 0.62;
+          else if (slot == 13.0) base = uTeamC * 0.62;
           else if (slot == 14.0) base = iwTrimCol();
 
           // ---------------- part decorations ----------------
@@ -776,20 +765,15 @@ export function makeClothMaterial(u) {
             iwH += 0.00045 * rib * iwLod(uv.x * 0.22, 0.22 / 56.0);
             float s = uv.y;
             float stripes = iwBand(s, 0.018, 0.026) + iwBand(s, 0.033, 0.041);
-            base = mix(base, uTeam, stripes);
-            iwH += 0.0012 * sin(s * 190.0 + uv.x * 18.0) * smoothstep(0.05, 0.1, s) * smoothstep(0.14, 0.1, s); // scrunch
+            stripes *= 0.0; iwH = 0.0;   // bare ankle
+            if (false) iwH += 0.0012 * sin(s * 190.0 + uv.x * 18.0) * smoothstep(0.05, 0.1, s) * smoothstep(0.14, 0.1, s); // scrunch
           } else if (iwPart == 7.0) { // SHOE UPPER (base layer): uv = (phi/2pi from the toe, t sole->collar, > 1 = lining)
             float phi = uv.x, t = uv.y;
             float front = cos(phi * 6.2831);
-            // perforated toe box (vamp top, between the mudguard and the throat)
-            float perfZ = smoothstep(0.72, 0.82, front) * smoothstep(0.47, 0.51, t) * smoothstep(0.62, 0.58, t);
-            vec2 pp = vec2(p.x, p.z) * 260.0; pp.x += 0.5 * step(0.5, fract(pp.y * 0.5)); vec2 pc = fract(pp) - 0.5;
-            float perf = iwFill(length(pc) - 0.16) * perfZ * iwLod(p.z * 260.0, 1.0) * iwLod(p.x * 260.0, 1.0);
-            iwAO *= 1.0 - 0.55 * perf; iwH -= 0.00018 * perf;
-            // fine pebbled grain, faded with pixel footprint (no shimmer)
-            iwH += 0.00005 * (iwNoise(p * 1400.0) - 0.5) * iwLod(p.z * 1400.0, 2.0);
-            iwAO *= mix(0.7, 1.0, smoothstep(0.0, 0.14, t));   // contact darkening at the sole line
-            if (t > 1.001) iwAO *= 0.55;                       // lining inside the collar
+            // bare foot: soft gaps between the toes and a nail on each
+            float toe = smoothstep(0.128, 0.150, p.z);
+            iwAO *= mix(0.8, 1.0, smoothstep(0.0, 0.16, t));
+            base *= vec3(1.14, 1.03, 0.98);
           } else if (iwPart == 20.0) { // SHOE OVERLAYS (vCloth.z: 0 mudguard, 1 heel counter, 2 eyestay, 3 side panel); uv = patch (u, v)
             float ov = floor(vCloth.z + 0.5);
             vec2 q = uv;
@@ -904,7 +888,7 @@ export function makeClothMaterial(u) {
           float r = 0.84;
           if (iwCls == 1.0) r = 0.8; else if (iwCls == 2.0) r = 0.86; else if (iwCls == 3.0) r = 0.46; else if (iwCls == 4.0) r = 0.62;
           else if (iwCls == 5.0) r = 0.86; else if (iwCls == 6.0) r = 0.3; else if (iwCls == 7.0) r = 0.28; else if (iwCls == 8.0) r = 0.7;
-          else if (iwCls == 9.0) r = 0.74; else if (iwCls == 10.0) r = 0.8; else if (iwCls == 11.0) r = 0.78; else if (iwCls == 12.0) r = 0.5;
+          else if (iwCls == 9.0) r = 0.74; else if (iwCls == 10.0) r = 0.8; else if (iwCls == 11.0) r = 0.78; else if (iwCls == 12.0) r = 0.5; else if (iwCls == 13.0) r = 0.6;
           roughnessFactor = mix(r, r * 0.55, clamp(iwShine, 0.0, 1.0));
           roughnessFactor = mix(roughnessFactor, 0.16, iwHurtM);
         }
@@ -940,7 +924,7 @@ export function makeClothMaterial(u) {
       fAO: 'reflectedLight.indirectDiffuse *= iwAO; reflectedLight.directDiffuse *= mix(1.0, iwAO, 0.35); reflectedLight.indirectSpecular *= mix(1.0, iwAO, 0.7);',
     });
   };
-  m.customProgramCacheKey = () => 'iw-cloth4';
+  m.customProgramCacheKey = () => 'gu-cloth4';
   return m;
 }
 
@@ -1060,9 +1044,10 @@ function injectGummy(shader) {
 }
 
 export function makeHairMaterial(u) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(1, 1, 1), specularIntensity: 1 });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.58, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.45, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(1, 1, 1), specularIntensity: 1 });
   m.onBeforeCompile = (shader) => {
     for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uGlow', 'uShirt', 'uShorts', 'uStrap']) shader.uniforms[k] = u[k];
+    shader.uniforms.uHair = u.uHair;
     inject(shader, {
       vPars: `varying vec3 vBindPos; attribute float aTint; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol;
         attribute vec3 aHair; varying vec3 vHair;
@@ -1070,11 +1055,11 @@ export function makeHairMaterial(u) {
         attribute vec3 color;
         #endif`,
       vBegin: 'vBindPos = position; vTint = aTint; vStrand = vec4(color.r, color.g, uv.x, uv.y); vSinA = color.b * 2.0 - 1.0; vGearCol = color; vHair = aHair;',
-      fPars: bodyFPars.replace('varying float vEx;', '') + 'uniform vec3 uTeam; uniform vec3 uGlow; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uStrap; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol; varying vec3 vHair;' + EMBLEM + HAT_GLSL + GUMMY_PARS,
+      fPars: bodyFPars.replace('varying float vEx;', '') + 'uniform vec3 uTeam; uniform vec3 uHair; uniform vec3 uGlow; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uStrap; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol; varying vec3 vHair;' + EMBLEM + HAT_GLSL + GUMMY_PARS,
       fColor: /* glsl */`
         float iwSuck = 0.0; float iwGear = 0.0; float iwGearCls = 0.0; float iwH = 0.0; float iwTipK = 0.0; float iwAO = 1.0; float iwCup = 0.0;
         {
-          vec3 tc = uTeam;
+          vec3 tc = vTint <= -1.5 ? uTeam : uHair;   // gear stays team-coloured, hair is hair
           float lum = dot(tc, vec3(0.299, 0.587, 0.114));
           vec3 light = mix(tc, vec3(1.0), 0.55);
           vec3 dark = tc * mix(1.0, 0.45, clamp(lum * 1.4, 0.0, 1.0));
@@ -1103,11 +1088,12 @@ export function makeHairMaterial(u) {
             float groove = pow(1.0 - abs(bundles), 6.0) * crown;
             iwH -= 0.0016 * groove;
             iwAO *= (1.0 - 0.3 * groove) * vHair.z;
+            float capF = iwNoise(vec3(az * 26.0, el * 2.0, 3.0));
             float edge = smoothstep(0.0, 0.25, vGearCol.g); // g = distance above the hairline (0 at the rolled lip)
             diffuseColor.rgb = mix(mix(core, tc, 0.5), tc, 0.45 + 0.55 * edge);
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(tc, light, 0.3), 0.3 * smoothstep(0.8, 1.5, el) * (1.0 - groove));
-            diffuseColor.rgb *= mix(0.62, 1.0, vHair.z);
-            iwGumOn = 1.0; iwGumThin = 0.12 * (1.0 - edge) + 0.05; iwGumTrans = tsat * 1.05;
+            diffuseColor.rgb *= mix(0.62, 1.0, vHair.z) * mix(0.78, 1.12, capF);
+            iwGumOn = 0.0; iwGumThin = 0.12 * (1.0 - edge) + 0.05; iwGumTrans = tsat * 1.05;
           } else {
             // ---------------- strand / sculpted lock / modelled cup ----------------
             float t = vStrand.x, on = vStrand.y, dist = vStrand.z, cs = vStrand.w;
@@ -1131,8 +1117,14 @@ export function makeHairMaterial(u) {
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(base, light, 0.2), 0.22 * smoothstep(-0.3, -0.85, cs) * step(iwCup, 0.5));
             // faint wet unevenness so the reflections wobble instead of sliding like on a pipe
             iwH += 0.00009 * (iwNoise(vBindPos * vec3(55.0, 70.0, 55.0)) - 0.5);
+            // combed strands: fine streaks running root → tip, sun-bleached toward the ends
+            float lane = vSinA * 5.0 + (cs > 0.0 ? 0.0 : 7.0);
+            float fib = iwNoise(vec3(lane * 3.0, dist * 9.0, 1.7)) * 0.6 + iwNoise(vec3(lane * 8.0, dist * 14.0, 5.1)) * 0.4;
+            diffuseColor.rgb = mix(diffuseColor.rgb, base * mix(0.62, 1.22, fib), 0.75);
+            diffuseColor.rgb = mix(diffuseColor.rgb, base * vec3(1.55, 1.42, 1.2) + vec3(0.03, 0.018, 0.006), 0.6 * smoothstep(0.45, 1.0, t));
+            iwH += 0.0007 * (fib - 0.5) * iwLod(lane * 3.0, 1.0);
             iwAO *= vHair.z;
-            iwGumOn = 1.0;
+            iwGumOn = 0.0;
             iwGumThin = 1.0 - smoothstep(0.0015, 0.013, thick);
             iwGumTrans = mix(tsat, mix(tsat, vec3(1.0), 0.15), iwTipK);
             if (iwCup > 0.5) {
@@ -1147,7 +1139,7 @@ export function makeHairMaterial(u) {
               iwAO *= mix(1.0, ring < 1.0 ? mix(0.55, 1.0, smoothstep(0.1, 0.8, ring)) : mix(1.0, 0.5, smoothstep(1.12, 1.4, ring)), cupLod);
               iwGumThin = ring < 1.0 ? 0.35 + 0.5 * smoothstep(0.4, 1.0, ring) : 0.6;
               iwSuck = 1.0;
-            } else if (on > 0.75 && t > 0.3 && t < 0.97 && cs < -0.15) {
+            } else if (false && on > 0.75 && t > 0.3 && t < 0.97 && cs < -0.15) {
               // printed suction cups (low detail tiers only): two staggered rows along the underside
               float side = vSinA;
               float row = side > 0.0 ? 0.5 : 0.0;
@@ -1176,12 +1168,12 @@ export function makeHairMaterial(u) {
       fLights: /* glsl */`
         #ifdef USE_CLEARCOAT
           if (iwGear > 0.5) { material.clearcoat = iwGearCls == 0.0 ? 1.0 : iwGearCls == 1.0 ? 0.3 : 0.0; material.clearcoatRoughness = 0.12; }
-          else { material.clearcoat = mix(1.0, 0.55, iwSuck * (1.0 - step(0.5, iwCup))) * mix(0.35, 1.0, iwAO); material.clearcoatRoughness = min((iwCup > 0.5 ? 0.09 : 0.06) + geometryRoughness, 1.0); }
+          else { material.clearcoat = mix(1.0, 0.55, iwSuck * (1.0 - step(0.5, iwCup))) * mix(0.35, 1.0, iwAO) * 0.18; material.clearcoatRoughness = 0.45; }
         #endif
         // the soft base-layer lobe is light scattered back out of the jelly: tinted by it (the clearcoat stays white)
         if (iwGumOn > 0.5) { vec3 iwST = mix(vec3(1.0), iwGumTrans / max(max(iwGumTrans.r, max(iwGumTrans.g, iwGumTrans.b)), 1e-3), 0.6); material.specularColor *= iwST; material.specularColorBlended *= iwST; }
         #ifdef USE_SHEEN
-          material.sheenColor = iwGear > 0.5 ? (iwGearCls == 2.0 ? vec3(0.6) : iwGearCls > 3.5 ? mix(vec3(1.0), diffuseColor.rgb, 0.5) * 0.45 : vec3(0.0)) : mix(vec3(0.1), mix(uTeam, vec3(1.0), 0.6) * 0.22, iwTipK) * iwAO;
+          material.sheenColor = iwGear > 0.5 ? (iwGearCls == 2.0 ? vec3(0.6) : iwGearCls > 3.5 ? mix(vec3(1.0), diffuseColor.rgb, 0.5) * 0.45 : vec3(0.0)) : mix(vec3(0.1), mix(uHair, vec3(1.0), 0.6) * 0.22, iwTipK) * iwAO;
           material.sheenRoughness = 0.35;
         #endif
       `,
@@ -1189,7 +1181,7 @@ export function makeHairMaterial(u) {
     });
     injectGummy(shader);
   };
-  m.customProgramCacheKey = () => 'iw-hair4';
+  m.customProgramCacheKey = () => 'gu-hair1';
   return m;
 }
 

@@ -134,6 +134,8 @@ export class PlayerController {
     it.jump = inp.down('Space') || inp.padButton(0) || inp.touchHeld('jump');
     it.squid = inp.down('ShiftLeft') || inp.down('ShiftRight') || inp.padValue(6) > 0.3 || inp.touchHeld('squid');
     it.fire = inp.mouse.left || inp.padValue(7) > 0.3;
+    // auto-fire (touch): the look thumb cannot also hold the trigger, so a rival under the crosshair is enough
+    if (touch.active && s.touchAutoFire !== false && as && as.closeness > 0.35 && !it.squid) it.fire = true;
     it.sub = inp.mouse.right || inp.down('KeyE') || inp.padButton(5);
     it.special = inp.down('KeyF') || inp.down('KeyQ') || inp.padButton(3) || inp.padButton(11) || inp.touchHeld('special');
     this.mapHeld = inp.down('Tab') || inp.down('KeyM') || inp.padButton(8) || touch.map;

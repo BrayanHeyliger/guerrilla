@@ -818,6 +818,17 @@ const STYLES = [
     gear: 'swoop',
   },
 ];
+// Hair, not tentacles: ends hang and taper instead of curling up, and the spiky cut is short and pointed.
+for (const st of STYLES) for (const set of [st, st.underHat]) {
+  if (!set) continue;
+  const seen = new Set();
+  for (const sd of set.strands) {
+    if (seen.has(sd)) continue; seen.add(sd);
+    if (sd.noClub) continue;
+    sd.curl = (sd.curl || 0) * 0.12; sd.r1 *= 0.5; sd.twist = 0; sd.r0 *= 1.12;
+    if (st.name === 'Spike' && set === st && sd.pts.length === 5 && !sd.locks) { sd.pts = sd.pts.slice(0, 3); sd.r1 *= 0.6; };
+  }
+}
 export const HAIR_STYLE_NAMES = STYLES.map((s) => s.name);
 
 function strandPoint(cp, r0, flat, out) {
@@ -1462,13 +1473,13 @@ function buildStrand(B, sp, si, tExit, rest, meta, hatCtx = null, D = hairDetail
     if (tExit > 0) { const kh = 1 - sstep(tExit - 0.016, tExit, tm); if (kh > 0) { for (const e of w) e[1] *= 1 - kh; w.push(['head', kh]); } }
     return w;
   };
-  const suck = sd.suck ? (D.cups ? 0.5 : 1) : 0;
+  const suck = 0;   // hair, not tentacles: no suckers
   // ---- tube
   const tube = tentacleTube(S, { rings: Math.max(8, Math.round(D.ringsPerM * len * (1 - t0))), radial: D.radial, tipSteps: D.tipSteps, t0 });
   if (hatCtx) tuckUnderHat(tube.geo, hatCtx);
   addTube(B, tube, { tm: (t) => t, len, suck, weights, occ, self: sp.occId });
   // ---- modelled suction cups: two staggered rows along the underside edges, shrinking toward the tip
-  if (sd.suck && D.cups && !sp.fin) {
+  if (false && sd.suck && D.cups && !sp.fin) {
     const from = Math.max(sd.cupFrom ?? 0.3, tExit + 0.07);
     const cups = suctionCups(S, {
       rows: [{ th: Math.PI - 0.78, phase: 0 }, { th: Math.PI + 0.78, phase: 0.5 }], from, to: 0.95,

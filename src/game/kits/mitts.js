@@ -189,7 +189,7 @@ function updateFists(dt) {
   const w = W(), nm = G.netm;
   for (let i = fists.length - 1; i >= 0; i--) {
     const f = fists[i];
-    if (f.ghost && nm) nm.mute++;   // (a ghost's splats are its owner's to send)
+    if (f.ghost && nm) nm.mute++;   // (a ghost's soaks are its owner's to send)
     try { stepFist(f, i, w, dt); } finally { if (f.ghost && nm) nm.mute--; }
   }
   drawFists();

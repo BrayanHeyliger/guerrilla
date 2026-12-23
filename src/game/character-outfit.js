@@ -999,7 +999,7 @@ function addShorts(B, lv) {
 // SOCKS — the leg surface offset by the knit's thickness (so they can never clip the skin: same section, same weights),
 // with a slouch of soft rings above the ankle and a rolled double-layer cuff at the top.
 // ------------------------------------------------------------------------------------------------
-const SOCK = { top: 0.2065, off: 0.0024 };
+const SOCK = { top: 0.2065, off: 0.0016 };   // bare ankle: flush with the shin
 function addSocks(B, lv) {
   const [nTh, nS] = RES[lv].sock;
   const lvF = RES[lv].fold;
@@ -1013,7 +1013,7 @@ function addSocks(B, lv) {
       const [a, b] = Lg.sec(th, s2); const r = Math.hypot(a, b) || 1e-6;
       const slouch = 0.0012 * Math.sin((s2 - sTop) / 0.0125 * TAU + 1.6 * n1(th * 1.3, 31 + (s === 'L' ? 1 : 2))) * gauss(s2 - Lg.sA + 0.06, 0.03);
       const cuffK = 0.0006 * sstep(sTop + 0.02, sTop + 0.012, s2);                                   // cuff band sits a touch proud
-      const k = (r + SOCK.off + (slouch + cuffK) * lvF + extra) / r;
+      const k = (r + SOCK.off + 0 + extra) / r;
       return [a * k, b * k];
     };
     const ss = K.densitySamples(nS, sTop, sBot, (x) => 1 + 1.2 * gauss(x - sTop, 0.012) + 0.6 * gauss(x - Lg.sA + 0.06, 0.03));
@@ -1025,7 +1025,7 @@ function addSocks(B, lv) {
     const g = K.gridGeo(rows, { wrapU: true, outward: (p, out) => { let best = sTop, bd = 1e9; for (let q = sTop; q <= sBot; q += 0.01) { Lg.path.at(q, fr); const d = fr.C.distanceToSquared(p); if (d < bd) { bd = d; best = q; } } Lg.path.at(best, fr); out.copy(fr.C); }, uv: (i, j) => [i / nTh, sv[j]] });
     const uvA = g.attributes.uv;
     B.add(g, {
-      ex: CS.sock, uv: true, v3: cl(PART.sock, MC.rib),
+      ex: CS.sock, uv: true, v3: cl(PART.sock, MC.skin),
       weights: (p, i) => { const s2 = uvA.getY(i) + sTop; const wA = sstep(Lg.sA - 0.02, Lg.sA + 0.012, s2); return [['shin' + s, 1 - wA], ['foot' + s, wA]]; },
     });
   }
@@ -1039,6 +1039,8 @@ function addSocks(B, lv) {
 //   side wave panel) · padded tongue with a woven tab · metal eyelets · criss-cross flat laces with a bow and aglets ·
 //   padded collar + lining · heel pull loop. Rubber wear / stitching / textures are in the cloth shader.
 // ------------------------------------------------------------------------------------------------
+const BARE = true;   // surfers: bare feet in flip-flops (false = the sneaker)
+const _bt = new V3();
 const SK = { L: 0.125, cz: 0.05 };
 const skSpring = (zl) => 0.018 * sstep(0.05, 0.125, zl) ** 2 + 0.004 * sstep(-0.09, -0.125, zl) ** 2;
 /** Footprint outline point at phi (0 toe, pi/2 lateral, pi heel, 3pi/2 medial), grown by `inset`. */
@@ -1055,6 +1057,7 @@ const skMid = (zl) => 0.027 + 0.008 * sstep(0.01, -0.07, zl) + 0.0085 * sstep(0.
 /** Collar ring (ankle opening) point at phi. */
 function skCollar(phi, out) {
   const c = Math.cos(phi), sn = Math.sin(phi), back = pos(-c), front = pos(c);
+  if (BARE) return out.set(0.0285 * sn, 0.098 + 0.004 * back, -0.004 + 0.032 * c);
   return out.set(0.0405 * sn, 0.093 + 0.016 * back * back + 0.005 * front * front - 0.003 * sn * sn, -0.004 + 0.051 * c);
 }
 /** Upper loft: phi around, t 0 (sole line) → 1 (collar). */
@@ -1066,7 +1069,7 @@ function skUpper(phi, t, out) {
   let k = lerp(0.35, 0.1, cf * cf); k = lerp(k, 0.14, cb * cb);
   const m = b.clone().lerp(c, k);
   m.x += Math.sign(b.x) * 0.0062 * sn * sn;
-  m.y = 0.066 + 0.005 * sn * sn + 0.028 * cb * cb + skSpring(zl) * 0.6 + 0.004 * cf;
+  m.y = (BARE ? 0.056 : 0.066) + 0.005 * sn * sn + 0.028 * cb * cb + skSpring(zl) * 0.6 + 0.004 * cf;
   m.z += 0.004 * cb;
   const u = 1 - t;
   return out.set(u * u * b.x + 2 * u * t * m.x + t * t * c.x, u * u * b.y + 2 * u * t * m.y + t * t * c.y, u * u * b.z + 2 * u * t * m.z + t * t * c.z);
@@ -1085,6 +1088,11 @@ const throatHalf = (t) => lerp(0.1, 0.26, sstep(SK_THROAT.t0, SK_THROAT.t1, t));
 function skUpperD(phi, t, lvF) {
   const a = Math.atan2(Math.sin(phi), Math.cos(phi)), aa = Math.abs(a);
   let D = 0;
+  if (BARE) {   // bare foot: five toes at the front, no lace throat
+    const q0 = skUpper(phi, t, _bt), zl = q0.z - SK.cz;
+    const g = Math.pow(Math.abs(Math.cos((q0.x + 0.004) / 0.0172 * Math.PI)), 5);
+    return -0.0062 * g * sstep(0.072, 0.1, zl) * sstep(0.95, 0.5, t) - 0.004 * sstep(0.0, 0.06, zl) * sstep(0.35, 0.75, t);
+  }
   const inThroat = sstep(SK_THROAT.t0 - 0.03, SK_THROAT.t0 + 0.04, t) * (1 - sstep(throatHalf(t) - 0.03, throatHalf(t) + 0.02, aa));
   D -= 0.0022 * inThroat;
   D += 0.0007 * lvF * Math.sin(t * 58 + a * 3) * sstep(0.25, 0.4, t) * sstep(0.62, 0.5, t) * sstep(0.9, 0.3, aa); // vamp flex creases
@@ -1096,7 +1104,7 @@ let _shoeCache = new Map();
 function shoeParts(lv) {
   if (_shoeCache.has(lv)) return _shoeCache.get(lv);
   const q = RES[lv].shoe, lvF = RES[lv].fold, SR = SHOE_RES[lv];
-  const nP = SR.nP;
+  const nP = SR.nP + (BARE && lv >= 1 ? 22 : 0);
   const pr = (n) => Math.max(1, Math.round(n * SR.pk));
   const phis = []; for (let i = 0; i < nP; i++) phis.push((i / nP) * TAU);
   const parts = []; // { geo, ex, v3, uv }
@@ -1144,7 +1152,19 @@ function shoeParts(lv) {
     // lining folding inside the collar
     for (const [dy, k] of [[-0.0024, 0.9], [-0.018, 0.84]]) { rows.push(phis.map((ph) => { const c = skCollar(ph, new V3()); return new V3(c.x * k, c.y + dy, -0.004 + (c.z + 0.004) * k); })); tv.push(1 + (1 - k)); }
     const g = K.gridGeo(rows, { wrapU: true, outward: (p, out) => out.set(0, 0.03, SK.cz - 0.03), uv: (i, j) => [i / nP, tv[j]] });
-    parts.push({ geo: g, ex: (p, i, uvA) => (uvA.getY(i) > 1.001 ? CS.teamDark : CS.shoe), v3: cl(PART.upper, MC.leather, 1), uv: true });
+    parts.push({ geo: g, ex: (p, i, uvA) => BARE ? CS.sock : (uvA.getY(i) > 1.001 ? CS.teamDark : CS.shoe), v3: cl(PART.upper, BARE ? MC.skin : MC.leather, 1), uv: true });
+  }
+  if (BARE) {
+    // Y strap: toe post between the big toe and the next, then a band down each side of the foot
+    const at = (ph, t, h) => { const p = skUpper(ph, t, new V3()); skUpperN(ph, t, nn); return p.addScaledVector(nn, h); };
+    for (const sd of [1, -1]) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) { const u = i / 6; pts.push(at(lerp(-0.12, sd * 1.5, Math.pow(u, 1.15)), lerp(0.5, 0.05, u * u) + 0.16 * Math.sin(Math.PI * u), 0.0038)); }
+      const sw = K.sweep(pts, { seg: q >= 1 ? 16 : 7, radial: 6, capSteps: 1, radius: (t) => lerp(0.0075, 0.0125, t), flat: 0.36, outward: (P, o) => o.set(P.x * 0.6, 1, 0.2).normalize() });
+      parts.push({ geo: sw.geo, ex: CS.shoe, v3: cl(PART.none, MC.rubber), uvFn: () => [0, 0] });
+    }
+    _shoeCache.set(lv, parts);
+    return parts;
   }
   // ---- overlays with thickness: patch over (phi, t) given per-row phi range or per-column t range
   const patch = (nu, nv, map, h, ex, v3, opt = {}) => {

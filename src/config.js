@@ -25,6 +25,8 @@ export const PLAYER = {
   height: 1.45,          // kid form standing height (feet -> top of head)
   squidHeight: 0.55,
   runSpeed: 6.0,
+  // SURF: the board. Fast on anything that isn't your own water, and you keep shooting from it. Limited by a charge.
+  surfSpeed: 9.4, surfFireSpeed: 8.2, surfAccel: 26, surfTurn: 5.2, surfTime: 4, surfRecharge: 5, surfJumpVel: 1.16, surfTrail: 0.42,
   squidDrySpeed: 2.9,    // squid hopping on unpainted ground
   swimSpeed: 11.8,       // squid submerged in own ink
   enemyInkSpeed: 1.9,
@@ -94,7 +96,7 @@ export const PLAYER = {
 export const WEAPONS = {
   shooter: {
     id: 'shooter', name: 'Spritzer', kind: 'shooter', class: 'Shooter',
-    blurb: 'Rapid-fire all-rounder. Sprays a steady stream of ink blobs.',
+    blurb: 'Rapid-fire all-rounder. Sprays a steady stream of water blobs.',
     stats: { range: 0.5, damage: 0.45, rate: 0.85, mobility: 0.7, paint: 0.6 },
     fireInterval: 0.1, damage: 36, inkPerShot: 0.95,
     projSpeed: 34, straightTime: 0.13, range: 12.5,
@@ -105,7 +107,7 @@ export const WEAPONS = {
   },
   roller: {
     id: 'roller', name: 'Swell Roller', kind: 'roller', class: 'Roller',
-    blurb: 'Roll out wide stripes of turf. Flick for a crushing splash.',
+    blurb: 'Roll out wide stripes of ground. Flick for a crushing splash.',
     stats: { range: 0.35, damage: 0.95, rate: 0.3, mobility: 0.55, paint: 0.95 },
     rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 140,
     flickInterval: 0.62, flickWindup: 0.22, flickInk: 9, flickDrops: 9,
@@ -116,7 +118,7 @@ export const WEAPONS = {
   },
   charger: {
     id: 'charger', name: 'Glint Charger', kind: 'charger', class: 'Charger',
-    blurb: 'Hold to charge, release for a long piercing line. Full charge splats.',
+    blurb: 'Hold to charge, release for a long piercing line. Full charge soaks.',
     stats: { range: 1.0, damage: 1.0, rate: 0.25, mobility: 0.35, paint: 0.45 },
     chargeTime: 1.0, rangeMin: 11, rangeMax: 27, damageMin: 40, damageMax: 160,
     inkFull: 18, lineSplatEvery: 1.2, lineRadius: 0.55, impactRadius: 1.2,
@@ -125,7 +127,7 @@ export const WEAPONS = {
   },
   blaster: {
     id: 'blaster', name: 'Popper Blaster', kind: 'blaster', class: 'Blaster',
-    blurb: 'Slow shots that burst mid-air. Direct hits splat instantly.',
+    blurb: 'Slow shots that burst mid-air. Direct hits soak instantly.',
     stats: { range: 0.55, damage: 0.9, rate: 0.3, mobility: 0.6, paint: 0.5 },
     fireInterval: 0.78, directDamage: 125, splashDamageMax: 70, splashDamageMin: 30,
     splashRadius: 2.6, inkPerShot: 9, projSpeed: 23, range: 10.5,
@@ -147,7 +149,7 @@ export const WEAPONS = {
   },
   spinner: {
     id: 'spinner', name: 'Squall Spinner', kind: 'spinner', class: 'Spinner', anim: 'charger',
-    blurb: 'Spin up, then unleash a stream of ink. A full spin reaches farthest and fires longest.',
+    blurb: 'Spin up, then unleash a stream of water. A full spin reaches farthest and fires longest.',
     stats: { range: 0.88, damage: 0.55, rate: 1.0, mobility: 0.4, paint: 0.7 },
     chargeTime: 1.0, inkFull: 24, burstMin: 0.35, burstMax: 1.8, fireInterval: 0.05,
     damage: 26, speedMin: 25, speedMax: 40, straightMin: 0.09, straightMax: 0.24, rangeMin: 10, rangeMax: 21,
@@ -179,7 +181,7 @@ export const WEAPONS = {
   // ---- kit weapons: each kind lives in src/game/kits/<kind>.js (registered in kits/registry.js); the numbers here are its tuning
   brolly: {
     id: 'brolly', name: 'Canopy Brolly', kind: 'brolly', class: 'Brolly', anim: 'shooter',
-    blurb: 'A shotgun spray of ink pellets. Hold to open the canopy: a shield for you and your team. Keep holding to launch it as a rolling wall.',
+    blurb: 'A shotgun spray of water pellets. Hold to open the canopy: a shield for you and your team. Keep holding to launch it as a rolling wall.',
     stats: { range: 0.35, damage: 0.7, rate: 0.5, mobility: 0.6, paint: 0.55 },
     range: 7,
     // pellets: a narrow cone of `pellets` per shot; each does pelletDamage out to falloffStart (m), easing to
@@ -219,7 +221,7 @@ export const WEAPONS = {
   },
   blade: {
     id: 'blade', name: 'Brine Cutlass', kind: 'blade', class: 'Cutlass', anim: 'blade',
-    blurb: 'Tap for quick slashes that fling a crescent of ink. Hold to charge an overhead cut that sends a long ink wave. The blade itself hits hard: a charged cut splats in one hit.',
+    blurb: 'Tap for quick slashes that fling a crescent of water. Hold to charge an overhead cut that sends a long water wave. The blade itself hits hard: a charged cut soaks in one hit.',
     stats: { range: 0.35, damage: 0.85, rate: 0.75, mobility: 0.85, paint: 0.55 },
     // (kits/blade.js; pose family HOLD.blade in character.js) range = the quick cut's droplet reach (aim assist, bots)
     range: 6.5, projSpeed: 17,
@@ -238,7 +240,7 @@ export const WEAPONS = {
   },
   mitts: {
     id: 'mitts', name: 'Sponge Mitts', kind: 'mitts', class: 'Mitts', anim: 'shooter',
-    blurb: 'Punch out ink fists that burst a few metres ahead — with your gloves up, the sponge soaks part of any hit from the front. Hold fire and press jump to charge a long leap that splashes where you land, and sticks you to walls (holding on drains ink).',
+    blurb: 'Punch out water fists that burst a few metres ahead — with your gloves up, the sponge soaks part of any hit from the front. Hold fire and press jump to charge a long leap that splashes where you land, and sticks you to walls (holding on drains water).',
     stats: { range: 0.3, damage: 0.75, rate: 0.9, mobility: 0.9, paint: 0.5 },
     range: 5.3,              // reach for bots / aim assist: the fist's flight + its burst
     // punches: alternating gloves; each throws an ink fist that flies fistRange and bursts (or bursts on what it hits)
@@ -277,7 +279,7 @@ export const WEAPONS = {
   },
   slosher: {
     id: 'slosher', name: 'Tidebucket Slosher', kind: 'slosher', class: 'Slosher', sub: 'bomb',
-    blurb: 'Heaves a heavy wave of ink in an arc: over cover, up ledges, a thick stripe where it lands.',
+    blurb: 'Heaves a heavy wave of water in an arc: over cover, up ledges, a thick stripe where it lands.',
     stats: { range: 0.58, damage: 0.8, rate: 0.4, mobility: 0.6, paint: 0.78 },
     fireInterval: 0.62, windup: 0.13, inkPerShot: 7.5,
     projSpeed: 15, grav: 22, range: 9.5, drops: 8,
@@ -287,7 +289,7 @@ export const WEAPONS = {
     special: 'slam', specialCost: 175,
   },
   splatling: {
-    id: 'splatling', name: 'Gyre Splatling', kind: 'splatling', class: 'Splatling', sub: 'bomb',
+    id: 'splatling', name: 'Gyre Hydrant', kind: 'splatling', class: 'Splatling', sub: 'bomb',
     blurb: 'Hold to spin up, release for a long high-speed stream. The more charge, the longer it lasts.',
     stats: { range: 0.78, damage: 0.55, rate: 1.0, mobility: 0.38, paint: 0.7 },
     chargeTime: 0.85, burstMin: 0.3, burstMax: 1.7, fireInterval: 0.066, damage: 28, inkPerShot: 0.6,
@@ -317,7 +319,7 @@ export function weaponRange(w) {
 // Sub weapons. Each weapon has a default (`sub` on the weapon); the loadout can swap it for any of these.
 export const SUBS = {
   bomb: {
-    id: 'bomb', name: 'Splat Bomb', kind: 'bomb', blurb: 'Bounces, arms when it lands, then bursts. Splats anyone close.',
+    id: 'bomb', name: 'Soak Bomb', kind: 'bomb', blurb: 'Bounces, arms when it lands, then bursts. Soaks anyone close.',
     inkCost: 70, throwSpeed: 13.5, fuse: 0.95, radius: 3.1, damageMax: 180, damageMin: 35, paintRadius: 2.7,
   },
   sticky: {
@@ -325,11 +327,11 @@ export const SUBS = {
     inkCost: 70, throwSpeed: 13.5, fuse: 2.4, radius: 4.0, damageMax: 180, damageMin: 35, paintRadius: 3.3,
   },
   burst: {
-    id: 'burst', name: 'Pop Pellet', kind: 'burst', blurb: 'Pops on impact. Cheap enough to throw twice: two direct hits or three near misses splat.',
+    id: 'burst', name: 'Pop Pellet', kind: 'burst', blurb: 'Pops on impact. Cheap enough to throw twice: two direct hits or three near misses soak.',
     inkCost: 40, throwSpeed: 16, radius: 2.1, directDamage: 60, splashDamage: 35, paintRadius: 1.8,
   },
   seeker: {
-    id: 'seeker', name: 'Skitter Bomb', kind: 'seeker', blurb: 'Scuttles after the nearest foe, laying a swimmable ink trail, and bursts when it reaches them. It turns wide: sidestep it late.',
+    id: 'seeker', name: 'Skitter Bomb', kind: 'seeker', blurb: 'Scuttles after the nearest foe, laying a swimmable water trail, and bursts when it reaches them. It turns wide: sidestep it late.',
     // turnRate: rad/s (1.75 ≈ 100°/s: a ~3.6 m turning circle at full speed; was 5); commitDist: dashes straight (no
     // steering) once this close and lined up; creep: how much it slows turning onto a slow / standing target.
     // speed 6.3 (was 7): only just faster than a run (6), so a foe who sidesteps and keeps running gets away instead
@@ -342,11 +344,11 @@ export const SUBS = {
     inkCost: 55, throwSpeed: 14, fuse: 1.1, radius: 4.2, cloudTime: 0.9, trackTime: 8,
   },
   curtain: {
-    id: 'curtain', name: 'Drip Curtain', kind: 'curtain', blurb: 'Drops a wall of falling ink that stops enemy players and shots. It fades over time, faster when shot.',
+    id: 'curtain', name: 'Drip Curtain', kind: 'curtain', blurb: 'Drops a wall of falling water that stops enemy players and shots. It fades over time, faster when shot.',
     inkCost: 55, throwSpeed: 9, width: 3.4, height: 2.7, hp: 170, decay: 19, shotMul: 0.5,
   },
   sprinkler: {
-    id: 'sprinkler', name: 'Twirl Sprinkler', kind: 'sprinkler', blurb: 'Sticks to any surface and sprays ink around it in pulses, until it is shot or you get soaked.',
+    id: 'sprinkler', name: 'Twirl Sprinkler', kind: 'sprinkler', blurb: 'Sticks to any surface and sprays water around it in pulses, until it is shot or you get soaked.',
     inkCost: 60, throwSpeed: 12, hp: 70, pulse: 0.3, drops: 6, sprayRadius: 3.2, sprayFade: 12, dropDamage: 8,
   },
   mine: {
@@ -358,7 +360,7 @@ export const SUBS = {
     inkCost: 70, placed: true, max: 3, uses: 2, hp: 50,
   },
   mist: {
-    id: 'mist', name: 'Murk Bomb', kind: 'mist', blurb: 'Releases a poison mist that slows foes and drains their ink. A direct hit keeps them poisoned until the mist fades.',
+    id: 'mist', name: 'Murk Bomb', kind: 'mist', blurb: 'Releases a poison mist that slows foes and drains their water. A direct hit keeps them poisoned until the mist fades.',
     inkCost: 60, throwSpeed: 13.5, fuse: 1.0, radius: 3.3, mistTime: 4.5, slow: 0.55, inkDrain: 12,
   },
   // ---- kit subs: each kind lives in src/game/kits/<kind>.js
@@ -390,12 +392,12 @@ export const SUBS = {
     drops: 10, dropDamage: 12, dropHits: 3, dropPaint: 0.65,        // locked burst only: 60 + 3 × 12 = 96 max
   },
   tracer: {
-    id: 'tracer', name: 'Tracer Bolt', kind: 'tracer', blurb: 'A fast bolt fired a little low that skims and ricochets, puddling ink on every bounce. Hits and its trail mark foes for your team.',
+    id: 'tracer', name: 'Tracer Bolt', kind: 'tracer', blurb: 'A fast bolt fired a little low that skims and ricochets, puddling water on every bounce. Hits and its trail mark foes for your team.',
     inkCost: 40, speed: 40, range: 32, pitchDown: 9, floorExit: 0.3, maxBounces: 12, size: 0.16,
     puddleRadius: 1.35, directDamage: 35, directMark: 9, trailLife: 1.0, trailRadius: 0.42, trailDamage: 22, trailMark: 3,
   },
   boomerang: {
-    id: 'boomerang', name: 'Whirl Boomerang', kind: 'boomerang', blurb: 'Spins out, hovers and shreds, whirls back round you, then bursts. Hit a foe and it bursts on them like a Splat Bomb. One out at a time.',
+    id: 'boomerang', name: 'Whirl Boomerang', kind: 'boomerang', blurb: 'Spins out, hovers and shreds, whirls back round you, then bursts. Hit a foe and it bursts on them like a Soak Bomb. One out at a time.',
     inkCost: 60, throwSpeed: 16,           // throwSpeed: only the bots' lob maths read it (the throw itself is flat)
     range: 9, outTime: 0.6,                // flat along the aim, easing to a stop ~9 m out (stops early at a wall)
     hover: 1.75, hoverRadius: 1.35, tickRate: 8, tickDamage: 9, hoverPaint: 1.0,   // shreds ≈ 72 dmg/s around it
@@ -409,38 +411,38 @@ export const SUB = SUBS; // older code reads SUB.bomb
 
 // Specials. Every special refills your ink tank when it starts. `duration` = how long a timed special lasts (s).
 export const SPECIALS = {
-  slam: { id: 'slam', name: 'Tidal Slam', blurb: 'Leap up and slam down in a huge ink shockwave.', rise: 0.55, hang: 0.25, radius: 5.2, killRadius: 3.2, damageMax: 180, damageMin: 55 },
-  storm: { id: 'storm', name: 'Ink Tempest', blurb: 'Hurl a rain cloud that soaks the turf below.', duration: 6.5, radius: 3.4, dps: 34, throwSpeed: 16, driftSpeed: 1.1 },
+  slam: { id: 'slam', name: 'Tidal Slam', blurb: 'Leap up and slam down in a huge water shockwave.', rise: 0.55, hang: 0.25, radius: 5.2, killRadius: 3.2, damageMax: 180, damageMin: 55 },
+  storm: { id: 'storm', name: 'Water Tempest', blurb: 'Hurl a rain cloud that soaks the ground below.', duration: 6.5, radius: 3.4, dps: 34, throwSpeed: 16, driftSpeed: 1.1 },
   // Bomb Barrages: throw one kind of bomb as fast as you like (no ink) while the main weapon still works. Each variant
   // is its own special (kind 'barrage'); `gap` = the shortest time between throws.
-  barrage: { id: 'barrage', kind: 'barrage', bomb: 'bomb', name: 'Splat Bomb Barrage', blurb: 'Throw Splat Bombs as fast as you like for a few seconds — no ink needed. Your main weapon still works.', duration: 6.5, gap: 0.3 },
-  barrage_sticky: { id: 'barrage_sticky', kind: 'barrage', bomb: 'sticky', name: 'Cling Charge Barrage', blurb: 'Stick Cling Charges to every wall in sight — no ink needed. Your main weapon still works.', duration: 6.5, gap: 0.4 },
-  barrage_burst: { id: 'barrage_burst', kind: 'barrage', bomb: 'burst', name: 'Pop Pellet Barrage', blurb: 'Pelt foes with rapid-fire Pop Pellets — no ink needed. Your main weapon still works.', duration: 6.5, gap: 0.2 },
-  barrage_seeker: { id: 'barrage_seeker', kind: 'barrage', bomb: 'seeker', name: 'Skitter Bomb Barrage', blurb: 'Send a pack of Skitter Bombs chasing foes, each inking a trail — no ink needed. Your main weapon still works.', duration: 6.5, gap: 0.5 },
-  barrage_mist: { id: 'barrage_mist', kind: 'barrage', bomb: 'mist', name: 'Murk Bomb Barrage', blurb: 'Smother an area in Murk Bomb mist — no ink needed. Your main weapon still works.', duration: 6.5, gap: 0.45 },
+  barrage: { id: 'barrage', kind: 'barrage', bomb: 'bomb', name: 'Soak Bomb Barrage', blurb: 'Throw Soak Bombs as fast as you like for a few seconds — no water needed. Your main weapon still works.', duration: 6.5, gap: 0.3 },
+  barrage_sticky: { id: 'barrage_sticky', kind: 'barrage', bomb: 'sticky', name: 'Cling Charge Barrage', blurb: 'Stick Cling Charges to every wall in sight — no water needed. Your main weapon still works.', duration: 6.5, gap: 0.4 },
+  barrage_burst: { id: 'barrage_burst', kind: 'barrage', bomb: 'burst', name: 'Pop Pellet Barrage', blurb: 'Pelt foes with rapid-fire Pop Pellets — no water needed. Your main weapon still works.', duration: 6.5, gap: 0.2 },
+  barrage_seeker: { id: 'barrage_seeker', kind: 'barrage', bomb: 'seeker', name: 'Skitter Bomb Barrage', blurb: 'Send a pack of Skitter Bombs chasing foes, each soaking a trail — no water needed. Your main weapon still works.', duration: 6.5, gap: 0.5 },
+  barrage_mist: { id: 'barrage_mist', kind: 'barrage', bomb: 'mist', name: 'Murk Bomb Barrage', blurb: 'Smother an area in Murk Bomb mist — no water needed. Your main weapon still works.', duration: 6.5, gap: 0.45 },
   // force field: hits become knockback (reduced); touching teammates shares it
   bubbler: { id: 'bubbler', name: 'Bubble Guard', blurb: 'A force field that turns every hit into a shove instead of damage. Touch teammates to share it.',
     duration: 6.5, radius: 1.3, knockPerDamage: 0.045, knockMax: 6.5, shareRange: 1.5 },
   // reveals every enemy to your team (screen + map); they are slowed and burn ink faster
-  sonar: { id: 'sonar', name: 'Deep Sonar', blurb: 'Reveals every enemy to your team on screen and on the map. Revealed foes move slower and burn through ink faster.',
+  sonar: { id: 'sonar', name: 'Deep Sonar', blurb: 'Reveals every enemy to your team on screen and on the map. Revealed foes move slower and burn through water faster.',
     duration: 8, slow: 0.8, inkMul: 1.4, cast: 0.6 },
   // pick a spot on the map; a missile lands there as a swirling ink vortex
-  strike: { id: 'strike', name: 'Vortex Strike', blurb: 'Pick a spot on the map and launch a missile. It lands as a huge swirling vortex of ink.',
+  strike: { id: 'strike', name: 'Vortex Strike', blurb: 'Pick a spot on the map and launch a missile. It lands as a huge swirling vortex of water.',
     aimTime: 7, flight: 2.2, radius: 5.5, duration: 4.5, dps: 62, pull: 1.6 },
   // bazooka: tall narrow twisters in quick succession, long range, one-shot splats
-  zooka: { id: 'zooka', name: 'Twister Zooka', blurb: 'A bazooka that fires tall twisters of ink in quick succession — splats foes at long range.',
+  zooka: { id: 'zooka', name: 'Twister Zooka', blurb: 'A bazooka that fires tall twisters of water in quick succession — soaks foes at long range.',
     duration: 6, interval: 1.0, speed: 34, range: 44, damage: 180, height: 2.8, radius: 0.55, paintEvery: 0.7, paintRadius: 0.95 },
   // speaker: after a short charge, a sound wave in the aimed direction through walls; splats anything in it
-  wail: { id: 'wail', name: 'Howl Box', blurb: 'Hold up a huge speaker, aim it and click: it blasts a sound wave that goes through walls and splats anything in its path.',
+  wail: { id: 'wail', name: 'Howl Box', blurb: 'Hold up a huge speaker, aim it and click: it blasts a sound wave that goes through walls and soaks anything in its path.',
     charge: 1.3, blast: 3.2, radius: 1.5, range: 72, dps: 260, holdTime: 6, holdSpeed: 3.2 },
   // invincible kraken: fast through any ink, splats with a jump attack
-  kraken: { id: 'kraken', name: 'Kraken', blurb: 'Turn into an invincible kraken. Race through any ink (even the enemy\'s) and splat foes with a jump attack.',
+  kraken: { id: 'kraken', name: 'Kraken', blurb: 'Turn into an invincible kraken. Race through any water (even the enemy\'s) and soak foes with a jump attack.',
     duration: 7, speed: 7.2, hopVel: 10.5, attackVel: 8.5, attackFwd: 6.5, radius: 2.3, damage: 200, knockPerDamage: 0.02, cooldown: 0.65, paintRadius: 1.15 },
   // up to three giant bubbles: they wall off an area and burst into a deadly blast when your team shoots them
-  blower: { id: 'blower', name: 'Bubble Blower', blurb: 'Blow up to three giant bubbles that wall off an area. Shoot them (you or your team) to set off a huge ink blast.',
+  blower: { id: 'blower', name: 'Bubble Blower', blurb: 'Blow up to three giant bubbles that wall off an area. Shoot them (you or your team) to set off a huge water blast.',
     duration: 9, max: 3, inflate: 1.0, rMin: 0.9, rMax: 2.1, drift: 1.4, life: 9, popDamage: 55, blastMul: 1.9, damageMax: 180, damageMin: 45 },
   // jetpack: hover and fire blaster-like shots; super jump back to the take-off point when it runs out
-  jetpack: { id: 'jetpack', name: 'Ink Jet', blurb: 'Hover over the stage firing powerful blasts — jump for a boost. When it runs out you super jump back to where you took off (marked for everyone to see).',
+  jetpack: { id: 'jetpack', name: 'Water Jet', blurb: 'Hover over the stage firing powerful blasts — jump for a boost. When it runs out you super jump back to where you took off (marked for everyone to see).',
     duration: 7, height: 3.8, speed: 5.5, accel: 11, boost: 9, boostGap: 0.9, interval: 0.55, projSpeed: 30, range: 34, directDamage: 125, splashMax: 70, splashMin: 30, splashRadius: 2.4, paintRadius: 1.5 },
   // giant stamp: slam repeatedly while advancing, jump attack, or throw it (ends the special)
   stamp: { id: 'stamp', name: 'Mega Stamp', blurb: 'Charge forward smashing with a giant stamp: each swing deflects attacks from the front and smashes bombs before they go off, but it turns slowly and is open from the sides and back. Swing mid-air for a flip that reaches further and hits behind you too. Throw it (sub) as a long-range blast — that ends the special.',
@@ -453,7 +455,7 @@ export const SPECIALS = {
     // swing in the air: one flip — hits behind you as the stamp goes over, then a longer-reaching smash in front
     flipTime: 0.5, flipReach: 2.7, flipRadius: 1.9, flipBackReach: 1.2, flipBackRadius: 1.6 },
   // a ball of ink held overhead charges over time (faster with "Yeah!" cheers); throw it once full for a huge blast
-  booyah: { id: 'booyah', name: 'Cheer Orb', blurb: 'Hold up a ball of ink that charges over time, then throw it for a huge blast. Teammates\' "Yeah!" cheers (C) charge it faster and top up their own special.',
+  booyah: { id: 'booyah', name: 'Cheer Orb', blurb: 'Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates\' "Yeah!" cheers (C) charge it faster and top up their own special.',
     charge: 4.5, cheer: 0.12, cheerSpecial: 12, autoThrow: 2.5, moveSpeed: 1.8, throwSpeed: 19.6, fuse: 1.5, radius: 8.4, killRadius: 4.6, damageMax: 220, damageMin: 60 },
   // grapple: the sub button fires a tether to latch onto surfaces and zip over; super jump back when it ends
   zipcaster: { id: 'zipcaster', name: 'Zipline', blurb: 'Cloaked in a mysterious aura, your sub becomes a grapple: latch onto walls from afar and zip over, main weapon in hand. You super jump back when it ends (marked for everyone to see).',
@@ -545,7 +547,7 @@ export function noBotsStartBlock(lobby) {
 }
 
 export const BOT_NAMES = [
-  'Squiddo', 'Blotch', 'Marlo', 'Inky Vee', 'Pip', 'Coral', 'Riptide', 'Nori', 'Suki', 'Zest',
+  'Kai', 'Blotch', 'Marlo', 'Reef', 'Pip', 'Coral', 'Riptide', 'Nori', 'Suki', 'Zest',
   'Kelp', 'Drip', 'Tako', 'Sprinkle', 'Bubbles', 'Moxie', 'Juno', 'Wasabi', 'Fizz', 'Loop',
 ];
 
@@ -563,8 +565,8 @@ export const TOUCH = {
   // Button cluster geometry, in multiples of the step unit `u`. `u` follows the short screen edge so the cluster keeps
   // its proportions in landscape; it is NOT the UI's --u, which collapses to under half its design size on a phone and
   // would leave the buttons too small to hit.
-  stepFrac: 0.062,          // u = min(viewport w, h) * stepFrac, clamped to the two values below
-  minStep: 22,              // never smaller (the fire button is ~3 steps across ⇒ a ~44dp+ target)
+  stepFrac: 0.066,          // u = min(viewport w, h) * stepFrac, clamped to the two values below
+  minStep: 24,              // never smaller (the fire button is ~3 steps across ⇒ a ~44dp+ target)
   maxStep: 42,
   edgeSteps: 1.4,           // keep this far (in steps) off the screen edge …
   edgeMin: 34,              // … but never closer than this in px: Android's back gesture owns the edge and cancels touches
@@ -608,6 +610,7 @@ export const DEFAULT_SETTINGS = {
   aimAssistMouse: false,    // optional aim assist for mouse
   touchControls: 'auto',    // on-screen controls: 'auto' (decide by device) | 'on' | 'off'
   touchSensitivity: 1.0,    // touch look multiplier 0.2..3
+  touchAutoFire: true,      // touch only: shoot by itself while a rival is under the crosshair and in range
   touchInvertY: false,      // kept separate from invertY: the natural touch mapping is usually the opposite of the mouse's
 };
 

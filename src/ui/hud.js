@@ -46,7 +46,7 @@ const TWIN_KICK_T = { duration: 130, easing: 'cubic-bezier(.2,.8,.3,1)' };
 const MITT_KICK = [[{ transform: 'translateX(4px) scale(1.35)' }, { transform: 'none' }], [{ transform: 'translateX(-4px) scale(1.35)' }, { transform: 'none' }]];
 const MITT_KICK_T = { duration: 150, easing: 'cubic-bezier(.2,.8,.3,1)' };
 const TAU = Math.PI * 2;
-const STREAKS = { 2: 'DOUBLE SPLAT!', 3: 'TRIPLE SPLAT!', 4: 'QUAD SPLAT!' };
+const STREAKS = { 2: 'DOUBLE SOAK!', 3: 'TRIPLE SOAK!', 4: 'QUAD SOAK!' };
 const kindOf = (w) => (WEAPONS[w] && WEAPONS[w].kind) || w || 'shooter';
 // super-jump map slots: 3 teammates, base, then up to 6 team jump beacons (keys 1–9, 0)
 const NB = 10;
@@ -238,7 +238,7 @@ export class HUD {
     this.poisonVig = h('div', { class: 'iw-poison' });
     this.tankCanvas = h('canvas', { class: 'iw-tank__cv' });
     this.tankCtx = this.tankCanvas.getContext('2d');
-    this.tank = h('div', { class: 'iw-tank' }, this.tankCanvas, h('div', { class: 'iw-tank__low' }, 'LOW INK'));
+    this.tank = h('div', { class: 'iw-tank' }, this.tankCanvas, h('div', { class: 'iw-tank__low' }, 'LOW WATER'));
     this.tpops = h('div', { class: 'iw-tpops' });
     // "Can't use": a kit sub refused the throw (sub:cantuse) — a short callout where the sub-aim chip sits
     this.denyIcon = h('span', { class: 'iw-deny__i', html: SUB_ICONS.bomb });
@@ -490,7 +490,7 @@ export class HUD {
         h('div', { class: 'iw-spl__splat', html: splatSVG({ seed: 64, cls: 'iw-fby', r: 62, arms: 11, drops: 5, viewBox: 240 }) }),
         kw,
         h('div', { class: 'iw-spl__text' },
-          h('div', { class: 'iw-spl__by' }, by ? 'SOAKED BY' : 'SPLATTED!'),
+          h('div', { class: 'iw-spl__by' }, by ? 'SOAKED BY' : 'SOAKED!'),
           by ? h('div', { class: 'iw-spl__name iw-display' }, String(by)) : null,
           why && why.name ? h('div', { class: `iw-spl__wn iw-spl__wn--${why.kind}` }, why.tag ? h('i', { class: 'iw-spl__wk' }, why.tag) : null, why.name) : null),
         ring),
@@ -710,7 +710,7 @@ export class HUD {
       const enemies = this._actors().filter((a) => a.team !== me.team);
       if (enemies.length >= 4 && enemies.every((a) => !a.alive)) { call = 'WIPEOUT!'; sub = 'The whole team is soaked'; }
       else if (multi >= 2) call = STREAKS[Math.min(4, multi)];
-      else if (!K.first) { call = 'FIRST SPLAT!'; }
+      else if (!K.first) { call = 'FIRST SOAK!'; }
       else if (K.lastKiller && victim === K.lastKiller) { call = 'REVENGE!'; K.lastKiller = null; }
       else if (vStreak >= 3) { call = 'SHUTDOWN!'; sub = `Ended ${victim.name}'s streak`; }
       else if (K.streak >= 3 && K.streak % 2 === 1) { call = `SPLAT STREAK ×${K.streak}`; }
@@ -731,7 +731,7 @@ export class HUD {
       h('span', { class: 'iw-kcard__splat', html: splatSVG({ seed: 30 + ((Math.random() * 40) | 0), cls: 'iw-fself', r: 56, arms: 9, drops: 4 }) }),
       h('span', { class: 'iw-kcard__w', html: weaponIcon(kindOf(victim.weaponId)) }),
       h('span', { class: 'iw-kcard__txt' },
-        h('small', null, kind === 'assist' ? 'ASSIST' : 'SPLATTED'),
+        h('small', null, kind === 'assist' ? 'ASSIST' : 'SOAKED'),
         h('b', null, victim.name || 'Squidkid')));
     colorVars(card, 'v', col);
     this.kcards.prepend(card);
@@ -1689,6 +1689,9 @@ export class HUD {
     if (crit !== L.crit) { L.crit = crit; this.vig.classList.toggle('is-crit', crit); }
   }
 
+  // left safe-area inset (notch in landscape), cached; the phone minimap sits just inside it
+  _sal() { if (this._salW !== innerWidth) { this._salW = innerWidth; this._salV = Math.max(14, (parseFloat(getComputedStyle(this.el).getPropertyValue('padding-left')) || 0) + 4); } return this._salV; }
+
   // ---------------------------------------------------------------- minimap + super jump
   _updMap(m, dt) {
     const L = this._L, M = this._map;
@@ -1729,10 +1732,11 @@ export class HUD {
     const u = Math.min(W / 100, (H * 1.7778) / 100);
     const asp = (m.canvas.width || 1) / (m.canvas.height || 1);
     const fit = (sz) => (asp >= 1 ? [sz, sz / asp] : [sz * asp, sz]);
-    const [w0, h0] = fit(14.5 * u), [w1, h1] = fit(Math.min(H * 0.78, W * 0.6));
+    const TU = document.documentElement.classList.contains('is-touchui');
+    const [w0, h0] = fit(TU ? H * 0.3 : 14.5 * u), [w1, h1] = fit(Math.min(H * 0.78, W * 0.6));
     const t = this._mapT;
     const bw = lerp(w0, w1, t), bh = lerp(h0, h1, t);
-    const x = lerp(2.2 * u, (W - w1) / 2, t), y = lerp(H - 2.2 * u - h0, (H - h1) / 2 + u * 1.2, t);
+    const x = lerp(TU ? this._sal() : 2.2 * u, (W - w1) / 2, t), y = lerp(TU ? 14 : H - 2.2 * u - h0, (H - h1) / 2 + u * 1.2, t);
     const inside = (W - w1) / 2 < 22 * u;
     if (inside !== L.lgIn) { L.lgIn = inside; this.mapLegend.classList.toggle('is-inside', inside); }
     const box = `${x.toFixed(1)},${y.toFixed(1)},${bw.toFixed(1)},${bh.toFixed(1)}`;

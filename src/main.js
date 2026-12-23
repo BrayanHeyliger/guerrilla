@@ -109,6 +109,7 @@ class Game {
     // 2048² ink atlas and the procedural texture set are tens of megabytes of video memory before the world is even
     // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
+    document.documentElement.classList.toggle('is-touchui', this.touchMode);
     this.memK = this.touchMode ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
@@ -130,7 +131,7 @@ class Game {
     this.menus?.show('loading');
     this.bootMarks = [];
     const progress = async (p, label) => { this.bootMarks.push([label, Math.round(performance.now() - t0)]); this.menus?.setLoading(p, label); await nextFrame(); };
-    await progress(0.05, 'Mixing ink…');
+    await progress(0.05, 'Mixing water…');
 
     // renderer / scene
     this.R = new Renderer(app, this.settings);
@@ -155,6 +156,19 @@ class Game {
     } catch (e) { window.__beacon?.('gpu-probe-failed', e.message); }
     // A lost context is the likeliest explanation for createShader() returning null, and it is silent otherwise.
     this.R.renderer.domElement.addEventListener('webglcontextlost', (e) => { window.__beacon?.('context-lost', 'webglcontextlost fired'); }, false);
+    // iOS can kill the GPU process under memory pressure WITHOUT firing webglcontextlost: the HUD keeps running over a
+    // black world. Poll the context, and reload once it is really gone — at most 3 times in 10 minutes.
+    const recover = () => {
+      if (this._recovering) return; this._recovering = true;
+      let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
+      if (n.length >= 3) return;
+      n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
+      setTimeout(() => location.reload(), 400);
+    };
+    if (this.touchMode) {
+      this.R.renderer.domElement.addEventListener('webglcontextlost', recover, false);
+      setInterval(() => { if (!document.hidden && this.R.renderer.getContext().isContextLost()) recover(); }, 2000);
+    }
     // ?proglog records every shader program in creation order. Attached here — the moment the renderer exists and
     // before anything renders — so the list is complete; a device that dies partway through compilation can then be
     // told apart from a healthy one by where its list stops.
@@ -1144,8 +1158,8 @@ class Game {
       // Zone Control: less per point of turf (a 5 min match), extra for ink laid on the live zone, a knockout bonus
       const ZX = PROGRESSION.zones || { turfScale: 0.6, xpPerZoneTurfPoint: 1, xpKnockout: 300 };
       const zoneTurf = Math.round(local.stats.zoneTurf || 0);
-      xpParts = [[won ? 'WIN BONUS' : 'MATCH', won ? PROGRESSION.xpWin : PROGRESSION.xpLose], ['TURF', Math.round(turf * PROGRESSION.xpPerTurfPoint * ZX.turfScale)],
-        ['ZONE INK', Math.round(zoneTurf * ZX.xpPerZoneTurfPoint)], ['SPLATS', Math.round(local.stats.splats * PROGRESSION.xpPerSplat)], ['KNOCKOUT', won && zr.reason === 'knockout' ? ZX.xpKnockout : 0]].filter(([, v], i) => i < 2 || v > 0);
+      xpParts = [[won ? 'WIN BONUS' : 'MATCH', won ? PROGRESSION.xpWin : PROGRESSION.xpLose], ['GROUND', Math.round(turf * PROGRESSION.xpPerTurfPoint * ZX.turfScale)],
+        ['ZONE WATER', Math.round(zoneTurf * ZX.xpPerZoneTurfPoint)], ['SOAKS', Math.round(local.stats.splats * PROGRESSION.xpPerSplat)], ['KNOCKOUT', won && zr.reason === 'knockout' ? ZX.xpKnockout : 0]].filter(([, v], i) => i < 2 || v > 0);
       gained = xpParts.reduce((a, [, v]) => a + v, 0);
     }
     const before = { level: p.level, xp: p.xp, toNext: PROGRESSION.xpForLevel(p.level) };
@@ -1543,10 +1557,10 @@ class Game {
     if (m.state === 'playing' && a.alive) {
       if (m.controller?.mapHeld) prompt = null;   // the map diorama carries its own super-jump hints
       else if (a.superJumpState) prompt = null;
-      else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low ink! Hold SHIFT in your water to refill'; }
+      else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low water! Hold SHIFT in your water to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
       else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your water and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Ink the zone and hold it to count down!' : 'Paint the ground — most turf wins!';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }

@@ -82,7 +82,7 @@ export class Actor {
     this.specialActive = null;   // { id, t, phase }
     this.form = 'kid';           // desired form
     this.submerged = false;
-    this.surfE = 1;               // surf charge: dry squid = surfing, a few seconds then it recharges
+    this.surfing = false; this.surfE = 1;               // surf charge: dry squid = surfing, a few seconds then it recharges
     this.surfLock = false;
     this.climbing = false;
     this.grounded = false;
@@ -161,6 +161,7 @@ export class Actor {
 
   // Drop in from above the spawn pad (respawn), landing with a splash.
   respawn() {
+    this.surfing = false; this.surfE = 1; this.surfLock = false;
     const pad = G.level.spawnPads[this.team];
     const a = (this.slot / 4) * Math.PI * 2 + 0.6;
     const p = _v.set(pad.x + Math.cos(a) * 1.1, pad.y + 4.5, pad.z + Math.sin(a) * 1.1);
@@ -282,10 +283,20 @@ export class Actor {
     // mid-spray and popping out of the ink to shoot both work instantly (the pop-out shot is buffered, never lost).
     const fireWins = (intent.fire || this.fireBuffer > 0) && this._firePressT >= this._squidPressT;
     // surf charge (dry ground only): ~4 s of surfing, then it cools off and recharges (~5 s) before the next ride
-    if (this.form === 'squid' && !this.submerged && !this.climbing) this.surfE = Math.max(0, this.surfE - dt / 4);
-    else this.surfE = Math.min(1, this.surfE + dt / 5);
+    const sfOk = intent.squid && !this.surfLock && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
+    // start: on the ground, on anything but your own water (there you dive instead — unless you are shooting)
+    const sfStart = this.grounded && this.form === 'kid' && (this.groundTeam !== 1 || fireWins);
+    const surfing = sfOk && (this.surfing || sfStart) && !this._wetWallAhead();
+    if (surfing !== this.surfing) {
+      this.surfing = surfing;
+      if (this.isLocal || this._nearCamera()) G.audio?.play(surfing ? 'swim_splash' : 'squid_out', { pos: this.pos, volume: this.isLocal ? 0.7 : 0.4 });
+      if (surfing) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 12, speed: 3.4, size: 0.08 });
+    }
+    if (surfing) this.surfE = Math.max(0, this.surfE - dt / P.surfTime); else this.surfE = Math.min(1, this.surfE + dt / P.surfRecharge);
     if (this.surfE <= 0) this.surfLock = true; else if (this.surfE >= 0.45) this.surfLock = false;
-    const wantSquid = intent.squid && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid) && !this.surfLock;
+    // dive (the drop): own water, walls and the air — a drained board just drops you back to running
+    const wantSquid = intent.squid && !surfing && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid)
+      && (this.groundTeam === 1 || !this.grounded || this.climbing || this._wetWallAhead());
     if (wantSquid !== (this.form === 'squid')) {
       this.form = wantSquid ? 'squid' : 'kid';
       if (!wantSquid) this.kidT = 0;
@@ -323,6 +334,7 @@ export class Actor {
     let jumped = false;
     if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0) && !this.climbing) {
       let jv = this.submerged ? P.swimJumpVel : P.jumpVel;
+      if (this.surfing) jv *= P.surfJumpVel;
       if (onEnemy) jv *= 0.72;
       this.vel.y = jv;
       this.grounded = false; this.coyote = 0; this.jumpBuffer = 0;
@@ -430,7 +442,7 @@ export class Actor {
     if (!this.grounded) {
       let target, accel, decel;
       if (isSquid) { target = Math.max(P.squidDrySpeed, sp); accel = P.squidAirAccel; decel = P.squidAirDecel; }
-      else { target = Math.max(this.specialActive?.speed ?? this.weaponRunner.moveSpeed(), P.airMinSpeed); accel = P.airAccel; decel = P.airDecel; }
+      else { target = Math.max(this.surfing ? P.surfSpeed : 0, this.specialActive?.speed ?? this.weaponRunner.moveSpeed(), P.airMinSpeed); accel = P.airAccel; decel = P.airDecel; }
       const tvx = mh > 0.01 ? (mv.x / mh) * target * mag : 0, tvz = mh > 0.01 ? (mv.z / mh) * target * mag : 0;
       const dvx = tvx - vx, dvz = tvz - vz, dl = Math.hypot(dvx, dvz);
       const rate = (mh > 0.01 ? accel : decel) * dt;
@@ -446,11 +458,15 @@ export class Actor {
     } else {
       vt = this.weaponRunner.moveSpeed(); A = P.runAccel; aIn = P.runAccelIn; inKnee = P.runInKnee; outKnee = P.runOutKnee;
       D = P.runDecel; dMin = P.runDecelMin; dKnee = P.runDecelKnee; W = P.turnRate;
-      if (this.hardLand > 0) vt *= 1 - (1 - P.hardLandSlow) * this.hardLand;
+      if (this.surfing) {
+        vt = this.weaponRunner.firingPose() ? P.surfFireSpeed : P.surfSpeed; A = P.surfAccel; aIn = 0.7; inKnee = 2; outKnee = 0.4;
+        D = 9; dMin = 0.4; dKnee = 5; W = P.surfTurn;   // long glide, wide carves
+      } else if (this.hardLand > 0) vt *= 1 - (1 - P.hardLandSlow) * this.hardLand;
     }
     const spx = this.specialActive;
     if (spx && spx.speed != null) { vt = spx.speed; if (spx.accel) { A = spx.accel; aIn = 1; D = Math.max(D, spx.accel); } }
-    if (onEnemy) { vt = Math.min(vt, P.enemyInkSpeed); A = Math.min(A, P.enemyInkAccel); D = Math.max(P.enemyInkDecel, 0); }
+    if (onEnemy && this.surfing) vt *= 0.72;   // the board skims enemy water: slower, never stuck
+    else if (onEnemy) { vt = Math.min(vt, P.enemyInkSpeed); A = Math.min(A, P.enemyInkAccel); D = Math.max(P.enemyInkDecel, 0); }
     if (this.status.poison > 0) vt *= SUBS.mist.slow;
     if (this.status.reveal > 0) vt *= SPECIALS.sonar.slow;
     if (mh < 0.01) {
@@ -675,6 +691,15 @@ export class Actor {
   }
 
   // ------------------------------------------------------------------ wall climb
+  // own-water wall right in front of the stick? (surfing hands over to the climb there)
+  _wetWallAhead() {
+    const mv = this.intent.move, mh = Math.hypot(mv.x, mv.z);
+    if (mh < 0.2) return false;
+    _fwd.set(mv.x / mh, 0, mv.z / mh); _v.copy(this.pos); _v.y += 0.3;
+    const h = G.physics.raycast(_v, _fwd, PLAYER.radius + 0.35, this.wallHit);
+    return !!(h.hit && Math.abs(h.normal.y) < 0.5 && h.face >= 0 && G.paint.sample(h.face, h.u, h.v) - 1 === this.team);
+  }
+
   _updateClimb(dt, isSquid) {
     const P = PLAYER;
     this.climbExit = Math.max(0, this.climbExit - dt);
@@ -997,7 +1022,7 @@ export class Actor {
     a.rolling = this.weaponRunner.rolling;
     a.subAim = !!this.weaponRunner.aimingSub || !!(this.specialActive && this.specialActive.raise);      // bomb cocked / orb held up
     a.form = !isSquid ? 'kid' : this.climbing ? 'climb' : this.submerged ? 'swim' : 'squid';
-    a.surf = a.form === 'squid';               // dry "squid" is shown as the kid surfing on a board (character.js)
+    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid surfing on a board (character.js)
     a.surfE = this.surfE;
     if (a.surf) a.form = 'kid';
     if (this.specialActive && (this.specialActive.body || this.specialActive.noSquid)) a.form = 'kid';
@@ -1023,6 +1048,20 @@ export class Actor {
     ch.setHurt(Math.max(this.hurtFlash, 1 - this.hp / PLAYER.hp) * (this.hp < PLAYER.hp ? 1 : 0), G.teamColors[this.enemyTeam]);
     ch.update(dt, a);
     this._events(a);
+    // surf: spray off the tail, a fan of water on hard carves, and a thin line of your team's water painted behind you
+    if (a.surf && this.grounded && hs > 3 && G.fx) {
+      this._wakeT = (this._wakeT || 0) + dt;
+      if (this._wakeT > 0.045) {
+        this._wakeT = 0; _v.set(this.vel.x / hs, 0, this.vel.z / hs);
+        G.fx.wake(this.pos, _v, this.color, hs);
+        const yv = this.yawVel || 0;
+        if (Math.abs(yv) > 1.6 && G.fx.swimCarve) G.fx.swimCarve(this.pos, _v, _v2.set(-_v.z * Math.sign(yv), 0, _v.x * Math.sign(yv)), this.color, Math.min(1, Math.abs(yv) / 5));
+      }
+      if (!this.remote && this.surfing) {
+        this._trailT = (this._trailT || 0) + dt;
+        if (this._trailT > 0.09) { this._trailT = 0; _v.set(this.pos.x - this.vel.x / hs * 0.8, this.pos.y + 0.15, this.pos.z - this.vel.z / hs * 0.8); this.addTurf(G.paint.splat(_v, PLAYER.surfTrail, this.team, { seed: Math.random(), kind: 'trail' })); }
+      }
+    }
     // swim wake
     if (a.form === 'swim' && hs > 2 && G.fx) {
       this._wakeT = (this._wakeT || 0) + dt;

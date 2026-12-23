@@ -1,0 +1,105 @@
+/* Phone layer (html.is-touchui): the game was laid out for a desktop monitor and a keyboard. Everything here is scoped to
+   touch devices, so the PC version is untouched. Rules of thumb: nothing tappable under 44 px, no key caps, nothing under
+   a thumb, and every edge respects the notch and the home bar. */
+.is-touchui .iw-hud, .is-touchui .iw-touch { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+.is-touchui .iw-key, .is-touchui .iw-kbm, .is-touchui .iw-padg, .is-touchui .iw-map__label { display: none !important; }
+
+/* ---- HUD: the gauges live on the buttons ---- */
+.is-touchui .iw-sp, .is-touchui .iw-sb { display: none; }
+.is-touchui .iw-turf { right: auto; left: calc(50% + 0px); translate: -50% 0; top: calc(var(--u) * 7.4); }
+.is-touchui .iw-sp.is-ready ~ .iw-turf { translate: -50% 0; }
+.is-touchui .iw-turf b { font-size: 14px; } .is-touchui .iw-turf small { font-size: 10px; } .is-touchui .iw-turf i { width: 14px; height: 14px; }
+.is-touchui .iw-feed { right: auto; left: calc(env(safe-area-inset-left) + 14px); top: 46%; align-items: flex-start; }
+.is-touchui .iw-feed__item { font-size: 12px; }
+.is-touchui .iw-prompt { font-size: 14px; }
+
+/* ---- touch controls ---- */
+.is-touchui .iw-touch__btn { background: radial-gradient(circle at 36% 28%, rgba(120, 205, 255, .42), rgba(8, 40, 96, .5) 72%); border: 2px solid rgba(255, 255, 255, .5); backdrop-filter: none; box-shadow: 0 3px 0 rgba(4, 20, 56, .35); color: #fff; }
+.is-touchui .iw-touch__btn > svg:not(.iw-touch__ring) { width: 52%; height: 52%; filter: drop-shadow(0 1px 1px rgba(4, 20, 56, .5)); }
+.is-touchui .iw-touch__btn.is-fire { background: radial-gradient(circle at 36% 28%, rgba(120, 215, 255, .85), rgba(20, 98, 255, .72) 72%); border: 3px solid rgba(255, 255, 255, .8); }
+.is-touchui .iw-touch__btn.is-fire::after { content: none; }
+.is-touchui .iw-touch__btn.is-surf { background: radial-gradient(circle at 36% 28%, rgba(130, 255, 236, .8), rgba(0, 150, 170, .68) 72%); }
+.is-touchui .iw-touch.is-live .iw-touch__btn.is-special:not(.is-ready) { opacity: .75; }
+.is-touchui .iw-touch__btn.is-special.is-ready { background: radial-gradient(circle at 36% 28%, #ffe27a, #ff9a1f 72%); border-color: #fff; animation: gu-ready .8s ease-in-out infinite; }
+@keyframes gu-ready { 50% { box-shadow: 0 3px 0 rgba(4, 20, 56, .35), 0 0 0 7px rgba(255, 206, 80, .4); } }
+.is-touchui .iw-touch__btn.is-down { scale: .9; filter: brightness(1.25); }
+.is-touchui .iw-touch__btn.is-low { filter: saturate(.35); }
+.is-touchui .iw-touch__btn.is-small { background: rgba(8, 34, 84, .42); border-width: 1.5px; }
+.is-touchui .iw-touch__btn.is-on { background: #1f7bff; color: #fff; border-color: #fff; }
+.iw-touch__ring { position: absolute; inset: -5%; width: 110%; height: 110%; rotate: -90deg; pointer-events: none; }
+.iw-touch__ring circle { fill: none; stroke: rgba(4, 20, 56, .35); stroke-width: 6; }
+.iw-touch__ring .v { stroke: #fff; stroke-dasharray: var(--v, 0) 100; stroke-linecap: butt; transition: stroke-dasharray .12s linear; }
+.iw-touch__btn.is-low .iw-touch__ring .v { stroke: #ff5a6e; }
+.iw-touch__btn.is-surf .iw-touch__ring .v { stroke: #eafffb; }
+.is-touchui .iw-touch__stick { border-color: rgba(255, 255, 255, .6); background: rgba(8, 50, 120, .28); }
+.is-touchui .iw-touch__stick > i { background: radial-gradient(circle at 36% 28%, #fff, #9ad4ff); }
+@media (prefers-reduced-motion: reduce) { .is-touchui .iw-touch__btn.is-special.is-ready { animation: none; } }
+
+/* ---- menus ---- */
+.is-touchui .iw-prompts, .is-touchui .iw-tabs__hint, .is-touchui .iw-main__desc, .is-touchui .iw-corner--bl, .is-touchui .iw-mode__beta, .is-touchui .iw-mode__chips { display: none !important; }
+.is-touchui .iw-backbtn { min-width: 44px; min-height: 44px; justify-content: center; }
+.is-touchui .iw-backbtn__arrow { width: 32px; height: 32px; }
+.is-touchui .iw-head { top: calc(6px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); gap: 10px; }
+.is-touchui .iw-tab { height: 40px; font-size: 13px; }
+
+/* main: PLAY dominates, everything else is a 2-up grid of thumb-sized tiles */
+.is-touchui .iw-main__logo { left: calc(20px + env(safe-area-inset-left)); top: 10px; }
+.is-touchui .iw-main__menu { left: calc(20px + env(safe-area-inset-left)); top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: none; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: min(46vw, 400px); }
+.is-touchui .iw-main__menu .iw-btn.iw-btn--menu { width: auto; margin: 0; height: 48px; font-size: 16px; }
+.is-touchui .iw-main__menu .iw-btn.iw-btn--xl { grid-column: 1 / -1; height: 74px; font-size: 32px; }
+.is-touchui .iw-main__menu .iw-btn--xl .iw-btn__sub { font-size: 12.5px; }
+.is-touchui .iw-main__menu .iw-btn:last-child:nth-child(even) { grid-column: auto; }
+.is-touchui .iw-main__side { top: calc(12px + env(safe-area-inset-top)); bottom: calc(18px + env(safe-area-inset-bottom)); right: calc(14px + env(safe-area-inset-right)); }
+.is-touchui .iw-profile__next { display: none; }
+
+/* mode cards: whole card is the button */
+.is-touchui .iw-modesel__row { top: 72px; bottom: 16px; gap: 16px; }
+.is-touchui .iw-modesel__row .iw-mode, .is-touchui .iw-modesel__row.is-three .iw-mode { width: 30vw; max-width: 270px; height: calc(100vh - 96px); }
+.is-touchui .iw-mode.is-focus { translate: 0 0; scale: 1.02; }
+.is-touchui .iw-mode__art { height: 58%; }
+.is-touchui .iw-mode__blurb { margin: 30px 14px 0; font-size: 12.5px; line-height: 1.32; }
+.is-touchui .iw-mode__go { display: none; }
+.is-touchui .iw-mode__tape .iw-display { font-size: 22px; }
+
+/* stage select: chunkier list, no cut-off bot panel */
+.is-touchui .iw-ss__left { top: 66px; bottom: 12px; width: 200px; gap: 6px; }
+.is-touchui .iw-ss__list { flex: 1 1 auto; max-height: none; min-height: 0; overflow-y: auto; touch-action: pan-y; gap: 7px; }
+.is-touchui .iw-ticket { height: 44px; }
+.is-touchui .iw-ss__match { flex: none; }
+.is-touchui .iw-ss__hero { left: calc(236px + env(safe-area-inset-left)); top: 70px; height: calc(100vh - 160px); }
+
+/* loadout / locker tiles */
+.is-touchui .iw-ctl.is-touch .iw-ctl__row { min-height: 30px; }
+.is-touchui .iw-ctl.is-touch .iw-ctl__keys { font: 600 12.5px / 1.25 'Rubik', sans-serif; color: #bfe0ff; text-align: right; }
+.is-touchui .iw-howto__switch { display: none; }
+
+.is-touchui .iw-wcard__kind, .is-touchui .iw-wcard__class { display: none; }
+.is-touchui .iw-btn--small { min-height: 40px; }
+
+/* stage select */
+.is-touchui .iw-ticket { flex: none; height: 44px; }
+.is-touchui .iw-ticket.is-sel { translate: 4px 0; } .is-touchui .iw-ticket.is-sel::after { display: none; }
+.is-touchui .iw-ss__match .iw-setup__desc, .is-touchui .iw-pips { display: none; }
+.is-touchui .iw-ss__match .iw-seg__opt { padding: 9px 2px; font-size: 11.5px; letter-spacing: 0; }
+.is-touchui .iw-ss__hero { left: calc(240px + var(--sal, 0px)); height: calc(100vh - 156px); }
+.is-touchui .iw-ss__foot { left: calc(240px + var(--sal, 0px)); top: auto; bottom: calc(14px + var(--sab, 0px)); }
+.is-touchui .iw-ss__foot .iw-wchip { height: 54px; }
+.is-touchui .iw-ss__foot .iw-wchip__edit { display: none; }
+.is-touchui .iw-ss__foot .iw-btn--start { height: 58px; width: 230px; font-size: 26px; }
+/* loadout: the card shows what matters, stats beside it */
+.is-touchui .iw-loadout__body { top: 58px; width: min(56vw, 480px); gap: 6px; }
+.is-touchui .iw-wgrid.is-compact .iw-wcard { height: 62px; }
+.is-touchui .iw-wd { padding: 8px 12px; gap: 5px 14px; }
+.is-touchui .iw-wd__blurb, .is-touchui .iw-kit__blurb { display: none; }
+.is-touchui .iw-wd__name { font-size: 19px; } .is-touchui .iw-wd__kind { display: none; }
+.is-touchui .iw-loadout .iw-head__sub, .is-touchui .iw-locker .iw-head__sub { display: none; }
+.is-touchui .iw-loadout__practice .iw-btn__sub { display: none; }
+/* how to play */
+.is-touchui .iw-howto__body { top: 66px; }
+.is-touchui .iw-howto__left { gap: 8px; } .is-touchui .iw-howto__rules { gap: 8px; }
+.is-touchui .iw-rule { padding: 6px 9px 7px; }
+.is-touchui .iw-rule__art { height: 44px; margin-bottom: 5px; }
+.is-touchui .iw-rule__text { font-size: 11.5px; line-height: 1.25; }
+.is-touchui .iw-ctl.is-touch .iw-ctl__row { min-height: 28px; }
+.is-touchui .iw-kit > div > span, .is-touchui .iw-kit span:last-child { display: none; }
+.is-touchui .iw-stat { grid-template-columns: 76px 1fr 22px; gap: 6px; }
