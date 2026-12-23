@@ -459,8 +459,8 @@ export function registerMarinaVessels(D, H) {
       // --- livery (reads from the fuel dock): HALYARD + home port at the +X end, Kraken roundel + KRAKEN LINES on
       //     the -X half, draft marks at both ends. Text faces -Z (ry = PI) and runs toward -X for a viewer at -Z.
       text(B, 'HALYARD', 0.46, C.white, 9.6, -0.08, FZ, { ry: PI, weight: 0.16 });
-      text(B, 'INKWAVE', 0.19, C.white, 9.6, -0.5, FZ, { ry: PI, weight: 0.17, spacing: 0.45 });
-      const kl = textGeo('KRAKEN LINES', 0.52, { weight: 0.17, depth: 0.014 });
+      text(B, 'GUERRILLA', 0.19, C.white, 9.6, -0.5, FZ, { ry: PI, weight: 0.17, spacing: 0.45 });
+      const kl = textGeo('PIPELINE CO', 0.52, { weight: 0.17, depth: 0.014 });
       const klW = kl.userData.width, klX = -8.7;
       B.add('paint', kl, C.white, klX, -0.34, FZ, { ry: PI });
       B.push(klX + klW / 2 + 0.72, -0.08, FZ, PI);                     // roundel reads before the lettering
@@ -812,7 +812,7 @@ export function registerMarinaVessels(D, H) {
     for (let i = 0; i < nb; i++) B.box('wood', shade('#d2b082', B.r(0.9, 1.05)), 0.12, 0.022, W, -L / 2 + 0.06 + (i / (nb - 1)) * (L - 0.12), 0.121, 0, { r: 0.006 });
   }
   D.ferry_cargo = {
-    desc: 'Deck cargo on the ferry car deck (cover: carton half solid 1 × 2 × 0.9, mesh cage half 1 × 2 × 1.4 = rail): a galvanised mesh stillage of spare fenders, buoys and rope on one pallet, a strapped stack of KRAKEN LINES cartons on the other, ratchet straps to deck rings, a sack truck.',
+    desc: 'Deck cargo on the ferry car deck (cover: carton half solid 1 × 2 × 0.9, mesh cage half 1 × 2 × 1.4 = rail): a galvanised mesh stillage of spare fenders, buoys and rope on one pallet, a strapped stack of PIPELINE CO cartons on the other, ratchet straps to deck rings, a sack truck.',
     params: {}, variants: 1, mount: 'ground',
     build(B) {
       // low half (+X): pallet + cartons strapped to 0.9 m
@@ -1634,7 +1634,7 @@ export function registerMarinaVessels(D, H) {
       // stern: quarter tyres + name/port left of the ramp
       for (const x of [1.75, 2.55]) tyre(B, -x, 1.72, HZ + 0.09, 'z', 0.9);                      // (+X quarter: yard scaffold)
       text(B, 'NUDGE', 0.2, C.white, -2.15, 1.0, HZ + 0.002, { weight: 0.18 });
-      text(B, 'INKWAVE', 0.1, C.white, -2.15, 0.82, HZ + 0.002, { weight: 0.2, spacing: 0.4 });
+      text(B, 'GUERRILLA', 0.1, C.white, -2.15, 0.82, HZ + 0.002, { weight: 0.2, spacing: 0.4 });
       // --- low deck-edge rail (0.36 m), open at the ramp; buff paint
       const railY = DK + 0.36, inset = 0.1;
       const railRuns = !acc ? [
@@ -1895,11 +1895,11 @@ export function registerMarinaVessels(D, H) {
       });
       B.push(XW, 0, 0, -HP);                                                    // west face (toward the Long Pier)
       text(B, 'SEA SHANTY', 0.26, C.white, 2.75, -0.2, 0.002, { weight: 0.17 });
-      text(B, 'INKWAVE', 0.11, C.white, 2.75, -0.4, 0.002, { weight: 0.2, spacing: 0.4 });
+      text(B, 'GUERRILLA', 0.11, C.white, 2.75, -0.4, 0.002, { weight: 0.2, spacing: 0.4 });
       B.pop();
       B.push(4.9, 0, -HZ, PI);                                                  // south face (seen from the quay across the slip)
       text(B, 'SEA SHANTY', 0.3, C.white, 0, -0.18, 0.002, { weight: 0.17 });
-      text(B, 'INKWAVE', 0.12, C.white, 0, -0.42, 0.002, { weight: 0.2, spacing: 0.4 });
+      text(B, 'GUERRILLA', 0.12, C.white, 0, -0.42, 0.002, { weight: 0.2, spacing: 0.4 });
       B.pop();
       B.push(XE, 0, 0, HP);                                                      // east face
       text(B, 'SEA SHANTY', 0.26, C.white, 0, -0.2, 0.002, { weight: 0.17 });

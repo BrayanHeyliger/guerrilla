@@ -1,0 +1,24 @@
+# Compiles the iPhone app (no signing, nothing is uploaded to Apple) so a broken Swift change is caught here.
+name: iOS build check
+on:
+  push:
+    branches: [guerrilla-v2]
+    paths: ['ios/**', 'capacitor.config.json', '.github/workflows/ios-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm run check && python3 tools/build-dist.py && npx cap sync ios
+      - name: Compile for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -60

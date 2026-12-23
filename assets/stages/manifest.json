@@ -1,4 +1,14 @@
 {
+  "playa": {
+    "day": {
+      "src": "assets/stages/playa-day.webp",
+      "sm": "assets/stages/playa-day-sm.webp"
+    },
+    "dusk": {
+      "src": "assets/stages/playa-dusk.webp",
+      "sm": "assets/stages/playa-dusk-sm.webp"
+    }
+  },
   "tidewater": {
     "day": {
       "src": "assets/stages/tidewater-day.webp",

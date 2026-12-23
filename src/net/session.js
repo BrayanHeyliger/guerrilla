@@ -9,6 +9,10 @@ import { MAPS, WEAPONS, WEAPON_ORDER, SUBS, SUB_ORDER, SPECIALS, SPECIAL_ORDER, 
 import { randomStyle } from '../game/character-style.js';
 import { Transport } from './transport.js';
 import { NetMatch } from './netmatch.js';
+import { GameCenterTransport } from './gamecenter.js';
+
+// Quick match (Game Center): short rounds, no lobby to manage — the host rolls a stage and it starts by itself
+const QUICK = { duration: 90, modes: ['turf'], startIn: 4, rematchIn: 12 };
 
 // no 0/O or 1/I (misread), and no W/A/S/D: those move the menu cursor, so any other key typed on the online hub can
 // only mean a room code (28⁵ ≈ 17 M codes)
@@ -84,16 +88,38 @@ export class NetSession {
     try { await this._connect(code, name, false); } catch (e) { this._fail(e); throw e; }
   }
 
-  async _connect(code, name, create) {
+  /** Game Center quick match: find players, then a 90 s round starts by itself. Rematches keep the group together. */
+  async quick() {
+    try { await this._connect('GC', null, true, new GameCenterTransport()); } catch (e) {
+      if (e.message === 'Cancelled') { this.leave(); return false; }
+      this._fail(e); throw e;
+    }
+    this.quickT = QUICK.startIn;
+    if (this.isHost) this._rollQuick();
+    return true;
+  }
+  _rollQuick() {
+    const maps = MAPS.filter((m) => !m.onlineOnly && !m.noBots && m.id !== this.lobby.map);
+    const m = maps[(Math.random() * maps.length) | 0] || MAPS[0];
+    this._botsPref = true;
+    this.setSettings({ map: m.id, time: Math.random() < 0.7 ? 'day' : 'dusk', mode: 'turf', duration: QUICK.duration, bots: true, difficulty: 'normal', palette: (Math.random() * TEAM_PALETTES.length) | 0 });
+    for (const p of this.lobby.players) p.team = 'auto';
+    this._fixTeams(); this._broadcastLobby();
+  }
+
+  async _connect(code, name, create, link = null) {
     this.leave(true);
     this.error = null;
     this._setState('connecting');
-    const tr = (this.tr = new Transport());
+    this.isQuick = !!link;
+    const tr = (this.tr = link || new Transport());
     tr.onControl = (o) => this._control(o);
     tr.onMessage = (from, d) => this._message(from, d);
     tr.onClose = (reason) => this._closed(reason);
     const me = this._profile();
     const welcome = await tr.connect(code, name || me.name, create);
+    if (this.tr !== tr) throw new Error('Cancelled');
+    if (link) name = tr.name;
     this.code = code;
     this.myId = welcome.id;
     this.hostId = welcome.host;
@@ -103,6 +129,8 @@ export class NetSession {
     this._botsPref = this.isHost ? true : null;   // a new room fills with bots unless its stage forbids them
     if (this.isHost) {
       this.lobby.players = [this._newPlayer(this.myId, name || me.name, { weapon: me.weapon, sub: me.sub, special: me.special, style: me.style })];
+      // Game Center hands us the whole group at once (the relay announces joins one by one)
+      if (link) for (const m of welcome.members) if (m.id !== this.myId) this.lobby.players.push(this._newPlayer(m.id, m.name, {}));
       this._fixTeams();
     }
     this._setState('lobby');
@@ -132,7 +160,7 @@ export class NetSession {
 
   _closed(reason) {
     const inMatch = this.state === 'match' || this.state === 'starting';
-    this.error = reason === 'bye' ? null : 'Lost connection to the room';
+    this.error = reason === 'bye' ? null : this.isQuick && /left/.test(reason) ? 'Everyone left the match' : 'Lost connection to the room';
     this.match?.dispose(); this.match = null;
     this.tr = null;
     this.code = null;
@@ -346,6 +374,7 @@ export class NetSession {
     this._startCfg = null;
     if (!this.tr) return;
     if (this.isHost) { this.tr.lock(false); for (const p of this.lobby.players) p.ready = false; this._broadcastLobby(); }
+    if (this.isQuick) { this.quickT = QUICK.rematchIn; if (this.isHost) this._rollQuick(); }
     this._setState('lobby');
     this._emit('match', { phase: 'end' });
     this._pushLobby();
@@ -387,6 +416,11 @@ export class NetSession {
         if (this.isHost) { const me = this.lobby.players.find((p) => p.id === this.myId); if (me && me.ping !== ping) { me.ping = ping; this._broadcastLobby(); } }
         else this.tr.sendTo(this.hostId, { k: 'me', ping });
       }
+    }
+    // quick match: the countdown runs on every phone (for the screen), the host's one starts the round
+    if (this.isQuick && this.state === 'lobby' && this.tr?.open) {
+      this.quickT -= dt;
+      if (this.quickT <= 0 && this.isHost) { this.quickT = 5; this.start(); }
     }
     this.match?.update(dt);
   }

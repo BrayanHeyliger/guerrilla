@@ -229,6 +229,7 @@ export class NetMatch {
   _tick(from, d) {
     this.stats.in++;
     const p = this._peer(from);
+    if (d.x) { if (d.e) for (const e of d.e) p.events.push(e); return; }   // events only (Game Center sends them on the reliable channel)
     const t = now();
     const o = t - d.ts;
     if (!(d.ts < p.lastTs)) p.lastTs = d.ts;

@@ -29,9 +29,14 @@ import * as cargoLayout from './cargo/layout.js';
 import * as cargoProps from './cargo/props.js';
 import * as cargoSurfaces from './cargo/surfaces.js';
 import * as cargoMurals from './cargo/murals.js';
+import * as playaLayout from './playa/layout.js';
+import * as playaProps from './playa/props.js';
+import * as playaSurfaces from './playa/surfaces.js';
+import * as playaMurals from './playa/murals.js';
 
 // STAGES[id] = { LAYOUT, register, PLACEMENTS, SURF, SURFACES, drawMurals } (missing pieces are simply absent)
 export const STAGES = {
+  playa: { ...playaLayout, ...playaProps, ...playaSurfaces, ...playaMurals },
   tidewater: { ...tidewaterLayout, ...tidewaterProps, ...tidewaterSurfaces, ...tidewaterMurals },
   kelpline: { ...kelplineLayout, ...kelplineProps, ...kelplineSurfaces, ...kelplineMurals },
   saltpan: { ...saltpanLayout, ...saltpanProps, ...saltpanSurfaces, ...saltpanMurals },

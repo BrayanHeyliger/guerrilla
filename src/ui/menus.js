@@ -26,12 +26,14 @@ import {
 import { bossSilhouette, bossEmblem, BOSS_GLYPH, BOSS_NAME, BOSS_EPITHET } from './boss-art.js';
 import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
+import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby'];
+const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby']);
+const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
@@ -907,8 +909,10 @@ export class Menus {
       { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
       { id: 'credits', label: 'CREDITS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
     ];
-    // ONLINE is off until GUERRILLA has a relay of its own: the inherited one (net/transport.js) belongs to INKWAVE's author
-    if (!globalThis.__ONLINE) items.splice(items.findIndex((x) => x.id === 'online'), 1);
+    // ONLINE = Game Center (iPhone app). The inherited relay (net/transport.js) belongs to INKWAVE's author and stays off.
+    const on = items.findIndex((x) => x.id === 'online');
+    if (gameCenterAvailable()) items[on] = { ...items[on], sub: '90-second matches', accept: () => this._go('versus') };
+    else if (!globalThis.__ONLINE) items.splice(on, 1);
     const tilts = [-2.2, 1.3, 1.4, -1.1, 1.6, -1.3, 1.1];
     const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i % tilts.length] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
     const descText = h('span', { class: 'iw-main__desctext' });
@@ -2420,6 +2424,47 @@ export class Menus {
   }
 
   // ================================================================ SCREEN: online (hub — create / join)
+  // ================================================================ SCREEN: versus (Game Center quick match)
+  _scr_versus() {
+    const net = G.net, off = [];
+    let alive = true, last = -1;
+    const title = h('div', { class: 'gu-vs__title iw-display' }, 'FINDING SURFERS'), sub = h('div', { class: 'gu-vs__sub' }, 'Apple Game Center');
+    const count = h('div', { class: 'gu-vs__count iw-display' });
+    const teams = [0, 1].map((t) => h('div', { class: `gu-vs__team is-${t ? 'b' : 'a'}` }));
+    const again = this._btn({ id: 'retry', label: 'TRY AGAIN', icon: GLYPHS.online, cls: 'iw-btn--primary', accept: () => go() });
+    const leave = this._btn({ id: 'leave', label: 'LEAVE', icon: GLYPHS.exit, accept: () => this._back() });
+    const seat = (p, i, t) => h('div', { class: 'gu-vs__seat' + (p ? '' : ' is-bot') + (p?.you ? ' is-you' : '') },
+      h('b', null, p ? p.name : 'Bot'), h('span', null, p ? (p.you ? 'You' : WEAPONS_NAME(this, p.weapon)) : 'fills in'));
+    const render = () => {
+      if (!alive) return;
+      const s = net.state, live = s === 'lobby' || s === 'starting';
+      el.dataset.state = s;
+      again.style.display = s === 'error' || s === 'offline' ? '' : 'none';
+      const ps = net.lobby.players;
+      teams.forEach((T, t) => { T.innerHTML = ''; if (live) for (let i = 0; i < 4; i++) T.appendChild(seat(ps.filter((p) => p.team === t)[i], i, t)); });
+      if (s === 'connecting') { title.textContent = 'FINDING SURFERS'; sub.textContent = `Up to ${GC_MAX} players · bots fill the rest`; }
+      else if (s === 'error') { title.textContent = 'NO MATCH'; sub.textContent = net.error || 'Could not connect'; }
+      else if (live) { const m = MAPS.find((x) => x.id === net.lobby.map); title.textContent = m ? m.name.toUpperCase() : 'GET READY'; sub.textContent = '4 v 4 · 90 seconds'; }
+    };
+    const go = () => { net.quick().catch(() => {}).finally(render); render(); };
+    for (const ev of ['state', 'lobby', 'error', 'leave']) off.push(net.on(ev, render));
+    const tick = setInterval(() => {
+      const n = net.state === 'lobby' ? Math.max(0, Math.ceil(net.quickT || 0)) : -1;
+      if (n !== last) { last = n; count.textContent = n >= 0 ? (n > 0 ? String(n) : 'GO!') : ''; if (n > 0 && n <= 3) this._sfx('ui_click'); }
+    }, 100);
+    const el = h('div', { class: 'iw-screen gu-vs' }, this._bg ? null : null,
+      this._header('ONLINE', { sub: 'Quick match' }),
+      h('div', { class: 'gu-vs__mid' }, h('div', { class: 'gu-vs__drop', html: SQUID }), title, sub, count),
+      teams[0], teams[1], h('div', { class: 'gu-vs__foot' }, again, leave));
+    if (net.state === 'offline' || net.state === 'error') setTimeout(() => { if (alive) go(); }, 250);
+    render();
+    return {
+      el, initial: leave,
+      onBack: () => { this._sfx('ui_back'); net.leave(); this.show('main', { back: true }); },
+      destroy: () => { alive = false; clearInterval(tick); for (const f of off) f(); },
+    };
+  }
+
   _scr_online() {
     const reduced = prefersReducedMotion();
     const sc = this._sc();

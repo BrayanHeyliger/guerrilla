@@ -91,15 +91,12 @@ function blob(g, x, y, r, seed, color) {
 }
 
 function squid(g, x, y, s, color, eye = CREAM) {
-  // a little squid icon (mantle + fins + tentacles + eyes)
+  // the GUERRILLA drop (water mascot)
   g.save(); g.translate(x, y); g.scale(s, s);
   g.fillStyle = color;
-  g.beginPath(); g.moveTo(0, -60); g.bezierCurveTo(34, -40, 34, 10, 26, 22); g.lineTo(-26, 22); g.bezierCurveTo(-34, 10, -34, -40, 0, -60); g.fill();
-  g.beginPath(); g.moveTo(-18, -44); g.lineTo(-46, -30); g.lineTo(-22, -22); g.fill();
-  g.beginPath(); g.moveTo(18, -44); g.lineTo(46, -30); g.lineTo(22, -22); g.fill();
-  for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(-20 + i * 10, 34, 5, 14, (i - 2) * 0.15, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = eye; g.beginPath(); g.ellipse(-10, 2, 7, 9, 0, 0, Math.PI * 2); g.ellipse(10, 2, 7, 9, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = NAVY; g.beginPath(); g.arc(-9, 4, 3.5, 0, Math.PI * 2); g.arc(11, 4, 3.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(0, -64); g.bezierCurveTo(14, -36, 42, -12, 42, 16); g.bezierCurveTo(42, 40, 23, 54, 0, 54); g.bezierCurveTo(-23, 54, -42, 40, -42, 16); g.bezierCurveTo(-42, -12, -14, -36, 0, -64); g.fill();
+  g.fillStyle = eye; g.beginPath(); g.ellipse(-13, 12, 8, 11, 0, 0, Math.PI * 2); g.ellipse(13, 12, 8, 11, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = NAVY; g.beginPath(); g.arc(-12, 14, 4, 0, Math.PI * 2); g.arc(14, 14, 4, 0, Math.PI * 2); g.fill();
   g.restore();
 }
 
@@ -114,13 +111,13 @@ function drawBanner(g, y0, font) {
     const ox = k * 1024;
     blob(g, ox + 170, 120, 88, 1 + k, TEAL);
     squid(g, ox + 170, 128, 1.25, CREAM, NAVY);
-    g.font = font(150);
+    g.font = font(118);
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
-    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('INKWAVE', ox + 300, 186);
-    g.fillStyle = NAVY; g.fillText('INKWAVE', ox + 300, 186);
-    g.fillStyle = CORAL; g.fillText('INKWAVE', ox + 294, 180);
-    g.font = font(34); g.fillStyle = CREAM; g.fillText('TURF RIOT  •  TIDEWATER PLAZA', ox + 320, 205 + 2);
+    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('GUERRILLA', ox + 300, 186);
+    g.fillStyle = NAVY; g.fillText('GUERRILLA', ox + 300, 186);
+    g.fillStyle = CORAL; g.fillText('GUERRILLA', ox + 294, 180);
+    g.font = font(34); g.fillStyle = CREAM; g.fillText('WATER WARS  •  SURF CLUB', ox + 320, 205 + 2);
     // splat accents
     blob(g, ox + 960, 70, 26, 5 + k, MUSTARD);
     blob(g, ox + 925, 110, 12, 7 + k, MUSTARD);
@@ -165,7 +162,7 @@ function drawShipping(g, y0, font) {
     const ox = k * 1024;
     g.font = font(110); g.textBaseline = 'middle';
     g.fillStyle = 'rgba(251,245,232,0.92)';
-    g.fillText('KRAKEN', ox + 140, 110);
+    g.fillText('PIPELINE', ox + 140, 110);
     g.font = font(44); g.fillText('LINES  ~  SEA FREIGHT', ox + 150, 190);
     // tentacle wave
     g.strokeStyle = 'rgba(251,245,232,0.92)'; g.lineWidth = 16; g.lineCap = 'round';

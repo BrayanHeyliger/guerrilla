@@ -284,6 +284,12 @@ class Game {
     // online session (G.net) — the menus' online screens and startNetMatch/netMatchGo/netMatchEnd below drive it
     try { (await import('./net/session.js')).installNet(); } catch (e) { console.error('[inkwave] net', e); }
     G.net?.on?.('lobby', ({ lobby }) => this._roomPalette(lobby));
+    // Game Center (iPhone app): sign in once the menus are up, so a friend's invitation can open the online screen
+    import('./net/gamecenter.js').then(({ gcBridge }) => {
+      const gc = gcBridge(); if (!gc || params.has('gcmock')) return;
+      gc.addListener('invite', () => { if (this.menus) { if (this.match && !this.match.attract) this.quitToMenu().then(() => this.menus.show('versus')); else this.menus.show('versus'); } });
+      gc.authenticate().catch(() => {});
+    }).catch(() => {});
     await progress(0.7, 'Filling the drops…');
 
     this._setPalette(this._pickPalette());
@@ -989,7 +995,7 @@ class Game {
       G.mode = 'menu';
       G.net?.endMatch();
       this._startAttract();
-      this.menus?.show(this.menus?.hasScreen?.('lobby') === false ? 'main' : 'lobby');
+      this.menus?.show(G.net?.isQuick ? (G.net.tr ? 'versus' : 'main') : this.menus?.hasScreen?.('lobby') === false ? 'main' : 'lobby');
       this._playMusic('menu');
       G.audio?.duck?.(1, 0.01);
       this._fade(0, 500);
