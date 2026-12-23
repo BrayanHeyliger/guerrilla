@@ -306,7 +306,7 @@ function splatGeometry() {
   const parts = [];
   const dome = (cx, cz, R, amp, N, rings, h) => {
     const k = [rnd() * TAU, rnd() * TAU, rnd() * TAU];
-    const rad = (a) => R * (1 + amp * (0.55 * Math.sin(5 * a + k[0]) + 0.3 * Math.sin(9 * a + k[1]) + 0.15 * Math.sin(14 * a + k[2])));
+    const rad = (a) => R * (1 + amp * (0.45 * Math.sin(3 * a + k[0]) + 0.35 * Math.sin(2 * a + k[1]) + 0.12 * Math.sin(5 * a + k[2])));
     const pos = [cx, h, cz];
     for (let r = 1; r <= rings; r++) {
       const f = r / rings;

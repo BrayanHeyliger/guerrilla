@@ -187,26 +187,16 @@ void main() {
     a = smoothstep(1.0, edge * 0.4, r + (n2 - 0.5) * 0.35) * (0.72 + 0.28 * n2);
     col = vCol.rgb * (0.86 + 0.24 * clamp(vUv.y * 0.8 + 0.2, -1.0, 1.0)) * (0.92 + 0.12 * n2);
   } else if (kind > 2.5) {
-    // squid ghost: pointed mantle with fins, round head, two dark eyes, four wavy tentacles
+    // the soul of a soaked surfer: a clean water drop with a shine
     vec2 q = vUv * vec2(1.0, 1.05);
-    float t = clamp((q.y - 0.05) / 0.9, 0.0, 1.0);
-    float mw = mix(0.46, 0.0, pow(t, 0.9));
-    float fin = 0.22 * exp(-pow((q.y - 0.3) / 0.12, 2.0));
-    float mantle = step(0.02, q.y) * step(q.y, 0.95) * smoothstep(mw + fin + 0.025, mw + fin - 0.025, abs(q.x));
-    float head = smoothstep(0.43, 0.39, length(q - vec2(0.0, -0.12)));
-    float tent = 0.0;
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      float wx = -0.27 + 0.18 * fi + 0.05 * sin(q.y * 9.0 + vMisc.z * 14.0 + fi * 1.7);
-      tent = max(tent, smoothstep(0.07, 0.045, abs(q.x - wx)) * smoothstep(-0.95, -0.85, q.y) * step(q.y, -0.25));
-    }
-    float body = max(max(mantle, head), tent);
-    float eyes = max(smoothstep(0.105, 0.085, length(q - vec2(-0.15, -0.1))), smoothstep(0.105, 0.085, length(q - vec2(0.15, -0.1))));
-    float shine = smoothstep(0.035, 0.02, length(q - vec2(-0.17, -0.07))) + smoothstep(0.035, 0.02, length(q - vec2(0.13, -0.07)));
-    a = body;
+    float t = clamp((q.y + 0.25) / 1.15, 0.0, 1.0);
+    float w = 0.52 * (1.0 - pow(t, 0.8));
+    float tip = smoothstep(w + 0.025, w - 0.025, abs(q.x)) * step(-0.25, q.y) * step(q.y, 0.9);
+    float belly = smoothstep(0.55, 0.51, length(q - vec2(0.0, -0.32)));
+    a = max(tip, belly);
     col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(q.y + 0.4, 0.0, 1.0));
-    col = mix(col, vec3(0.06, 0.06, 0.1), eyes * 0.9);
-    col = mix(col, vec3(1.0), clamp(shine, 0.0, 1.0));
+    float arc = smoothstep(0.06, 0.03, abs(length(q - vec2(0.0, -0.32)) - 0.38)) * step(q.x, -0.1) * step(-0.5, q.y) * step(q.y, -0.05);
+    col = mix(col, vec3(1.0), arc * 0.9);
   } else if (kind > 1.5) {
     // feather: tapered curved vane with barbs, a notch and a quill
     vec2 q = vUv;

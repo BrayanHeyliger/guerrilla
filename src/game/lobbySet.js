@@ -373,7 +373,7 @@ export class LobbySet {
     const A = ALLEY;
     this.halos = [];
     // INK & SKATE on the shop wall (x = xR, facing -x); text reads -z → +z from inside the alley
-    const txt = neonText('INK & SKATE', 0.42, 0.18);
+    const txt = neonText('SURF & SKATE', 0.42, 0.18);
     const buzzIdx = 8;   // the second K ... "SKATE": S=6, K=7, A=8 → the A buzzes
     const sA = { z0: -4.05, y0: 3.05 };
     const wallPt = (u, v, off) => V(A.xR - off, sA.y0 + v, sA.z0 + u);

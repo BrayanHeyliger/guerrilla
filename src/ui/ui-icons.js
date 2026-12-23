@@ -311,14 +311,11 @@ export const SPECIAL_ICONS = {
       <circle cx="32" cy="43" r="4.8" fill="#fff" stroke="${K}" stroke-width="${w(2.4)}"/>
       <path d="M25 29 Q21.5 35 19.5 42" stroke="#fff" stroke-opacity=".6" stroke-width="${w(3.2)}" fill="none" stroke-linecap="round"/></g>`;
     }).join('')),
-  // Bubble Guard: a squid tucked inside a shield bubble
+  // Bubble Guard: a water drop safe inside a shield bubble
   bubbler: svg(`<circle cx="32" cy="32" r="27" fill="currentColor" fill-opacity=".2" stroke="${K}" stroke-width="7.5"/>
     <circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="3"/>
-    <g transform="translate(32 34) scale(0.56) translate(-32 -32)"><g stroke="${K}" stroke-width="5.5" stroke-linejoin="round">
-      <path d="M22 44 Q19 53 13 58 Q20 61 26 50 Z M29 46 Q28.5 55 25 61 Q32.5 61 33 48 Z M35 46 Q35.5 55 39 61 Q31.5 61 31 48 Z M42 44 Q45 53 51 58 Q44 61 38 50 Z" fill="currentColor"/>
-      <path d="M32 3 C36.5 3 50.5 17.5 55.5 24.5 C57.5 27.8 55.5 31 51.5 30.2 L46 29.4 L46 39.5 C46 46.5 41.5 49 32 49 C22.5 49 18 46.5 18 39.5 L18 29.4 L12.5 30.2 C8.5 31 6.5 27.8 8.5 24.5 C13.5 17.5 27.5 3 32 3 Z" fill="currentColor"/></g>
-      <ellipse cx="26" cy="36" rx="5" ry="6" fill="#fff" stroke="${K}" stroke-width="3.6"/><ellipse cx="38" cy="36" rx="5" ry="6" fill="#fff" stroke="${K}" stroke-width="3.6"/>
-      <ellipse cx="27" cy="37" rx="2.4" ry="3.2" fill="${K}"/><ellipse cx="37" cy="37" rx="2.4" ry="3.2" fill="${K}"/></g>
+    <path d="M32 13 C34 20 45 27 45 36.5 C45 44 39 49 32 49 C25 49 19 44 19 36.5 C19 27 30 20 32 13 Z" fill="currentColor" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M24.5 36 Q25 31 28.5 27.5" stroke="#fff" stroke-opacity=".75" stroke-width="3" fill="none" stroke-linecap="round"/>
     <path d="M12 24 Q16 13 27 9.5" stroke="#fff" stroke-opacity=".85" stroke-width="3.6" fill="none" stroke-linecap="round"/>
     <circle cx="48.5" cy="46" r="2.4" fill="#fff" fill-opacity=".8"/>`),
   // Deep Sonar: sonar screen — range rings, sweep wedge, blips
@@ -366,16 +363,10 @@ export const SPECIAL_ICONS = {
     <g fill="currentColor"><rect x="15" y="16" width="3" height="4" rx="1"/><rect x="19.5" y="15" width="3" height="5" rx="1"/><rect x="24" y="14" width="3" height="6" rx="1"/></g>
     <circle cx="9.5" cy="17.5" r="2.4" fill="${DK}"/><circle cx="34.5" cy="17.5" r="2.4" fill="${DK}"/>
     <path d="M20.5 35 Q21 34 22.5 33.8" stroke="#fff" stroke-opacity=".8" stroke-width="1.8" fill="none" stroke-linecap="round"/>`),
-  // Kraken: big squid face — arrowhead fins, goggle mask with huge eyes, tentacle skirt
-  kraken: svg(`<g ${O}>
-      <path d="M15 49 Q9 56 11 61 Q16 63 21 53 Z M24 52 Q21 59 24 62.5 Q29 63 30 54 Z M40 52 Q43 59 40 62.5 Q35 63 34 54 Z M49 49 Q55 56 53 61 Q48 63 43 53 Z" fill="currentColor"/>
-      <path d="M32 2.5 C35.5 2.5 45 12 51 19 L60 25.5 Q62.5 29 58.5 30 L53.5 30.5 Q56 35.5 56 41 C56 51 46.5 56 32 56 C17.5 56 8 51 8 41 Q8 35.5 10.5 30.5 L5.5 30 Q1.5 29 4 25.5 L13 19 C19 12 28.5 2.5 32 2.5 Z" fill="currentColor"/>
-      <path d="M9.5 38 Q9 29.5 19.5 28.5 Q27 28 32 32.5 Q37 28 44.5 28.5 Q55 29.5 54.5 38 Q54 46.5 44 46 Q37.5 45.5 32 42.5 Q26.5 45.5 20 46 Q10 46.5 9.5 38 Z" fill="${K}"/>
-    </g>
-    <ellipse cx="20.5" cy="37.5" rx="6.5" ry="7" fill="#fff"/><ellipse cx="43.5" cy="37.5" rx="6.5" ry="7" fill="#fff"/>
-    <ellipse cx="22.5" cy="38.5" rx="3.3" ry="4.2" fill="${K}"/><ellipse cx="41.5" cy="38.5" rx="3.3" ry="4.2" fill="${K}"/>
-    <circle cx="23.8" cy="36.6" r="1.3" fill="#fff"/><circle cx="42.8" cy="36.6" r="1.3" fill="#fff"/>
-    <path d="M25 11.5 Q29 7 32 6.8" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>`),
+  // Rogue Wave: a towering breaker with a foam lip
+  kraken: svg(`<g ${O}><path d="M4 57 C6 30 18 8 40 7 C54 7 61 17 59 28 C57 37 46 38 43 31 C41 26 45 22 49 23 C44 16 33 20 32 32 C31 44 42 52 60 52 L60 57 Q58 60 54 60 L8 60 Q4 60 4 57 Z" fill="currentColor"/></g>
+    <path d="M12 47 C15 30 23 17 37 14" stroke="#fff" stroke-opacity=".65" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g fill="#fff" stroke="${K}" stroke-width="2.4"><circle cx="58" cy="37" r="4.2"/><circle cx="51" cy="43" r="3"/><circle cx="59" cy="46" r="2.4"/></g>`),
   // Bubble Blower: bubble wand (soapy ring on a handle) with bubbles floating off
   blower: svg(`<g stroke-linecap="round"><path d="M13 47 L4.5 59.5" stroke="${K}" stroke-width="10"/><path d="M13 47 L4.5 59.5" stroke="${DK}" stroke-width="4.5"/></g>
     <circle cx="20" cy="36" r="12" fill="currentColor" fill-opacity=".3" stroke="${K}" stroke-width="9"/>
@@ -505,7 +496,7 @@ export const GLYPHS = {
   dice: svg(`<rect x="8" y="8" width="48" height="48" rx="12" fill="currentColor" transform="rotate(-8 32 32)"/><g fill="var(--k, #15121c)" transform="rotate(-8 32 32)"><circle cx="21" cy="21" r="4.6"/><circle cx="43" cy="21" r="4.6"/><circle cx="32" cy="32" r="4.6"/><circle cx="21" cy="43" r="4.6"/><circle cx="43" cy="43" r="4.6"/></g>`),
   shirt: svg(`<path d="M23 9 L12 13 L3.5 26 L13 32.5 L17 27.5 L17 56 L47 56 L47 27.5 L51 32.5 L60.5 26 L52 13 L41 9 Q38 16.5 32 16.5 Q26 16.5 23 9 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M17 36 L47 36" stroke="var(--k, #15121c)" stroke-width="4" opacity=".4"/>`),
   eye: svg(`<path d="M4 32 Q32 5 60 32 Q32 59 4 32 Z" fill="currentColor"/><circle cx="32" cy="32" r="12" fill="var(--k, #15121c)"/><circle cx="36.5" cy="27.5" r="4" fill="currentColor"/>`),
-  hair: svg(`<path d="M12 36 Q10 11 32 9 Q54 11 52 36 Q47 30 43 34 Q40 26 32 29 Q24 26 21 34 Q17 30 12 36 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M13 34 Q8 46 12 58 Q19 52 20 39 Z M44 39 Q45 52 52 58 Q56 46 51 34 Z M27 34 Q25 47 28 56 Q34 49 33 35 Z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M20 20 Q24 15 30 14" stroke="var(--k, #15121c)" stroke-width="3.2" fill="none" stroke-linecap="round" opacity=".35"/>`),
+  hair: svg(`<path d="M10 40 C6 20 18 8 32 8 C46 8 58 20 54 40 C50 38 48 33 47 28 C40 30 30 27 25 21 C23 28 18 33 14 34 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 38 C16 50 23 57 32 57 C41 57 48 50 49 38" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="25" cy="41" r="3" fill="currentColor"/><circle cx="39" cy="41" r="3" fill="currentColor"/>`),
   palette: svg(`<path d="M32 6 C16 6 6 18 6 32 C6 46.5 18 58 32 58 C38.5 58 40.5 54 38.5 50 C36.5 46 38.5 42 44 42 L50 42 C56 42 58 36.5 58 32 C58 18 48 6 32 6 Z" fill="currentColor"/><g fill="var(--k, #15121c)"><circle cx="19" cy="31" r="4.6"/><circle cx="25" cy="19" r="4.6"/><circle cx="38.5" cy="16.5" r="4.6"/><circle cx="48" cy="26" r="4.6"/></g>`),
   sparkle: svg(`<path d="M32 4 Q35 26 60 32 Q35 38 32 60 Q29 38 4 32 Q29 26 32 4 Z" fill="currentColor"/>`),
   rotate: svg(`<path d="M50 23 A20 20 0 0 0 14 25" ${G} stroke-width="5.5"/><path d="M14 41 A20 20 0 0 0 50 39" ${G} stroke-width="5.5"/><path d="M52 10 L51 24 L37 22" ${G} stroke-width="5.5"/><path d="M12 54 L13 40 L27 42" ${G} stroke-width="5.5"/>`),
@@ -513,7 +504,7 @@ export const GLYPHS = {
   target: svg(`<circle cx="32" cy="32" r="22" ${G} stroke-width="5"/><circle cx="32" cy="32" r="10" ${G} stroke-width="5"/><path d="M32 2 L32 14 M32 50 L32 62 M2 32 L14 32 M50 32 L62 32" ${G} stroke-width="5"/>`),
   feather: svg(`<path d="M52 8 Q22 12 16 40 L12 54 L17 50 Q46 44 52 8 Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M14 52 L40 22" stroke="var(--k, #15121c)" stroke-width="3" stroke-linecap="round" opacity=".45"/>`),
   // online / lobby
-  online: svg(`<path d="M32 30 C38 30 42 34 42 40 C42 46 38 50 32 50 C26 50 22 46 22 40 C22 34 26 30 32 30 Z" fill="currentColor"/><path d="M26 49 L22 58 M32 50 L32 59 M38 49 L42 58" ${G} stroke-width="4.5"/><path d="M17 26 Q32 12 47 26" ${G} stroke-width="5"/><path d="M8 17 Q32 -4 56 17" ${G} stroke-width="5" opacity=".6"/><circle cx="28" cy="39" r="2.8" fill="var(--k, #15121c)"/><circle cx="36" cy="39" r="2.8" fill="var(--k, #15121c)"/>`),
+online: svg(`<path d="M32 26 C34 32 43 38 43 46 C43 53 38 58 32 58 C26 58 21 53 21 46 C21 38 30 32 32 26 Z" fill="currentColor"/><path d="M17 27 Q32 13 47 27" ${G} stroke-width="5"/><path d="M8 17 Q32 -4 56 17" ${G} stroke-width="5" opacity=".6"/>`),
   copy: svg(`<rect x="21" y="8" width="33" height="38" rx="7" fill="none" stroke="currentColor" stroke-width="5.5"/><rect x="10" y="18" width="33" height="38" rx="7" fill="currentColor"/><path d="M18 31 L35 31 M18 40 L30 40" stroke="var(--k, #15121c)" stroke-width="4" stroke-linecap="round"/>`),
   paste: svg(`<rect x="11" y="12" width="42" height="46" rx="8" fill="currentColor"/><rect x="21" y="5" width="22" height="13" rx="5" fill="currentColor" stroke="var(--k, #15121c)" stroke-width="3.5"/><path d="M21 31 L43 31 M21 40 L43 40 M21 49 L34 49" stroke="var(--k, #15121c)" stroke-width="4" stroke-linecap="round"/>`),
   exit: svg(`<path d="M30 10 L14 10 Q10 10 10 14 L10 50 Q10 54 14 54 L30 54" ${G} stroke-width="6"/><path d="M26 32 L54 32 M44 21 L55 32 L44 43" ${G} stroke-width="6.5"/>`),
@@ -535,10 +526,8 @@ export const SPLAT_ICON = (() => {
   const s = splatShape(32, 32, 17, { seed: 11, arms: 8, drops: 4, armLen: 0.5 });
   return svg(`<path d="${s.core}" fill="currentColor" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>${s.drops.map((d) => `<circle cx="${d.x}" cy="${d.y}" r="${Math.max(2.2, d.r)}" fill="currentColor" stroke="${K}" stroke-width="2"/>`).join('')}`);
 })();
-export const DEATH_ICON = svg(`<g ${O} stroke-width="3.4">
-    <path d="M32 6 C36.5 6 50 19 54.5 25.5 C56.5 28.5 54.5 31.5 50.5 30.7 L46 30 L46 40 C46 47 41.5 50 32 50 C22.5 50 18 47 18 40 L18 30 L13.5 30.7 C9.5 31.5 7.5 28.5 9.5 25.5 C14 19 27.5 6 32 6 Z" fill="currentColor"/>
-  </g>
-  <path d="M21.5 31.5 L29 39 M29 31.5 L21.5 39 M35 31.5 L42.5 39 M42.5 31.5 L35 39" stroke="${K}" stroke-width="3.6" stroke-linecap="round"/>`);
+export const DEATH_ICON = svg(`<g ${O} stroke-width="3.4"><path d="M32 5 C36 15 52 27 52 38 C52 48 43 54 32 54 C21 54 12 48 12 38 C12 27 28 15 32 5 Z" fill="currentColor"/></g>
+  <path d="M21 34.5 L28.5 42 M28.5 34.5 L21 42 M35.5 34.5 L43 42 M43 34.5 L35.5 42" stroke="${K}" stroke-width="3.6" stroke-linecap="round"/>`);
 
 // ------------------------------------------------------------------ input glyphs
 const PAD_FACE = { A: '#3fc46e', B: '#ff4f5a', X: '#3c8cff', Y: '#ffc31d' };

@@ -33,18 +33,11 @@ function splat(g, cx, cy, r, rnd, { drips = 0, arms = 9, dripLen = 2.2 } = {}) {
   g.beginPath();
   const N = 28;
   for (let i = 0; i <= N; i++) {
-    const a = (i / N) * Math.PI * 2, k = 0.78 + rnd() * 0.3 + 0.12 * Math.sin(a * 3 + r);
+    const a = (i / N) * Math.PI * 2, k = 1 + 0.1 * Math.sin(a * 3 + r) + 0.06 * Math.sin(a * 2 + r * 2);
     const x = cx + Math.cos(a) * r * k, y = cy + Math.sin(a) * r * k;
     i ? g.lineTo(x, y) : g.moveTo(x, y);
   }
   g.fill();
-  for (let i = 0; i < arms; i++) {
-    const a = rnd() * Math.PI * 2, L = r * (1.1 + rnd() * 0.9), w = r * (0.12 + rnd() * 0.16);
-    g.save(); g.translate(cx, cy); g.rotate(a);
-    g.beginPath(); g.moveTo(r * 0.5, -w); g.quadraticCurveTo(L * 0.8, -w * 0.3, L, 0); g.quadraticCurveTo(L * 0.8, w * 0.3, r * 0.5, w); g.fill();
-    g.beginPath(); g.arc(L, 0, w * 0.9, 0, Math.PI * 2); g.fill();
-    g.restore();
-  }
   for (let i = 0; i < arms * 1.6; i++) {
     const a = rnd() * Math.PI * 2, d = r * (1.3 + rnd() * 1.4), s = r * (0.03 + rnd() * 0.09);
     g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, s, 0, Math.PI * 2); g.fill();
@@ -133,22 +126,21 @@ function poster(g, w, h, kind, rnd) {
     g.fillStyle = PB; g.fillRect(14, 14, w - 28, h * 0.62);
     squidGlyph(g, w / 2, h * 0.36, w * 0.36, PW);
     g.fillStyle = PK; g.font = titan(40); g.textAlign = 'center'; g.fillText('SKATE', w / 2, h * 0.76); g.fillText('SESH', w / 2, h * 0.87);
-    g.fillStyle = PB; g.font = rubik(18); g.fillText('INK & SKATE · BACK LOT', w / 2, h * 0.95);
+    g.fillStyle = PB; g.font = rubik(18); g.fillText('SURF & SKATE · BACK LOT', w / 2, h * 0.95);
   } else {
     g.fillStyle = mixP(1, 0, 0.35); g.fillRect(14, 14, w - 28, h - 28);
-    g.fillStyle = PK; g.font = titan(54); g.textAlign = 'center';
-    for (let i = 0; i < 5; i++) g.fillText('INK', w / 2 + (i % 2 ? 18 : -18), 80 + i * 66);
+    g.fillStyle = PK; g.font = titan(44); g.textAlign = 'center';
+    for (let i = 0; i < 5; i++) g.fillText('SURF', w / 2 + (i % 2 ? 18 : -18), 80 + i * 66);
     g.fillStyle = PW; g.font = rubik(20); g.fillText('WAVE RECORDS', w / 2, h - 26);
   }
   g.textAlign = 'left';
 }
-// original squid mark (used by the poster and the neon sign's shape language)
+// drop + wave mark (used by the poster and the neon sign's shape language)
 function squidGlyph(g, cx, cy, s, paint) {
   g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = paint;
-  g.beginPath(); g.moveTo(0, -0.62); g.quadraticCurveTo(0.3, -0.42, 0.52, -0.2); g.lineTo(0.3, -0.15); g.quadraticCurveTo(0.34, 0.02, 0.26, 0.16);
-  g.lineTo(-0.26, 0.16); g.quadraticCurveTo(-0.34, 0.02, -0.3, -0.15); g.lineTo(-0.52, -0.2); g.quadraticCurveTo(-0.3, -0.42, 0, -0.62); g.fill();
-  for (let i = 0; i < 4; i++) { const x = -0.2 + i * 0.133; g.beginPath(); g.moveTo(x - 0.05, 0.12); g.quadraticCurveTo(x + 0.06, 0.34, x - 0.02, 0.56); g.lineTo(x + 0.05, 0.56); g.quadraticCurveTo(x + 0.12, 0.32, x + 0.05, 0.12); g.fill(); }
-  g.fillStyle = PK; g.beginPath(); g.arc(-0.1, -0.1, 0.06, 0, 7); g.arc(0.1, -0.1, 0.06, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(0, -0.62); g.bezierCurveTo(0.1, -0.36, 0.42, -0.14, 0.42, 0.14); g.arc(0, 0.14, 0.42, 0, Math.PI); g.bezierCurveTo(-0.42, -0.14, -0.1, -0.36, 0, -0.62); g.fill();
+  g.strokeStyle = PK; g.lineWidth = 0.07; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-0.27, 0.24); g.bezierCurveTo(-0.24, -0.1, 0.16, -0.14, 0.2, 0.1); g.bezierCurveTo(0.2, 0.22, 0.04, 0.22, 0.05, 0.1); g.stroke();
   g.restore();
 }
 
@@ -165,7 +157,7 @@ function drawGraffiti(g, W, H, rnd) {
   g.fillStyle = mixP(0, 0.5, 0.6);
   for (let i = 0; i < 26; i++) { g.beginPath(); g.arc(W * (0.05 + rnd() * 0.9), H * (0.25 + rnd() * 0.5), 8 + rnd() * 26, 0, 7); g.fill(); }
   // letters
-  const word = 'INKWAVE', size = H * 0.5;
+  const word = 'SPLASH', size = H * 0.5;
   g.font = titan(size); g.lineJoin = 'round'; g.textBaseline = 'alphabetic';
   const adv = [...word].map((ch) => g.measureText(ch).width * 0.86);
   const total = adv.reduce((a, b) => a + b, 0);
@@ -345,6 +337,9 @@ const GL = {
   K: { w: 0.6, s: [{ p: [[0.04, 0], [0.04, 1]] }, { p: [[0.56, 1], [0.1, 0.46], [0.6, 0]] }] },
   S: { w: 0.6, s: [{ smooth: true, p: [[0.56, 0.86], [0.42, 0.99], [0.16, 0.99], [0.03, 0.83], [0.08, 0.61], [0.3, 0.51], [0.52, 0.41], [0.58, 0.18], [0.44, 0.01], [0.16, 0.01], [0.02, 0.14]] }] },
   A: { w: 0.66, s: [{ p: [[0.02, 0], [0.33, 1], [0.64, 0]] }, { p: [[0.14, 0.36], [0.52, 0.36]] }] },
+  U: { w: 0.62, s: [{ smooth: true, p: [[0.04, 1], [0.04, 0.6], [0.05, 0.25], [0.16, 0.04], [0.32, 0], [0.48, 0.04], [0.59, 0.25], [0.6, 0.6], [0.6, 1]] }] },
+  R: { w: 0.6, s: [{ smooth: true, p: [[0.04, 0], [0.04, 0.5], [0.04, 0.97], [0.3, 1], [0.54, 0.9], [0.56, 0.68], [0.42, 0.52], [0.1, 0.48]] }, { p: [[0.3, 0.48], [0.6, 0]] }] },
+  F: { w: 0.54, s: [{ p: [[0.54, 1], [0.03, 1], [0.03, 0]] }, { p: [[0.03, 0.5], [0.42, 0.5]] }] },
   T: { w: 0.6, s: [{ p: [[0, 1], [0.6, 1]] }, { p: [[0.3, 1], [0.3, 0]] }] },
   E: { w: 0.54, s: [{ p: [[0.54, 1], [0.03, 1], [0.03, 0], [0.54, 0]] }, { p: [[0.03, 0.5], [0.42, 0.5]] }] },
   '&': { w: 0.66, s: [{ smooth: true, p: [[0.66, 0.02], [0.4, 0.3], [0.14, 0.62], [0.12, 0.84], [0.26, 0.99], [0.44, 0.92], [0.46, 0.74], [0.3, 0.58], [0.06, 0.4], [0.04, 0.16], [0.2, 0.01], [0.42, 0.04], [0.6, 0.3]] }] },
@@ -389,17 +384,13 @@ export function neonText(str, height, gap = 0.16) {
   });
   return { strokes, width: x - gap * height };
 }
-// The squid sign: mantle + fins (one closed tube), two eye loops, four wavy tentacles. Unit ≈ 1 m tall, centred on x.
+// The drop sign: a water drop with a curling wave inside. Unit ≈ 1 m tall, centred on x.
 export function neonSquid(size = 1) {
   const S = (p) => p.map(([x, y]) => [x * size, y * size]);
-  // mantle: pointed crown, two swept fins, body tapering into the tentacle root (one closed tube)
-  const half = [[0, 1.08], [0.1, 0.99], [0.2, 0.88], [0.36, 0.8], [0.47, 0.72], [0.36, 0.66], [0.24, 0.62], [0.23, 0.5], [0.2, 0.38], [0.14, 0.33]];
-  const mantle = smoothPts([...half, ...half.slice().reverse().map(([x, y]) => [-x, y])], 5);
-  const eye = (cx) => { const p = []; for (let i = 0; i <= 14; i++) { const a = (i / 14) * Math.PI * 2; p.push([cx + Math.cos(a) * 0.05, 0.5 + Math.sin(a) * 0.068]); } return p; };
-  // tentacles: parallel waves (same phase, so they never cross), the outer pair longer and curling out
-  const tent = (x0, len, curl) => smoothPts([[x0, 0.31], [x0 + 0.03, 0.31 - len * 0.33], [x0 - 0.02, 0.31 - len * 0.66], [x0 + 0.02 + curl, 0.31 - len]], 5);
-  const strokes = [mantle, eye(-0.085), eye(0.085), tent(-0.105, 0.27, -0.06), tent(-0.035, 0.22, 0), tent(0.035, 0.22, 0), tent(0.105, 0.27, 0.06)].map((p, i) => ({ pts: S(p), letter: i }));
-  return { strokes, width: 0.94 * size };
+  const half = [[0, 1.06], [0.08, 0.9], [0.2, 0.7], [0.32, 0.48], [0.35, 0.3], [0.28, 0.13], [0.14, 0.03], [0, 0]];
+  const drop = smoothPts([...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])], 5);
+  const wave = smoothPts([[-0.24, 0.24], [-0.19, 0.42], [-0.04, 0.52], [0.12, 0.47], [0.16, 0.36], [0.08, 0.31], [0.02, 0.37]], 5), swell = smoothPts([[-0.2, 0.18], [-0.08, 0.23], [0.04, 0.17], [0.2, 0.22]], 5);
+  return { strokes: [drop, wave, swell].map((p, i) => ({ pts: S(p), letter: i })), width: 0.94 * size };
 }
 // Soft halo for a stroke set (grey in R): blurred thick lines + a tighter inner glow. Returns { texture, rect: [x0, y0, x1, y1] metres }.
 export function neonHalo(strokes, pad = 0.35, pxPerM = 180) {

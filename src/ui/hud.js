@@ -62,10 +62,10 @@ const DROP_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 C3
 // Zone Control: a zone box (corner brackets round a rounded square); fill = currentColor
 const ZONE_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3.5" fill="currentColor" stroke="${K}" stroke-width="3"/><path d="M3.5 11 V6 a2.5 2.5 0 0 1 2.5 -2.5 H11 M21 3.5 H26 a2.5 2.5 0 0 1 2.5 2.5 V11 M28.5 21 V26 a2.5 2.5 0 0 1 -2.5 2.5 H21 M11 28.5 H6 a2.5 2.5 0 0 1 -2.5 -2.5 V21" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M3.5 11 V6 a2.5 2.5 0 0 1 2.5 -2.5 H11 M21 3.5 H26 a2.5 2.5 0 0 1 2.5 2.5 V11 M28.5 21 V26 a2.5 2.5 0 0 1 -2.5 2.5 H21 M11 28.5 H6 a2.5 2.5 0 0 1 -2.5 -2.5 V21" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const ZONE_NEUTRAL = '#dcd7e6';
-// death marker: a squid-skull (mantle + fins, X eyes) in the victim's ink (currentColor), white-rimmed so it reads on
+// death marker: a water drop with X eyes in the victim's ink (currentColor), white-rimmed so it reads on
 // any ink or deck. Shared with the TAB map diorama.
-const DM_HEAD = 'M32 7 C36.5 7 50 20 54.5 26.5 C56.5 29.5 54.5 32.5 50.5 31.7 L46 31 L46 41 C46 48 41.5 51 32 51 C22.5 51 18 48 18 41 L18 31 L13.5 31.7 C9.5 32.5 7.5 29.5 9.5 26.5 C14 20 27.5 7 32 7 Z';
-export const DEATH_MARK_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true"><path d="${DM_HEAD}" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/><path d="${DM_HEAD}" fill="currentColor" stroke="${K}" stroke-width="4.6" stroke-linejoin="round"/><path d="M21.5 20.5 Q26 14.5 31 13.2" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3.4" stroke-linecap="round"/><path d="M21.8 32.3 L28.8 39.3 M28.8 32.3 L21.8 39.3 M35.2 32.3 L42.2 39.3 M42.2 32.3 L35.2 39.3" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/></svg>`;
+const DM_HEAD = 'M32 5 C36 15 52 27 52 38 C52 48 43 54 32 54 C21 54 12 48 12 38 C12 27 28 15 32 5 Z';
+export const DEATH_MARK_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true"><path d="${DM_HEAD}" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/><path d="${DM_HEAD}" fill="currentColor" stroke="${K}" stroke-width="4.6" stroke-linejoin="round"/><path d="M20 30 Q23 23 29 17" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3.4" stroke-linecap="round"/><path d="M21.3 34.5 L28.3 41.5 M28.3 34.5 L21.3 41.5 M35.7 34.5 L42.7 41.5 M42.7 34.5 L35.7 41.5" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/></svg>`;
 // Super Jump glyph (splat-screen plan chip): an arc onto a landing ring
 const SJ_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="${K}" stroke-width="7"/><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // splat-screen cause for the sea (fell / knocked off the stage): a curling wave over a swell line
@@ -102,8 +102,8 @@ if (!SFX.sub_cantuse) SFX.sub_cantuse = {
     v.tone({ t: 0.08, type: 'triangle', f: 233 * p, a: 0.002, d: 0.09, peak: 0.16, to: lp });
   },
 };
-// squid-head badge silhouette (roster)
-const BADGE_PATH = 'M32 2.5 C35.5 2.5 43 9 47.5 14.5 C50 14 55 15.5 57 18.5 C58.6 21 57.4 23.6 55.2 24.8 A24.5 24.5 0 1 1 8.8 24.8 C6.6 23.6 5.4 21 7 18.5 C9 15.5 14 14 16.5 14.5 C21 9 28.5 2.5 32 2.5 Z';
+// drop badge silhouette (roster)
+const BADGE_PATH = 'M32 2 C36 10 57 22 57 38 C57 52 46 61.5 32 61.5 C18 61.5 7 52 7 38 C7 22 28 10 32 2 Z';
 function arcPath(r0, r1, halfDeg, tip) {
   const a = (halfDeg * Math.PI) / 180;
   const P = (r, t) => `${(Math.sin(t) * r).toFixed(2)} ${(-Math.cos(t) * r).toFixed(2)}`;
@@ -156,7 +156,7 @@ export class HUD {
     const squad = (side) => h('div', { class: `iw-squad iw-squad--${side}` }, Array.from({ length: 4 }, () => {
       const ring = h('i', { class: 'iw-sq__ring', html: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="100"/></svg>' });
       return h('span', { class: 'iw-sq' },
-        h('span', { class: 'iw-sq__badge', html: `<svg class="iw-sq__shape" viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="${BADGE_PATH}"/><path class="f" d="${BADGE_PATH}"/><path class="g" d="M17 30 Q20 22 28 19"/></svg>` },
+        h('span', { class: 'iw-sq__badge', html: `<svg class="iw-sq__shape" viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="${BADGE_PATH}"/><path class="f" d="${BADGE_PATH}"/><path class="g" d="M14 34 Q17 25 24 19"/></svg>` },
           h('span', { class: 'iw-sq__w' })),
         ring,
         h('i', { class: 'iw-sq__x', html: GLYPHS.close }),

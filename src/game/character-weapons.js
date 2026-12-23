@@ -76,15 +76,11 @@ function placeXY(g, xAxis, yAxis, p) {
   g.applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition(p));
   return g;
 }
-/** Squid glyph (mantle arrow + head + eyes cut out) as a Shape of height ~1 (scale it). */
+/** Brand mark: a water drop with a wave-shaped highlight cut out, as a Shape of height ~1 (scale it). */
 function squidShape(s = 1) {
-  const sh = new THREE.Shape();
-  sh.moveTo(0, 0.62 * s); sh.lineTo(0.42 * s, 0.1 * s); sh.quadraticCurveTo(0.38 * s, -0.08 * s, 0.26 * s, -0.12 * s);
-  sh.lineTo(0.26 * s, -0.42 * s); sh.lineTo(0.14 * s, -0.42 * s); sh.lineTo(0.12 * s, -0.2 * s);
-  sh.lineTo(0.05 * s, -0.2 * s); sh.lineTo(0.05 * s, -0.46 * s); sh.lineTo(-0.05 * s, -0.46 * s); sh.lineTo(-0.05 * s, -0.2 * s);
-  sh.lineTo(-0.12 * s, -0.2 * s); sh.lineTo(-0.14 * s, -0.42 * s); sh.lineTo(-0.26 * s, -0.42 * s); sh.lineTo(-0.26 * s, -0.12 * s);
-  sh.quadraticCurveTo(-0.38 * s, -0.08 * s, -0.42 * s, 0.1 * s); sh.lineTo(0, 0.62 * s);
-  for (const ex of [0.12, -0.12]) { const e = new THREE.Path(); e.absellipse(ex * s, 0.02 * s, 0.055 * s, 0.07 * s, 0, Math.PI * 2, false); sh.holes.push(e); }
+  const sh = new THREE.Shape(), B = (o, ...a) => o.bezierCurveTo(...a.map((v) => v * s));
+  sh.moveTo(0, 0.6 * s); B(sh, 0.1, 0.36, 0.38, 0.14, 0.38, -0.14); B(sh, 0.38, -0.35, 0.21, -0.5, 0, -0.5); B(sh, -0.21, -0.5, -0.38, -0.35, -0.38, -0.14); B(sh, -0.38, 0.14, -0.1, 0.36, 0, 0.6);
+  const e = new THREE.Path(); e.moveTo(-0.27 * s, -0.16 * s); B(e, -0.27, 0, -0.2, 0.09, -0.12, 0.17); B(e, -0.15, 0.02, -0.16, -0.12, -0.08, -0.31); B(e, -0.19, -0.32, -0.27, -0.26, -0.27, -0.16); sh.holes.push(e);
   return sh;
 }
 /** An animated sub-part built from its own Parts, authored in weapon space; re-centred on `pivot` in getWeaponDef. */

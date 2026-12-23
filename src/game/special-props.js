@@ -49,59 +49,32 @@ function drape(g, mesh, p0, n, lift = 0.002) {
 }
 
 // ---------------------------------------------------------------------------------------------- kraken
-/** Kraken: a big upright cartoon squid, 2.1 m tall, ~1.3 m wide. Bullet mantle (front-back squashed) with arrowhead fins
- *  on top and a ridge band, a dark goggle mask with big white eyes (glossy dark pupils, highlights), a skirt of ten
- *  short thick tentacles (curled tips, pale suckers) touching the ground. Squid in `ink`; mask, eyes, suckers in `body`.
- *  Extras: eyesAt (centre between the eyes, on the face), mouthAt (under the mask, for a shout/ink spit FX). */
+/** Rogue Wave (id 'kraken'): a breaking wave 2.1 m tall and ~2 m wide, travelling +z. The side profile is extruded
+ *  across x, then each slice shrinks toward the shoulders so it reads as a peak. Water in `ink`; foam in `body`. */
 function buildKraken() {
-  const P = new Parts(), I = new Parts();
-  const ZS = 0.88, sq = (g) => { g.scale(1, 1, ZS); return g; };
-  const prof = smoothProfile([[0, 0.34], [0.3, 0.37], [0.47, 0.47], [0.57, 0.66], [0.605, 0.9], [0.59, 1.12], [0.535, 1.34], [0.445, 1.56], [0.325, 1.77], [0.19, 1.94], [0.075, 2.055], [0, 2.1]], 34);
-  I.add(sq(lathe(prof, 36)));
-  // arrowhead fins: two big rounded triangular flaps from near the tip down the upper mantle (the squid silhouette),
-  // thick at the root, thinning toward the outer edge
-  for (const sx of [1, -1]) {
-    const sh = new THREE.Shape(); sh.moveTo(0.06, 2.0); sh.quadraticCurveTo(0.42, 1.74, 0.74, 1.4); sh.quadraticCurveTo(0.77, 1.33, 0.7, 1.325);
-    sh.quadraticCurveTo(0.5, 1.33, 0.3, 1.36); sh.lineTo(0.06, 2.0);
-    const fin = deformG(slab(sh, 0.16, 0.05, 10), (v) => { const t = Math.min(1, Math.max(0, (v.x - 0.3) / 0.45)); v.z *= 1 - 0.55 * t; });
-    if (sx < 0) fin.rotateY(Math.PI);
-    I.add(sq(fin));
-  }
-  // mask: dark goggle band hugging the face, pointed down between the eyes (determined look)
-  const y0 = 1.1;
-  const maskPts = [[-0.52, 0.0], [-0.46, 0.13], [-0.31, 0.205], [-0.15, 0.175], [0, 0.095], [0.15, 0.175], [0.31, 0.205], [0.46, 0.13], [0.52, 0.0], [0.45, -0.125], [0.3, -0.185], [0.14, -0.155], [0, -0.1], [-0.14, -0.155], [-0.3, -0.185], [-0.45, -0.125]];
-  const mask = new THREE.Shape(new THREE.CatmullRomCurve3(maskPts.map(([x, y]) => new V3(x, y, 0)), true, 'centripetal').getPoints(72).slice(0, -1).map((p) => new THREE.Vector2(p.x, p.y)));
-  P.add(sq(wrapLathe(refine(decal(mask, 0.014), 0.06), prof, 0, y0, 0.001)), C.darker, M.gloss);
-  // eyes: white sclera, glossy dark pupils looking a little inward, two highlights each
-  for (const sx of [1, -1]) {
-    const scl = superEllipsoid(0.135, 0.158, 0.05, 0.9, 1, 18, 14); scl.translate(sx * 0.215, 0.012, 0);
-    P.add(sq(wrapLathe(scl, prof, 0, y0, 0.012)), C.white, M.gloss);
-    const pup = superEllipsoid(0.074, 0.1, 0.03, 0.95, 1, 16, 12); pup.translate(sx * 0.185, -0.004, 0);
-    P.add(sq(wrapLathe(pup, prof, 0, y0, 0.045)), C.lens, M.lens);
-    const hl = superEllipsoid(0.024, 0.028, 0.012, 1, 1, 10, 8); hl.translate(sx * 0.185 + 0.028, 0.045, 0);
-    P.add(sq(wrapLathe(hl, prof, 0, y0, 0.07)), C.white, M.gloss);
-    const hl2 = superEllipsoid(0.011, 0.011, 0.008, 1, 1, 8, 6); hl2.translate(sx * 0.185 - 0.03, -0.05, 0);
-    P.add(sq(wrapLathe(hl2, prof, 0, y0, 0.068)), C.white, M.gloss);
-  }
-  // tentacle skirt: ten thick tapering arms, alternating long/short, tips curling up; pale suckers along the top
-  for (let k = 0; k < 10; k++) {
-    const az = (k + 0.5) * TAU / 10, s = k % 2 ? 0.86 : 1, d = new V3(Math.sin(az), 0, Math.cos(az) * ZS), tw = new V3(Math.cos(az), 0, -Math.sin(az)).multiplyScalar(0.05 * (k % 2 ? 1 : -1));
-    const pt = (r, y) => d.clone().multiplyScalar(r).add(new V3(0, y, 0)).add(tw.clone().multiplyScalar(r));
-    const pts = [pt(0.2, 0.56), pt(0.35, 0.36), pt(0.47 * s + 0.03, 0.15), pt(0.6 * s + 0.02, 0.085), pt(0.71 * s + 0.02, 0.13), pt(0.745 * s + 0.02, 0.25 * s + 0.02)];
-    const tt = sweep(pts, { seg: 16, radial: 10, capSteps: 3, radius: (t) => 0.14 * (1 - 0.74 * t) + 0.012, flat: 0.82, outward: () => new V3(0, 1, 0), transport: true });
-    I.add(tt.geo);
-    for (const t of [0.46, 0.58, 0.7]) {
-      const S = tt.sample(t), up = S.o.clone(), c = S.P.clone().addScaledVector(up, S.r * 0.8);
-      P.add(orient(lathe([[0, 0], [0.024 * (1.2 - t), 0], [0.026 * (1.2 - t), 0.008], [0.016 * (1.2 - t), 0.013], [0, 0.011]], 10), up, c), C.bone, M.satin);
-    }
-  }
-  const fr = profR(prof, y0) * ZS;
-  return {
-    kind: 'kraken', body: P.build(), ink: I.build(),
-    eyesAt: new V3(0, y0 + 0.01, fr + 0.03),
-    mouthAt: new V3(0, 0.82, profR(prof, 0.82) * ZS),
-    height: 2.1, radius: 0.62,
-  };
+  const P = new Parts(), I = new Parts(), HW = 1.05;
+  const back = [[-0.78, 0], [-0.62, 0.22], [-0.46, 0.62], [-0.3, 1.1], [-0.1, 1.58], [0.16, 1.93], [0.46, 2.06], [0.72, 1.95], [0.88, 1.7], [0.9, 1.46]];
+  const face = [[0.8, 1.5], [0.66, 1.62], [0.46, 1.62], [0.28, 1.46], [0.16, 1.18], [0.12, 0.84], [0.2, 0.5], [0.42, 0.24], [0.78, 0.08], [0.86, 0]];
+  const curve = (p, n) => new THREE.CatmullRomCurve3(p.map(([z, y]) => new V3(z, y, 0)), false, 'centripetal').getPoints(n);
+  const ring = [...curve(back, 30), ...curve(face, 34)], NR = ring.length, NX = 28;
+  const fall = (u) => Math.pow(1 - Math.pow(Math.abs(u), 2.6), 0.75);                       // 1 at the peak, 0 at the shoulders
+  const at3 = (u, p) => { const k = 0.12 + 0.88 * fall(u); return new V3(u * HW * (0.82 + 0.18 * (1 - p.y / 2.1)), p.y * k, p.x * (0.55 + 0.45 * k) - 0.16 * u * u); };
+  const pos = [], idx = [];
+  for (let i = 0; i <= NX; i++) { const u = -1 + (2 * i) / NX; for (const p of ring) { const v = at3(u, p); pos.push(v.x, v.y, v.z); } }
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NR; j++) { const j1 = (j + 1) % NR, a = i * NR + j, b = i * NR + j1, c = a + NR, d = b + NR; idx.push(a, c, b, b, c, d); }
+  for (const e of [0, NX]) { const c = pos.length / 3, u = e ? 1 : -1, m = at3(u, { x: 0, y: 0.7 }); pos.push(m.x + u * 0.02, m.y, m.z); for (let j = 0; j < NR; j++) { const a = e * NR + j, b = e * NR + ((j + 1) % NR); if (e) idx.push(c, b, a); else idx.push(c, a, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  // outward check: the back of the wave has to face -z
+  { const n = g.attributes.normal, k = (NX / 2) * NR + 12; if (n.getZ(k) > 0) { const q = g.index.array; for (let t = 0; t < q.length; t += 3) { const w = q[t]; q[t] = q[t + 1]; q[t + 1] = w; } g.computeVertexNormals(); } }
+  I.add(g);
+  // foam: lumps along the breaking lip and where the wave meets the ground
+  const foam = (x, y, z, r) => { const f = superEllipsoid(r, r * 0.86, r, 1, 1, 10, 8); f.translate(x, y, z); P.add(f, C.white, M.satin); };
+  const lip = { x: 0.87, y: 1.5 };
+  for (let i = 0; i <= 12; i++) { const u = -0.88 + (i / 12) * 1.76, v = at3(u, lip); foam(v.x, v.y, v.z, (0.075 + 0.045 * ((i * 7) % 3)) * (0.6 + 0.4 * fall(u))); }
+  for (let i = 0; i <= 11; i++) { const u = -0.96 + (i / 11) * 1.92, v = at3(u, { x: 0.86, y: 0 }); foam(v.x, 0.06, v.z, 0.1 + 0.035 * ((i * 5) % 3)); }
+  for (const [x, y, z, r] of [[-0.35, 1.28, 0.98, 0.05], [0.12, 1.2, 1.02, 0.06], [0.42, 1.34, 0.94, 0.045]]) foam(x, y, z, r);
+  return { kind: 'kraken', body: P.build(), ink: I.build(), eyesAt: new V3(0, 1.1, 0.5), mouthAt: new V3(0, 0.82, 0.5), height: 2.1, radius: 0.62 };
 }
 
 // ---------------------------------------------------------------------------------------------- speaker (Howl Box)

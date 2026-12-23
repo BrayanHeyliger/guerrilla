@@ -436,7 +436,7 @@ export const SPECIALS = {
   wail: { id: 'wail', name: 'Howl Box', blurb: 'Hold up a huge speaker, aim it and click: it blasts a sound wave that goes through walls and soaks anything in its path.',
     charge: 1.3, blast: 3.2, radius: 1.5, range: 72, dps: 260, holdTime: 6, holdSpeed: 3.2 },
   // invincible kraken: fast through any ink, splats with a jump attack
-  kraken: { id: 'kraken', name: 'Kraken', blurb: 'Turn into an invincible kraken. Race through any water (even the enemy\'s) and soak foes with a jump attack.',
+  kraken: { id: 'kraken', name: 'Rogue Wave', blurb: 'Become an unstoppable giant wave. Race through any water (even the enemy\'s) and crash down on foes with a jump attack.',
     duration: 7, speed: 7.2, hopVel: 10.5, attackVel: 8.5, attackFwd: 6.5, radius: 2.3, damage: 200, knockPerDamage: 0.02, cooldown: 0.65, paintRadius: 1.15 },
   // up to three giant bubbles: they wall off an area and burst into a deadly blast when your team shoots them
   blower: { id: 'blower', name: 'Bubble Blower', blurb: 'Blow up to three giant bubbles that wall off an area. Shoot them (you or your team) to set off a huge water blast.',
@@ -549,7 +549,7 @@ export function noBotsStartBlock(lobby) {
 
 export const BOT_NAMES = [
   'Kai', 'Blotch', 'Marlo', 'Reef', 'Pip', 'Coral', 'Riptide', 'Nori', 'Suki', 'Zest',
-  'Kelp', 'Drip', 'Tako', 'Sprinkle', 'Bubbles', 'Moxie', 'Juno', 'Wasabi', 'Fizz', 'Loop',
+  'Kelp', 'Drip', 'Ola', 'Sprinkle', 'Bubbles', 'Moxie', 'Juno', 'Wasabi', 'Fizz', 'Loop',
 ];
 
 // ---- Progression ----

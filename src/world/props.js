@@ -553,7 +553,7 @@ function splatShape(x, cx, cy, r, seed, drips = 3) {
   const n = 40;
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * TAU;
-    const k = 1 + 0.16 * Math.sin(a * 5 + seed) + 0.1 * Math.sin(a * 11 + seed * 1.7) + (rnd() < 0.12 ? 0.22 : 0);
+    const k = 1 + 0.09 * Math.sin(a * 3 + seed) + 0.06 * Math.sin(a * 2 + seed * 1.7);
     const px = cx + Math.cos(a) * r * k, py = cy + Math.sin(a) * r * k;
     if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
   }
