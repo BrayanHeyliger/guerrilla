@@ -1645,11 +1645,9 @@ D.sign = {
 
 const NEON = {
   0: { W: 0.9, H: 0.95, paths: () => {
-    const mantle = smoothPts([[0, 0.33], [0.12, 0.2], [0.27, 0.1], [0.16, 0.06], [0.15, -0.1], [0.07, -0.13], [-0.07, -0.13], [-0.15, -0.1], [-0.16, 0.06], [-0.27, 0.1], [-0.12, 0.2]], true, 36);
-    const out = [{ pts: mantle, closed: true, c: 'n_pink' }];
-    for (const ex of [-0.065, 0.065]) out.push({ pts: circlePts(ex, -0.03, 0.042, 11), closed: true, c: 'n_white' });
-    for (const tx of [-0.1, -0.034, 0.034, 0.1]) { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([tx + 0.025 * Math.sin(t * PI * 2 + tx * 20), -0.17 - t * 0.2]); } out.push({ pts: p, closed: false, c: 'n_pink' }); }
-    return out;
+    const drop = smoothPts([[0, 0.38], [0.1, 0.2], [0.23, 0.0], [0.25, -0.16], [0.15, -0.32], [0, -0.37], [-0.15, -0.32], [-0.25, -0.16], [-0.23, 0.0], [-0.1, 0.2]], true, 40);
+    const wave = smoothPts([[-0.17, -0.2], [-0.13, -0.04], [0, 0.03], [0.11, -0.03], [0.1, -0.12], [0.03, -0.12], [0.03, -0.2], [0.16, -0.23]], false, 26);
+    return [{ pts: drop, closed: true, c: 'n_cyan' }, { pts: wave, closed: false, c: 'n_white' }];
   } },
   1: { W: 1.2, H: 0.75, paths: () => {
     const out = [{ pts: circlePts(-0.3, 0.1, 0.14, 22), closed: true, c: 'n_yellow' }];
@@ -1678,7 +1676,7 @@ const NEON = {
 const NEON_COL = { n_pink: '#ff86c2', n_white: '#e8f6ff', n_yellow: '#ffd978', n_cyan: '#7ee8ff', n_coral: '#ff9c7a', n_lavender: '#c6a8ff' };
 
 D.neon = {
-  desc: 'Wall neon sign: glass tubes (emissive ×4.5, blooms) on a dark backing board with stand-offs (wall at z=0, pos.y = board bottom). variant 0 squid, 1 sun + waves, 2 fish + bubbles, 3 star badge.',
+  desc: 'Wall neon sign: glass tubes (emissive ×4.5, blooms) on a dark backing board with stand-offs (wall at z=0, pos.y = board bottom). variant 0 water drop, 1 sun + waves, 2 fish + bubbles, 3 star badge.',
   params: { color: 'override tube colour', scale: 'uniform' }, variants: 4, mount: 'wall',
   build(B, o) {
     B.aoBase = null;

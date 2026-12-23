@@ -25,16 +25,16 @@ export function register(D, H) {
         else { B.box(ns('gloss'), C.glass, w, h, 0.06, x, cy, 0.05, { r: 0.01 }); for (const k of [-1, 1]) B.box('paint', ac, 0.5, h + 0.06, 0.06, x + k * 0.84, cy, 0.08, { r: 0.02 }); }
         if (!upper) continue;
         // upper floor: balcony door, timber balcony with turned balusters, flowers spilling over
-        const uy = f2, bw = Math.min(bay - 0.5, 2.2);
+        const uy = f2, bw = Math.min(bay - 0.5, 2.2), dp = o.flat ? 0.16 : 0.78;   // flat: over the spawn, where the camera backs up to the wall
         B.box('paint', C.trim, 1.3, 2.0, 0.08, x, uy + 1.05, 0.03, { r: 0.03 });
         B.box(ns('gloss'), C.glass, 0.96, 1.78, 0.07, x, uy + 0.98, 0.05, { r: 0.01 });
-        for (const k of [-1, 1]) B.box('paint', ac, 0.46, 1.8, 0.06, x + k * 0.78, uy + 0.98, 0.1, { r: 0.02, ry: k * 0.35 });
-        B.box('wood', C.woodLt, bw, 0.12, 0.78, x, uy, 0.4, { r: 0.03 });
-        for (const k of [-1, 1]) B.box('wood', C.wood, 0.1, 0.34, 0.5, x + k * (bw / 2 - 0.2), uy - 0.2, 0.26, { r: 0.03 });
-        B.box('wood', C.wood, bw, 0.08, 0.08, x, uy + 0.86, 0.75, { r: 0.02 });
+        for (const k of [-1, 1]) B.box('paint', ac, 0.46, 1.8, 0.06, x + k * 0.78, uy + 0.98, 0.1, { r: 0.02, ry: o.flat ? 0 : k * 0.35 });
+        B.box('wood', C.woodLt, bw, 0.12, dp, x, uy, dp / 2 + 0.01, { r: 0.03 });
+        if (!o.flat) for (const k of [-1, 1]) B.box('wood', C.wood, 0.1, 0.34, 0.5, x + k * (bw / 2 - 0.2), uy - 0.2, 0.26, { r: 0.03 });
+        B.box('wood', C.wood, bw, 0.08, 0.08, x, uy + 0.86, dp - 0.03, { r: 0.02 });
         const nb = Math.round(bw / 0.24);
-        for (let j = 0; j <= nb; j++) B.cyl(ns('paint'), C.trim, 0.026, 0.78, x - bw / 2 + 0.04 + (j / nb) * (bw - 0.08), uy + 0.45, 0.75, { seg: 5 });
-        for (let j = 0; j < 5; j++) B.sph(ns('foliage'), j % 2 ? '#e8368f' : '#3f9b4c', B.r(0.13, 0.2), x - bw * 0.36 + j * bw * 0.18, uy + B.r(0.72, 0.9), 0.82, { ws: 6, hs: 4, sy: 0.75 });
+        for (let j = 0; j <= nb; j++) B.cyl(ns('paint'), C.trim, 0.026, 0.78, x - bw / 2 + 0.04 + (j / nb) * (bw - 0.08), uy + 0.45, dp - 0.03, { seg: 5 });
+        for (let j = 0; j < 5; j++) B.sph(ns('foliage'), j % 2 ? '#e8368f' : '#3f9b4c', B.r(0.13, 0.2), x - bw * 0.36 + j * bw * 0.18, uy + B.r(0.72, 0.9), dp + 0.04, { ws: 6, hs: 4, sy: 0.75 });
       }
     },
   };
@@ -129,8 +129,8 @@ export function register(D, H) {
   D.playa_towel = { desc: 'Parasol, towel and beach ball', params: { color: '' }, variants: 1, mount: 'ground',
     build(B, o) {
       const c = o.color ?? '#ff4f79';
-      B.cyl('wood', C.trim, 0.035, 2.3, 0, 1.15, 0, { seg: 7, rx: 0.08 });
-      for (let i = 0; i < 8; i++) B.cyl('paint', i % 2 ? C.trim : c, 1.35, 0.5, 0, 2.3, 0.18, { r2: 0.03, seg: 3, rx: 0.08, ry: (i / 8) * TAU, sx: 0.98 - (i % 2) * 0.02, sz: 0.98 });
+      B.cyl('wood', C.trim, 0.035, 3.05, 0, 1.52, 0, { seg: 7, rx: 0.08 });
+      for (let i = 0; i < 8; i++) B.cyl('paint', i % 2 ? C.trim : c, 1.35, 0.5, 0, 3.05, 0.24, { r2: 0.03, seg: 3, rx: 0.08, ry: (i / 8) * TAU, sx: 0.98 - (i % 2) * 0.02, sz: 0.98 });
       B.box(ns('paint'), c, 0.85, 0.03, 1.8, 0.95, 0.03, 0.2, { r: 0.01, ry: 0.15 }); for (const z of [-0.5, 0, 0.5]) B.box(ns('paint'), C.trim, 0.86, 0.034, 0.16, 0.95 + z * 0.15, 0.031, 0.2 + z, { r: 0.01, ry: 0.15 });
       B.sph('gloss', C.trim, 0.2, -0.7, 0.2, 0.5, { ws: 12, hs: 8 }); B.tor('gloss', c, 0.17, 0.05, -0.7, 0.2, 0.5, { rs: 5, ts: 14, rx: 0.6 });
       B.blob(3, 3);
@@ -149,7 +149,7 @@ const parasols = [['#ff4f79', -6.4, -26.2], ['#ffc83d', 6.2, -24.6], ['#2fc4b8',
 export const PLACEMENTS = [
   { type: 'playa_house', pos: [-21.75, 0, -41.6], width: 8.5, height: 5.2, accent: '#1f7f7a' },
   { type: 'playa_house', pos: [-13.05, 0, -41.6], width: 8.9, height: 6.4, accent: '#3a57b8' },
-  { type: 'playa_house', pos: [0, 0, -41.6], width: 17.2, height: 7.4, accent: '#ff7a45', base: 2.4 },
+  { type: 'playa_house', pos: [0, 0, -41.6], width: 17.2, height: 7.4, accent: '#ff7a45', base: 2.4, flat: true },
   { type: 'playa_house', pos: [13.05, 0, -41.6], width: 8.9, height: 5.8, accent: '#d23c5a' },
   { type: 'playa_house', pos: [21.75, 0, -41.6], width: 8.5, height: 6.6, accent: '#ffc83d' },
   { type: 'playa_guard', pos: [0, 2.4, 0], mirror: false },
