@@ -417,7 +417,7 @@ export function earFrame(sx) {
   const A = new V3(sx * 0.63, 0.43, -0.65).normalize();
   const F = new V3(sx * 0.46, 0.1, 0.88); F.addScaledVector(A, -F.dot(A)).normalize();
   const W = new V3().crossVectors(A, F).normalize();
-  return { root, A, F, W, L: 0.106, width: (u) => 0.0268 * Math.pow(Math.max(0, 1 - u), 0.8) * sstep(-0.4, 0.28, u) + 0.0011 };
+  return { root, A, F, W, L: 0.052, width: (u) => 0.034 * Math.pow(Math.max(0, 1 - u * u), 0.5) * sstep(-0.4, 0.2, u) + 0.0011 };   // small round ears (not pointed)
 }
 /**
  * Ear cross-section at u (0 root … 1 tip) in the ear plane: X across (W), Y out of the cup (F). A closed loop built from

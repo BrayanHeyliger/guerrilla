@@ -89,7 +89,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const skin = wrap(st.skin ?? (seed >> 3) % SKIN_TONES.length, SKIN_TONES.length);
   const outfit = wrap(st.outfit ?? (hair + skin + (seed >> 6)) % OUTFITS.length, OUTFITS.length);
   const eyes = wrap(st.eyes ?? (seed >> 9) % IRIS.length, IRIS.length);
-  const hat = wrap(st.hat ?? 0, HATS.length);
+  const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
   const brows = wrap(st.brows ?? 0, BROWS.length);
   return { ...st, hair, skin, outfit, eyes, hat, brows };
 }
@@ -118,6 +118,11 @@ export function applyStyleUniforms(u, st) {
   const o = OUTFITS[st.outfit] || OUTFITS[0];
   u.uShirt.value.set(o.shirt); u.uShorts.value.set(o.shorts); u.uShoe.value.set(o.shoe);
   u.uSole.value.set(o.sole); u.uSock.value.set(o.sock); u.uStrap.value.set(o.strap); u.uPattern.value = o.pattern;
+  if (globalThis.__BAREFOOT !== false) {   // surfer look: bare feet (shoe, sole and socks take the skin tone)
+    const sk = SKIN_TONES[st.skin] || SKIN_TONES[0];
+    const c = Array.isArray(sk) ? sk[0] : (sk.base || sk);
+    u.uShoe.value.set(c); u.uSole.value.set(c); u.uSock.value.set(c);
+  }
   const ir = IRIS[st.eyes] || IRIS[0];
   u.uIris.value.set(ir[0]); u.uIris2.value.set(ir[1]);
 }

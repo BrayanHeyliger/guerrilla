@@ -523,7 +523,7 @@ export class Character {
     this.style = resolveStyle(st, seed);
     this.rng = mulberry(seed);
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
-    this.helmetKind = this.style.helmet === -1 ? null : HELMET_KINDS[(this.style.helmet ?? (seed % 97)) % HELMET_KINDS.length];
+    this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */

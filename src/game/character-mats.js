@@ -269,7 +269,7 @@ export function makeSkinMaterial(u, skinHex) {
           //      ~1.5 mm feathered edge (plus AA), a whisper of a recess in the geometry, and a little of the skin's scatter
           float sd = iwVisorSD(az, el);
           float w = max(fwidth(sd), 1e-4);
-          iwVisor = smoothstep(-0.008 - w, 0.008 + w, sd);
+          iwVisor = 0.0;   // no Inkling-style eye mask: plain skin around the eyes
           vec3 vc = mix(vec3(0.012, 0.0135, 0.02), vec3(0.018, 0.021, 0.032), smoothstep(-0.1, 0.5, el));
           diffuseColor.rgb = mix(diffuseColor.rgb, vc, iwVisor);
           iwSSS *= 1.0 - 0.88 * iwVisor;
