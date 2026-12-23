@@ -911,7 +911,7 @@ export function makeClothMaterial(u) {
       `,
       fMetal: 'metalnessFactor = iwCls == 7.0 ? 1.0 : 0.0;',
       fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);',
-      fEmissive: 'totalEmissiveRadiance += uFlash;',
+      fEmissive: 'totalEmissiveRadiance += uFlash + diffuseColor.rgb * 0.22;',   // surf wardrobe glows a little (neon colours)
       fLights: /* glsl */`
         {
           float cc = 0.0, ccr = 0.3, sh = 0.0, shr = 0.6;

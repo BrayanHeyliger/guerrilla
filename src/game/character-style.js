@@ -27,18 +27,19 @@ export const SKIN_NAMES = ['Rosy', 'Peach', 'Tan', 'Cocoa', 'Porcelain', 'Honey'
 // neutral / earth family so every team ink (orange, cobalt, pink, mint, lemon, grape, aqua, cherry, lime, magenta)
 // reads as the accent without clashing.
 export const OUTFITS = [
-  { shirt: '#f4f2ec', shorts: '#27304a', shoe: '#272b34', sole: '#f4f2ec', sock: '#f7f7f4', strap: '#30343d', pattern: 0 },
-  { shirt: '#2b2e36', shorts: '#cfbb92', shoe: '#f3f2ee', sole: '#c98b4e', sock: '#f7f7f4', strap: '#24262c', pattern: 1 },
-  { shirt: '#bfc5cf', shorts: '#1f2127', shoe: '#f3f2ee', sole: '#2a2c33', sock: '#2a2c33', strap: '#2a2c33', pattern: 2 },
-  { shirt: '#f2e6c9', shorts: '#3a5683', shoe: '#3a3f4b', sole: '#f4f2ec', sock: '#f7f7f4', strap: '#3a3f4b', pattern: 3 },
-  { shirt: '#f3efe4', shorts: '#2c3038', shoe: '#ece9e0', sole: '#c69256', sock: '#f5f4ef', strap: '#2a3550', pattern: 4 },
-  { shirt: '#26282e', shorts: '#4a5160', shoe: '#1e2026', sole: '#f2f1ec', sock: '#1e2026', strap: '#1b1d22', pattern: 5 },
-  { shirt: '#5f6446', shorts: '#b5a37f', shoe: '#6a5238', sole: '#2b2622', sock: '#e6e0d0', strap: '#3b3a2c', pattern: 6 },
-  { shirt: '#ebe4d6', shorts: '#41608f', shoe: '#f2f1ec', sole: '#d9cbb0', sock: '#f7f7f4', strap: '#39404f', pattern: 7 },
-  { shirt: '#f2f2ef', shorts: '#23262d', shoe: '#23262d', sole: '#f2f1ec', sock: '#f7f7f4', strap: '#23262d', pattern: 8 },
-  { shirt: '#1f2a44', shorts: '#1f2a44', shoe: '#f2f1ec', sole: '#1f2a44', sock: '#f7f7f4', strap: '#161b29', pattern: 9 },
+  // surf wardrobe: bright, luminous rash-guards + board shorts + neon sneakers
+  { shirt: '#19d3ff', shorts: '#ff3d8b', shoe: '#fff04a', sole: '#ffffff', sock: '#ffffff', strap: '#0b3a7a', pattern: 0 },
+  { shirt: '#ff5a3c', shorts: '#14c4ff', shoe: '#ffffff', sole: '#ffd23c', sock: '#ffffff', strap: '#7a1f12', pattern: 1 },
+  { shirt: '#b6ff3c', shorts: '#2a5bff', shoe: '#ff4fa8', sole: '#ffffff', sock: '#ffffff', strap: '#1a4a12', pattern: 2 },
+  { shirt: '#ffe23c', shorts: '#00b5a5', shoe: '#ff6a2a', sole: '#ffffff', sock: '#ffffff', strap: '#6a5a00', pattern: 3 },
+  { shirt: '#ffffff', shorts: '#ff4f9a', shoe: '#19d3ff', sole: '#ffffff', sock: '#ffffff', strap: '#1a3a7a', pattern: 4 },
+  { shirt: '#9b5cff', shorts: '#3cffd0', shoe: '#fff04a', sole: '#ffffff', sock: '#ffffff', strap: '#3a1a7a', pattern: 5 },
+  { shirt: '#ff9a1f', shorts: '#2f6bff', shoe: '#b6ff3c', sole: '#ffffff', sock: '#ffffff', strap: '#7a3a00', pattern: 6 },
+  { shirt: '#3cffb0', shorts: '#ff5a5a', shoe: '#ffffff', sole: '#19d3ff', sock: '#ffffff', strap: '#0a5a4a', pattern: 7 },
+  { shirt: '#2a6bff', shorts: '#ffe23c', shoe: '#ff4fa8', sole: '#ffffff', sock: '#ffffff', strap: '#0a1f6a', pattern: 8 },
+  { shirt: '#ff4fa8', shorts: '#19e0d0', shoe: '#ffffff', sole: '#ff9a1f', sock: '#ffffff', strap: '#6a0a3a', pattern: 9 },
 ];
-export const OUTFIT_NAMES = ['Basic Ringer', 'Night Pinstripe', 'Raglan Runner', 'Chevron Tee', 'Breton Stripe', 'Splatter Tee', 'Splat Camo', 'Dip-Dye Tee', 'Pro Jersey', 'Track Top'];
+export const OUTFIT_NAMES = ['Aqua Guard', 'Sunset Trunks', 'Lime Rider', 'Banana Boardie', 'Pink Splash', 'Violet Wave', 'Mango Surf', 'Mint Tide', 'Blue Barrel', 'Flamingo Fit'];
 
 // ---- eyes: iris gradient [top, bottom] ---------------------------------------------------------------------------
 export const IRIS = [

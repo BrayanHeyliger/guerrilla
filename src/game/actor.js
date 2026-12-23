@@ -82,6 +82,8 @@ export class Actor {
     this.specialActive = null;   // { id, t, phase }
     this.form = 'kid';           // desired form
     this.submerged = false;
+    this.surfE = 1;               // surf charge: dry squid = surfing, a few seconds then it recharges
+    this.surfLock = false;
     this.climbing = false;
     this.grounded = false;
     this.groundTeam = 0;         // 0 none, 1 own, 2 enemy
@@ -279,7 +281,11 @@ export class Actor {
     // ---- form: squid while the swim button is held. Swim + fire both held → the most recent press wins, so diving
     // mid-spray and popping out of the ink to shoot both work instantly (the pop-out shot is buffered, never lost).
     const fireWins = (intent.fire || this.fireBuffer > 0) && this._firePressT >= this._squidPressT;
-    const wantSquid = intent.squid && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid);
+    // surf charge (dry ground only): ~4 s of surfing, then it cools off and recharges (~5 s) before the next ride
+    if (this.form === 'squid' && !this.submerged && !this.climbing) this.surfE = Math.max(0, this.surfE - dt / 4);
+    else this.surfE = Math.min(1, this.surfE + dt / 5);
+    if (this.surfE <= 0) this.surfLock = true; else if (this.surfE >= 0.45) this.surfLock = false;
+    const wantSquid = intent.squid && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid) && !this.surfLock;
     if (wantSquid !== (this.form === 'squid')) {
       this.form = wantSquid ? 'squid' : 'kid';
       if (!wantSquid) this.kidT = 0;
@@ -991,6 +997,9 @@ export class Actor {
     a.rolling = this.weaponRunner.rolling;
     a.subAim = !!this.weaponRunner.aimingSub || !!(this.specialActive && this.specialActive.raise);      // bomb cocked / orb held up
     a.form = !isSquid ? 'kid' : this.climbing ? 'climb' : this.submerged ? 'swim' : 'squid';
+    a.surf = a.form === 'squid';               // dry "squid" is shown as the kid surfing on a board (character.js)
+    a.surfE = this.surfE;
+    if (a.surf) a.form = 'kid';
     if (this.specialActive && (this.specialActive.body || this.specialActive.noSquid)) a.form = 'kid';
     a.specialId = this.specialActive ? this.specialActive.id : null;
     a.ink = this.ink / PLAYER.inkMax;

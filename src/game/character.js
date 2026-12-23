@@ -1666,7 +1666,7 @@ export class Character {
     const F = this.feet, R = this.root.position;
     // ---- skating: on the water board the feet stay planted on it (one ahead of the other); no stride cycle
     {
-      const on = globalThis.__SKATE !== false && this.kidForm && this.grounded && !this.dance && this.tr[T_LEAP] > 1.9 && this.tr[T_SLAM] > 1.4 && (this.skate ? this.gv > 0.5 : this.gv > 1.0);
+      const on = globalThis.__SKATE !== false && this.kidForm && this.grounded && !this.dance && this.tr[T_LEAP] > 1.9 && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
       const bd = this.board; bd.visible = this.skateW > 0.03;
