@@ -44,7 +44,7 @@ const EMOTES = [
 ];
 // splashtag title line ("Fresh Squidkid"): adjective + subject, picked from the player's name so everyone sees the same
 const TITLE_ADJ = ['Fresh', 'Inky', 'Turf', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
-const TITLE_NOUN = ['Dropkid', 'Wetling', 'Turf Boss', 'Wave Rider', 'Splatter', 'Droplet', 'Drip Lord', 'Sprayer', 'Rookie', 'Legend', 'Deck Hand', 'Sea Pickle', 'Kelp Fan', 'Ink Slinger', 'Plaza Star', 'Harbor Kid'];
+const TITLE_NOUN = ['Dropkid', 'Wave Rider', 'Surfer', 'Barrel Boss', 'Shortboard', 'Longboard', 'Kook', 'Tube Rider', 'Rookie', 'Legend', 'Beach Boy', 'Sea Pickle', 'Foam Fan', 'Spray King', 'Tide Rider', 'Harbor Kid'];
 const JOIN_ERR = {
   'Room not found': { title: 'ROOM NOT FOUND', text: 'No room uses that code. Double-check it with your friend — rooms close when everyone leaves.', icon: 'question' },
   'Room is full': { title: 'ROOM IS FULL', text: 'All 8 spots are taken. Ask the host to make space, or open a room of your own.', icon: 'users' },
@@ -63,18 +63,18 @@ const TIME_INFO = {
 };
 
 const TIPS = [
-  'Glide in your own water to zip around and refill your tank.',
-  'Hold [SHIFT] to dive into your water — you are nearly invisible while swimming.',
-  'Enemy water slows you down and chips away at your health. Soak over it!',
-  'Glide up any wall you have soaked to reach high ground.',
+  'Ride your own water to zip around and refill your tank.',
+  'Hold [SHIFT] to dive into your water — you are nearly invisible while gliding.',
+  'Enemy water slows you down and chips away at your health. Wash it out!',
+  'Surf up any wall you have soaked to reach high ground.',
   'In Soak War only soaked ground counts when time runs out. Soaking them just buys you space.',
-  'Your special gauge fills as you ink. Press [F] when it glows!',
-  'A Splat Bomb costs most of your tank — throw it where it claims the most turf.',
-  'Chargers splat in one fully-charged shot. Keep moving and use cover.',
-  'Rollers paint huge stripes. Flick the roller to splash foes at range.',
-  'Low on ink? Dive in, refill, then push again.',
-  'Hold [TAB] to open the big map and spot unpainted turf.',
-  'Zone Control: ink 80% of the live zone to take it — 40% of theirs knocks it back to neutral.',
+  'Your special gauge fills as you soak. Press [F] when it glows — big wave!',
+  'A Water Bomb costs most of your tank — throw it where it soaks the most ground.',
+  'Chargers soak in one fully-charged shot. Keep moving and use cover.',
+  'Rollers wash huge stripes. Flick the roller to splash foes at range.',
+  'Low on water? Dive in, refill, then paddle out again.',
+  'Hold [TAB] to open the big map and spot dry ground.',
+  'Zone Control: soak 80% of the live zone to take it — 40% of theirs knocks it back to neutral.',
   'Zone Control: a side zone on their half counts you down 4× faster than the one on yours.',
   'Zone Control: lose the zone to the other team and you get a penalty to count off before your count moves again.',
   'Zone Control: while they hold the zone your special charges fast. Team up and break their hold!',

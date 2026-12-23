@@ -575,6 +575,7 @@ export class Character {
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
+    this._buildBoard();
     this._tierProps(this.lod.tier);
     this.weapons = {};
     this.weaponKind = null; this.animKind = null;
@@ -792,6 +793,29 @@ export class Character {
     const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
     g.add(fill); g.add(glass);
     this.tank = { group: g, glass, fill, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
+  }
+
+  _buildBoard() {
+    // water skateboard under the kid's feet (shown while skating)
+    {
+      const board = new THREE.Group(); board.name = 'kidBoard';
+      const deckM = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.3, metalness: 0.05 });
+      const railM = new THREE.MeshStandardMaterial({ color: 0x1f8bff, roughness: 0.3, metalness: 0.1 });
+      const stripeM = new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.35 });
+      const mk = (g, m, f) => { const o = new THREE.Mesh(g, m); o.castShadow = true; f(o); board.add(o); return o; };
+      // surfboard: a long pointed ellipsoid, blue rail under a white deck, aqua stripes, a tail fin
+      mk(new THREE.SphereGeometry(1, 28, 14), railM, (o) => { o.scale.set(0.2, 0.034, 0.62); });
+      mk(new THREE.SphereGeometry(1, 28, 14), deckM, (o) => { o.scale.set(0.185, 0.03, 0.6); o.position.y = 0.012; });
+      for (const x of [-0.05, 0.05]) mk(new THREE.CapsuleGeometry(0.008, 0.62, 4, 8), stripeM, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, 0.041, 0.02); o.scale.set(1, 1, 0.3); });
+      mk(new THREE.ConeGeometry(0.06, 0.13, 3), railM, (o) => { o.rotation.x = -Math.PI / 2 + 0.2; o.scale.set(0.25, 1, 1); o.position.set(0, -0.06, -0.42); });
+      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(0.08, -0.05, -0.36); });
+      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(-0.08, -0.05, -0.36); });
+      // foam wake: a V of white water trailing behind the board, stronger with speed
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.22, -1.1); sh.quadraticCurveTo(0, -0.85, 0.22, -1.1); sh.lineTo(0, 0);
+      const wakeM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });
+      const wake = new THREE.Mesh(new THREE.ShapeGeometry(sh), wakeM); wake.rotation.x = -Math.PI / 2; wake.position.set(0, -0.045, -0.36); wake.renderOrder = 2; board.add(wake); this.boardWake = wake;
+      board.visible = false; this.root.add(board); this.board = board; this.skate = false; this.skateW = 0; this.boardRoll = 0;
+    }
   }
 
   _buildSquid() {
@@ -1640,6 +1664,31 @@ export class Character {
 
   _updateFeet(dt, s) {
     const F = this.feet, R = this.root.position;
+    // ---- skating: on the water board the feet stay planted on it (one ahead of the other); no stride cycle
+    {
+      const on = globalThis.__SKATE !== false && this.kidForm && this.grounded && !this.dance && this.tr[T_LEAP] > 1.9 && this.tr[T_SLAM] > 1.4 && (this.skate ? this.gv > 0.5 : this.gv > 1.0);
+      if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
+      this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
+      const bd = this.board; bd.visible = this.skateW > 0.03;
+      if (bd.visible) {
+        this.boardRoll = damp(this.boardRoll, clamp(-this.yawRate * 0.1, -0.3, 0.3), 8, dt);
+        const rk = Math.min(1, this.gv / 4); bd.position.set(0, 0.06 + 0.012 * Math.sin(this.t * 2.6) * rk, 0); bd.rotation.set(0.04 * Math.sin(this.t * 2.1) * rk, 0, this.boardRoll + 0.05 * Math.sin(this.t * 1.7) * rk); bd.scale.setScalar(this.skateW); this.boardWake.material.opacity = 0.55 * rk * this.skateW; this.boardWake.scale.set(1 + 0.15 * Math.sin(this.t * 7), 0.8 + 0.5 * rk + 0.08 * Math.sin(this.t * 5), 1);
+      }
+      this.model.position.y = 0.062 * this.skateW;
+      if (on) {
+        const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
+        const sp = [[0.03, 0.2, 0.5], [-0.03, -0.19, 0.4]];
+        for (let i = 0; i < 2; i++) {
+          const f = F[i], [kx, kz, fy] = sp[i];
+          f.pw.set(R.x + kx * c + kz * sn, R.y + 0.062, R.z - kx * sn + kz * c); f.n.set(0, 1, 0);
+          f.yaw = this.yaw + fy; f.planted = true; f.sw = false; f.inSt = true; f.stU = 0.5; f.pitch = 0;
+        }
+        this.moving = false; this.feetValid = true; this.replant = false; this.plantW = damp(this.plantW, 1, 14, dt);
+        this._footPose(F[0]); this._footPose(F[1]);
+        this.footTwist = damp(this.footTwist, 0, 20, dt);
+        return;
+      }
+    }
     const plantOK = this.kidForm && this.grounded && !this.dance && this.tr[T_LEAP] > 1.9 && this.tr[T_SLAM] > 1.4 && this.tr[T_DODGE] > this.dodgeDur * 0.86;
     // treadmill: the ground (and everything planted on it) slides back under a stationary root
     if (this.tread) for (let i = 0; i < 2; i++) { const f = F[i]; f.pw.x -= this.tvx * dt; f.pw.z -= this.tvz * dt; f.from.x -= this.tvx * dt; f.from.z -= this.tvz * dt; f.disp.x -= this.tvx * dt; f.disp.z -= this.tvz * dt; }
@@ -1795,27 +1844,37 @@ export class Character {
     const ft = this.footTwist * (1 - gw);
     P[HIPS + 1] += ft * 0.55; P[SPINE + 1] -= ft * 0.3; P[CHEST + 1] -= ft * 0.25;
 
+    // ---------------- skating crouch: knees bent, leaning into the ride, arms out for balance, banking with the turn
+    const sk = this.skateW;
+    if (sk > 0.001) {
+      const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3);
+      P[HIPS_P + 1] -= 0.085 * sk; P[HIPS] += 0.14 * sk; P[SPINE] += 0.1 * sk; P[CHEST] += 0.05 * sk;
+      P[HIPS + 2] += bank * 0.5 * sk; P[SPINE + 2] += bank * 0.4 * sk; P[CHEST + 2] += bank * 0.3 * sk;
+      P[UARML + 2] += 0.55 * sk; P[UARMR + 2] -= 0.55 * sk; P[FARML] += 0.12 * sk; P[FARMR] += 0.12 * sk;
+    }
+
     // ---------------- locomotion
     if (gw > 0.001) {
       const bk = sstep(0.1, -0.7, this.mdz), rn = this.runW;
-      const yawOsc = -lerp(0.11, 0.2, rn) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
-      const rollOsc = lerp(0.06, 0.075, rn) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
-      const swayX = lerp(0.022, 0.013, rn) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
+      const FL = globalThis.__FLOW === true ? 1 : 0;   // "fluid" gait: longer hip/shoulder waves, softer bounce, more drive
+      const yawOsc = -lerp(0.11, 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
+      const rollOsc = lerp(0.06, 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
+      const swayX = lerp(0.022, 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
       // vertical: a run compresses through each stance (lowest ~45 % into it) and floats through the flight; a walk
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
-      const bob = lerp(0.014, -0.036, rn) * c2 * gw * sstep(0.3, 2.0, v);
+      const bob = lerp(0.014, -0.036, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
       P[HIPS_P + 1] += gw * lerp(-0.024, -0.064, rn) * (1 + 0.5 * this.wGoo) + bob;
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
-      P[SPINE + 1] -= this.hipTwist * 0.45 + yawOsc * 0.65;
+      P[SPINE + 1] -= this.hipTwist * 0.45 + yawOsc * (0.65 + 0.2 * FL);
       P[CHEST + 1] -= this.hipTwist * 0.55 + yawOsc * 0.8;
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
       const lean = gw * (lerp(0.05, 0.3, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
-      P[HIPS] += lean * 0.3; P[SPINE] += lean * 0.45; P[CHEST] += lean * 0.25;
+      P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;

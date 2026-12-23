@@ -41,7 +41,7 @@ const THEMES = {
     sunAz: 222, sunEl: 39,
     sunColor: '#fff0dc', sunIntensity: 3.3, skySun: 2.75,
     hemiSky: '#b4d0ff', hemiGround: '#dcc3a0', hemiGroundK: 2.2, hemiIntensity: 0.45, envK: 0.45,
-    zenith: '#1d6fdc', skyMid: '#5aa8f2', horizon: '#d4ecfa', ground: '#6fa4bd',
+    zenith: '#1479ee', skyMid: '#47bdfb', horizon: '#d6f5ff', ground: '#4fb0d4',
     horizonGlow: '#fff4dc', horizonGlowK: 0.05, glowColor: '#fff0cc',
     glow: [900, 0.9, 7.0, 0.06],
     sunDisk: '#fff6e6', sunDiskK: 34, sunRadius: 1.25,
