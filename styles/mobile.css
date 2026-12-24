@@ -240,3 +240,6 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
   .is-touchui .iw-lobby .iw-lob__team .iw-seg__opt { flex: 1 0 auto; padding-inline: 6px; }
   .is-touchui .iw-modal__btns .iw-btn { justify-content: center; }
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-touchui .iw-lobby .iw-btn--ready .iw-btn__sub { display: none; }
+}
