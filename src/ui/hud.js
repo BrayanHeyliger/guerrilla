@@ -713,7 +713,7 @@ export class HUD {
       else if (!K.first) { call = 'FIRST SOAK!'; }
       else if (K.lastKiller && victim === K.lastKiller) { call = 'REVENGE!'; K.lastKiller = null; }
       else if (vStreak >= 3) { call = 'SHUTDOWN!'; sub = `Ended ${victim.name}'s streak`; }
-      else if (K.streak >= 3 && K.streak % 2 === 1) { call = `SPLAT STREAK ×${K.streak}`; }
+      else if (K.streak >= 3 && K.streak % 2 === 1) { call = `SOAK STREAK ×${K.streak}`; }
       K.first = true;
       if (call) this._callout(call, sub, multi >= 3 || call === 'WIPEOUT!');
       return;

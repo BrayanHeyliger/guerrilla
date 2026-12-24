@@ -4069,7 +4069,7 @@ export class Menus {
         h('div', { class: 'iw-ttable__head iw-in' },
           h('span', { class: 'iw-ttable__team' }, h('i', { class: 'iw-ttable__dot' }), names[team] || TEAM_NAMES[team], isWin ? h('em', { class: 'iw-ttable__win' }, h('i', { html: GLYPHS.crown }), 'WIN') : null),
           h('span', { class: 'iw-ttable__col', title: 'Ground soaked' }, h('i', { html: GLYPHS.drop }), 'GROUND'),
-          h('span', { class: 'iw-ttable__col', title: 'Splats' }, h('i', { html: SPLAT_ICON })),
+          h('span', { class: 'iw-ttable__col', title: 'Soaks' }, h('i', { html: SPLAT_ICON })),
           h('span', { class: 'iw-ttable__col', title: 'Times soaked' }, h('i', { html: DEATH_ICON }))),
         rows.map((p, ri) => {
           const turfNum = h('b', null, '0');

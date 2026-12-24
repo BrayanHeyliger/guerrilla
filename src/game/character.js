@@ -364,6 +364,7 @@ HOLD.blade = {
   raise: { p: [-0.2, 1.3, 0.1], r: [-1.35, 0.2, -0.2] },
   lobby: { p: [-0.2, 0.98, 0.02], r: [-2.35, 0.25, 0.3] }, lobbyTwo: 0,
 };
+const LEG_W = 0.66, TOE_W = 0.3;
 const STANCE_IDLE =[HIPW + 0.012, 0.014, 0.19, -HIPW - 0.008, -0.01, -0.2];   // ready stance: a bit wide, toes out, left foot a touch ahead
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
@@ -1595,13 +1596,14 @@ export class Character {
     return ry;
   }
 
+  // narrow gait (LEG_W / TOE_W below): feet under the hips, toes and knees pointing forward
   /** Ideal standing plant (world) for a foot under the current body; returns the foot's world yaw. */
   _idealFoot(f, out) {
     const st = this.stance, R = this.root.position;
-    const kx = (f.side > 0 ? st[0] : st[3]) + this.stepOfsX, kz = (f.side > 0 ? st[1] : st[4]) + this.stepOfsZ;
+    const kx = (f.side > 0 ? st[0] : st[3]) * LEG_W + this.stepOfsX, kz = (f.side > 0 ? st[1] : st[4]) + this.stepOfsZ;
     const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
     out.x = R.x + kx * c + kz * sn; out.z = R.z - kx * sn + kz * c; out.y = R.y;
-    return this.yaw + (f.side > 0 ? st[2] : st[5]);
+    return this.yaw + (f.side > 0 ? st[2] : st[5]) * TOE_W;
   }
 
   /** Predicted gait landing (world) for a swing that touches down in tRem seconds. */
@@ -1610,7 +1612,7 @@ export class Character {
     const stHalf = (this.duty / this.cad) * 0.5;
     const yawP = this.yaw + this.yawRate * Math.min(tRem, 0.25) * 0.8;
     const hy = yawP + this.hipTwist;
-    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]), 0.068, this.runW) * f.side;
+    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * LEG_W * 0.85, 0.03, this.runW) * f.side;
     const c = Math.cos(hy), sn = Math.sin(hy);
     const ta = Math.min(tRem, 0.15), ax = this.tread ? 0 : clamp(this.ra.x, -40, 40), az = this.tread ? 0 : clamp(this.ra.z, -40, 40);
     const px = R.x + this.gvx * tRem + 0.5 * ax * ta * ta, pz = R.z + this.gvz * tRem + 0.5 * az * ta * ta;
@@ -1620,7 +1622,7 @@ export class Character {
     out.x = px + dx; out.z = pz + dz;
     out.y = this._ground(out.x, out.z, f.tn);
     // foot points along the hips (toe-out grows a little when walking)
-    return hy + f.side * lerp(0.1, 0.04, this.runW);
+    return hy + f.side * lerp(0.025, 0, this.runW);
   }
 
   _liftOff(f, mode) {
@@ -3498,7 +3500,7 @@ export class Character {
       const ft = i === 0 ? this._fL : this._fR, fq = i === 0 ? this._fLq : this._fRq;
       _v1.set(0, 0, 1).applyQuaternion(fq); // foot forward
       const kn = i === 0 ? KNEEL : KNEER;
-      _pN.set(_v1.x * 0.7 + Math.sin(hyw) * 0.3 + 0.1 * sd + P[kn], 0.05 + P[kn + 1], _v1.z * 0.7 + Math.cos(hyw) * 0.3 + P[kn + 2]);
+      _pN.set(_v1.x * 0.7 + Math.sin(hyw) * 0.3 - 0.02 * sd + P[kn] * 0.4, 0.05 + P[kn + 1], _v1.z * 0.7 + Math.cos(hyw) * 0.3 + P[kn + 2]);
       _pT.copy(ft);
       this._solveLimb(leg, _pT, _pN, fq, 1, sd > 0 ? 2 : 3);
     }

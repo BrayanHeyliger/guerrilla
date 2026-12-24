@@ -154,7 +154,7 @@ export const PLACEMENTS = [
   { type: 'playa_house', pos: [21.75, 0, -41.6], width: 8.5, height: 6.6, accent: '#ffc83d' },
   { type: 'playa_guard', pos: [0, 2.4, 0], mirror: false },
   { type: 'playa_castle', pos: [0, 0, -20.2] },
-  { type: 'playa_letters', pos: [-5.4, 0, -11.9], rotY: 0.1 },
+  { type: 'playa_letters', pos: [-5.4, 0, -11.9], rotY: P + 0.1 },
   { type: 'playa_kioskroof', pos: [17.3, 0, -12.9], width: 2.4, depth: 3, height: 2.5 },
   { type: 'playa_bar', pos: [10.8, 0, -28] },
   { type: 'playa_sign', pos: [-19.6, 1.3, -17.2], text: 'SURF', color: '#1677d2', size: 0.17 },
