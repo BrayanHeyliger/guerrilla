@@ -46,10 +46,12 @@ function waveGeometry() {
   return g;
 }
 
-const CSS = `.tide{position:fixed;z-index:20;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;font:800 12px Rubik,sans-serif;color:#fff;white-space:nowrap}
+const CSS = `.tide{position:fixed;z-index:12;left:50%;top:calc(env(safe-area-inset-top,0px) + 46px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;font:800 12px Rubik,sans-serif;color:#fff;white-space:nowrap}
 .tide__row{display:flex;align-items:center;gap:8px}.tide__bar{position:relative;width:min(236px,36vw);height:14px;border-radius:9px;box-shadow:0 0 0 2px #fff,0 0 0 4px #0b1a3a}
 .tide__k{position:absolute;top:-6px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#fff;border:3px solid #0b1a3a;box-sizing:border-box}.tide svg{width:26px;height:26px}
-.tide__tip{padding:4px 12px;border-radius:12px;background:#0b1a3acc}`;
+.tide__tip{padding:2px 10px;border-radius:10px;font-size:11px;background:#0b1a3acc}
+#ui-root:has(.iw-screen) .tide,#ui-root:has(.iw-modal) .tide{display:none}
+#ui-root:has(.tide:not([hidden])) .iw-turf{display:none}`;
 const castle = (flag) => `<svg viewBox="0 0 32 32"><path d="M3 29V12h3v3h3v-3h3v3h2V5h4v10h2v-3h3v3h3v-3h3v17z" fill="#f2c86f" stroke="#0b1a3a" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 5V1l7 2-7 2" fill="${flag}" stroke="#0b1a3a" stroke-width="1.2"/><path d="M13 29v-6a3 3 0 0 1 6 0v6z" fill="#0b1a3a"/></svg>`;
 
 export class TideRules {
@@ -72,7 +74,7 @@ export class TideRules {
     const hex = (t) => '#' + new THREE.Color(G.teamColors[t]).getHexString();
     const el = this.el = document.createElement('div'); el.className = 'tide'; el.hidden = true;
     el.innerHTML = `<style>${CSS}</style><div class="tide__row">${castle(hex(0))}<div class="tide__bar"><i class="tide__k"></i></div>${castle(hex(1))}</div><div class="tide__tip"></div>`;
-    document.body.appendChild(el);
+    (document.getElementById('ui-root') || document.body).appendChild(el);
     this.knob = el.querySelector('.tide__k'); this.bar = el.querySelector('.tide__bar'); this.tip = el.querySelector('.tide__tip');
     this.colors = [hex(0), hex(1)];
   }

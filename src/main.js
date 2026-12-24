@@ -84,6 +84,12 @@ class Game {
       window.inkwaveNative.onFullScreenChange((on) => { this.settings.fullscreen = on; });
     }
     // v1.1: fov became horizontal — migrate old vertical values once
+    // Phones: start on the medium preset (lighter shadows, no ambient occlusion) with a slightly sharper pixel ratio.
+    // Moved once; whatever the player picks in Settings afterwards stays.
+    if (isTouchDevice()) {
+      QUALITY.medium.pixelRatio = 1.25;
+      if (!this.settings.phoneQ) { this.settings.phoneQ = true; if (this.settings.quality === 'high') this.settings.quality = 'medium'; saveJSON('inkwave.settings', this.settings); }
+    }
     if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
     // Touch devices: on-screen controls, and a quality tier the hardware can actually hold. Decided before the
     // Renderer exists because the tier picks the paint atlas size and the shadow map — at `high` those are a 4096²

@@ -174,7 +174,7 @@ export class TouchControls {
       b.cy = b.top ? stp + b.uy * u : h - sb - b.uy * u;
       b.r = b.ur * u;
       b.el.style.width = b.el.style.height = `${(b.r * 2).toFixed(1)}px`;
-      b.el.style.transform = `translate3d(${(b.cx - b.r).toFixed(1)}px,${(b.cy - b.r).toFixed(1)}px,0)`;
+      b.el.style.translate = `${(b.cx - b.r).toFixed(1)}px ${(b.cy - b.r).toFixed(1)}px`;   // `translate` is not scaled by .is-down's `scale`
     }
     if (this.move.id === null) this._hideStick();
   }

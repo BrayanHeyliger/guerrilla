@@ -123,3 +123,75 @@
 .gu-vs__foot { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; gap: 12px; }
 .gu-vs__foot .iw-btn { min-height: 46px; }
 @media (prefers-reduced-motion: reduce) { .gu-vs__drop { animation: none; } }
+
+/* ================= PHONE, HELD SIDEWAYS: compact app layout =================
+   A landscape phone is only ~330–430 px tall, so every screen gets its own short layout. Portrait is untouched. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-touchui .iw-head { top: calc(4px + env(safe-area-inset-top)); }
+  .is-touchui .iw-head .iw-display { font-size: 24px; }
+  .is-touchui .iw-head__sub { display: none; }
+
+  /* main */
+  .is-touchui .iw-main__logo { top: 4px; }
+  .is-touchui .iw-main__logo .iw-logo { font-size: 34px; }
+  .is-touchui .iw-main__menu { grid-template-columns: repeat(6, 1fr); gap: 12px 8px; bottom: calc(10px + env(safe-area-inset-bottom)); width: min(52vw, 420px); }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--menu { grid-column: span 3; height: 42px; font-size: 14px; }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--menu:nth-child(n+4) { grid-column: span 2; font-size: 11.5px; padding-inline: 4px; }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--xl { grid-column: 1 / -1; height: 60px; font-size: 28px; }
+  .is-touchui .iw-main__menu .iw-btn:last-child:nth-child(even) { grid-column: span 2; }
+  .is-touchui .iw-main__side { top: 8px; bottom: 10px; transform-origin: top right; }
+  .is-touchui .iw-main__side > * { zoom: .82; }
+
+  /* mode select: four cards, all on screen */
+  .is-touchui .iw-modesel__row { translate: none; top: 48px; bottom: 8px; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); gap: 10px; display: flex; justify-content: center; }
+  .is-touchui .iw-modesel__row .iw-mode, .is-touchui .iw-modesel__row.is-three .iw-mode { flex: 1 1 0; min-width: 0; width: auto; max-width: 210px; height: 100%; }
+  .is-touchui .iw-mode__art { height: 56%; }
+  .is-touchui .iw-mode__blurb { margin: 24px 9px 0; font-size: 10.5px; line-height: 1.25; }
+  .is-touchui .iw-mode__tape .iw-display { font-size: 15px; white-space: nowrap; }
+  .is-touchui .iw-mode__kicker { zoom: .8; }
+
+  /* stage select */
+  .is-touchui .iw-ss__left { top: 46px; bottom: 8px; left: calc(10px + env(safe-area-inset-left)); width: 196px; }
+  .is-touchui .iw-ss__left .iw-seclabel { display: none; }
+  .is-touchui .iw-ticket { height: 38px; }
+  .is-touchui .iw-ss__match { padding: 5px 6px; margin: 0; gap: 3px; }
+  .is-touchui .iw-ss__match .iw-setrow__label { font-size: 9px; }
+  .is-touchui .iw-ss__match .iw-seg__opt { padding: 6px 2px; font-size: 10.5px; }
+  .is-touchui .iw-ss__hero { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 46px; height: calc(100vh - 112px); }
+  .is-touchui .iw-ss__blurb, .is-touchui .iw-ss__layout, .is-touchui .iw-ss__timetext, .is-touchui .iw-ss__splat, .is-touchui .iw-ss__drips { display: none; }
+  .is-touchui .iw-ss__name { font-size: 24px; }
+  .is-touchui .iw-ss__foot { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
+  .is-touchui .iw-ss__foot .iw-wchip, .is-touchui .iw-ss__foot .iw-btn--start { height: 46px; }
+  .is-touchui .iw-ss__foot .iw-btn--start { width: 190px; font-size: 22px; }
+
+  /* how to play + settings: scroll inside the screen instead of spilling out of it */
+  .is-touchui .iw-howto__body { top: 48px; bottom: 6px; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); overflow-y: auto; touch-action: pan-y; grid-template-columns: 1.5fr 1fr; gap: 10px; }
+  .is-touchui .iw-howto__rules { gap: 6px; }
+  .is-touchui .iw-rule__art { height: 30px; margin-bottom: 3px; }
+  .is-touchui .iw-rule__text { font-size: 10.5px; }
+  .is-touchui .iw-howto__body .iw-ctl__row { min-height: 24px; }
+  .is-touchui .iw-howto__body .iw-ctl__act, .is-touchui .iw-howto__body .iw-ctl__keys { font-size: 10.5px; }
+  .is-touchui .iw-settings__panel { top: 48px; bottom: 6px; left: calc(10px + env(safe-area-inset-left)); width: 62vw; padding: 7px; overflow-y: auto; touch-action: pan-y; }
+  .is-touchui .iw-settings .iw-prev { display: none; }
+  .is-touchui .iw-settings .iw-tabs { gap: 2px; }
+  .is-touchui .iw-settings .iw-tab { height: 34px; font-size: 11.5px; padding-inline: 8px; }
+  .is-touchui .iw-settings .iw-setrow { min-height: 36px; padding-block: 2px; }
+  .is-touchui .iw-settings__foot { margin-top: 4px; padding-top: 4px; font-size: 11px; }
+  .is-touchui .iw-settings__foot .iw-btn { min-height: 34px; font-size: 11px; }
+
+  /* loadout */
+  .is-touchui .iw-loadout__body { top: 46px; bottom: 6px; left: calc(10px + env(safe-area-inset-left)); width: 56vw; overflow-y: auto; touch-action: pan-y; gap: 4px; }
+  .is-touchui .iw-loadout .iw-wgrid.is-compact .iw-wcard { height: 50px; }
+  .is-touchui .iw-loadout__practice.iw-btn { top: 6px; right: calc(8px + env(safe-area-inset-right)); width: 130px; height: 34px; font-size: 13px; }
+  .is-touchui .iw-loadout__look { top: 46px; right: calc(8px + env(safe-area-inset-right)); width: 170px; zoom: .85; }
+
+  /* pause: just the buttons and the scoreboard */
+  .is-touchui .iw-pause .iw-pctl, .is-touchui .iw-pause__blob, .is-touchui .iw-pause .iw-ppractice__tip { display: none; }
+  .is-touchui .iw-pause__col { left: calc(16px + env(safe-area-inset-left)); width: 210px; gap: 8px; }
+  .is-touchui .iw-pause__title { font-size: 30px; padding: 0; }
+  .is-touchui .iw-pause__menu { gap: 7px; }
+  .is-touchui .iw-pause__menu .iw-btn { height: 44px; min-height: 0; font-size: 15px; margin: 0; }
+  .is-touchui .iw-pause .iw-pmatch { top: 8px; bottom: auto; right: calc(10px + env(safe-area-inset-right)); left: auto; transform: none; width: min(56vw, 430px); max-height: calc(100vh - 16px); overflow-y: auto; touch-action: pan-y; padding: 8px 10px; gap: 6px; }
+  .is-touchui .iw-pause .iw-pclock { zoom: .8; }
+  .is-touchui .iw-pause .iw-rrow { min-height: 0; height: 24px; font-size: 12px; }
+}
