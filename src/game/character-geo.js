@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CS, MC, PART } from './character-mats.js';
-import { addBodyLimbs, addOutfit, bakeBodyAO, bodyLevel, tankGlass, armRadiusAt, armFlatAt, teeSurfacePoint } from './character-outfit.js';
+import { addBodyLimbs, addBareFeet, addOutfit, bakeBodyAO, bodyLevel, tankGlass, armRadiusAt, armFlatAt, teeSurfacePoint } from './character-outfit.js';
 import { HEAD_C, EYE, MOUTH, BROW, EAR, headShape, hairline, addHeadSkin, addEyeballs, JAW_PIVOT, FACE_BONES } from './character-face.js';
 import { TentacleSurface, tentacleTube, suctionCups, curlTip, lockSpines, spineSamples, hairDetail, hairQuality } from './character-hair.js';
 
@@ -584,6 +584,7 @@ function buildSkin(lod = 'hero') {
   addHeadSkin(B, lod);
   // ---- arms + legs (character-outfit.js) + hands (grip contract, below)
   addBodyLimbs(B, bodyLevel(lod));
+  addBareFeet(B, bodyLevel(lod));
   for (const [s, sx] of [['L', 1], ['R', -1]]) {
     const wr = R['hand' + s];
     for (const part of handParts(s, sx, bodyLevel(lod))) {

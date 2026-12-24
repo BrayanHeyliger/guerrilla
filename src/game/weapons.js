@@ -856,7 +856,7 @@ export class Projectiles {
     const p = this.pool.pop() || { pos: new THREE.Vector3(), prev: new THREE.Vector3(), vel: new THREE.Vector3(), start: new THREE.Vector3() };
     // pooled: clear the per-kind optional fields so nothing leaks from the projectile's previous life
     p.volley = null; p.belowFalloff = 0; p.belowFalloffMax = 0; p.burst = null; p.weaponId = null;
-    p.delay = 0; p.head = false; p.wid = null; p.dmgFar = undefined; p.vol = null; p.sp = undefined; p.ghost = false;
+    p.delay = 0; p.head = false; p.wid = null; p.dmgFar = undefined; p.vol = null; p.sp = undefined; p.ghost = false; p.tided = false;
     // look (visual only; _draw falls back to size / defaults for anything left unset)
     p.vis = 0; p.tail0 = undefined; p.tailK = undefined; p.wob = undefined; p.wobF = 0; p.nose = 0; p.sats = 0;
     return p;
@@ -908,6 +908,7 @@ export class Projectiles {
   }
 
   _ghostBeam(a, m, dir, len, charge, near) {
+    G.match?.tide?.beam(m, _v3.copy(dir).normalize(), len, a.team, charge);
     const mesh = this._beamMesh();
     mesh.position.copy(m);
     mesh.quaternion.setFromUnitVectors(ZAX, _v3.copy(dir).normalize());
@@ -1250,6 +1251,7 @@ export class Projectiles {
     const dmg = charge >= 0.999 ? w.damageMax : lerp(w.damageMin, w.damageMax * 0.62, charge);
     const hit = G.physics.raycast(m, dir, range, _hit, true);
     let len = hit.hit ? hit.dist : range;
+    G.match?.tide?.beam(m, dir, range, a.team, charge);
     if (G.subs) { const cut = G.subs.blockRay(m, dir, len, a.team, dmg); if (cut < len) { len = cut; hit.hit = false; } }
     if (G.specials) { const cut = G.specials.rayHit(m, dir, len, a.team, dmg, a); if (cut < len) { len = cut; hit.hit = false; } }
     // first enemy along the beam
@@ -1489,6 +1491,7 @@ export class Projectiles {
   _explodeBomb(b) {
     const s = SUB.bomb;
     const c = b.pos;
+    G.match?.tide?.blast(c, b.team);
     let area = G.paint.splat(_v.copy(c).setY(c.y + 0.2), s.paintRadius, b.team, { seed: Math.random() });
     for (let i = 0; i < 5; i++) {
       const a = Math.random() * Math.PI * 2, r = s.paintRadius * (0.6 + Math.random() * 0.4);
@@ -1596,6 +1599,7 @@ export class Projectiles {
       if (p.drag) p.vel.multiplyScalar(1 - p.drag * dt * (p.age > p.straight ? 1 : 0));
       p.pos.addScaledVector(p.vel, dt);
       let dead = false;
+      G.match?.tide?.shot(p);
       // actors
       for (const e of G.actors) {
         if (e.team === p.team || !e.alive) continue;

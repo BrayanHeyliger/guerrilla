@@ -14,6 +14,7 @@
 //                   hit, jump, land, spawn, specials) · facial animation · dances
 //   application   → kid squash/stretch → pelvis reach solve → torso FK → stabilised head look → two-bone IK legs/arms
 //                   → face → hair spring chains → tank slosh → weapon extras
+import { buildToon } from './toonkid.js';
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
@@ -573,6 +574,7 @@ export class Character {
     };
 
     this._buildRig();
+    this.toon = buildToon(this, this.style.toon);
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -997,7 +999,7 @@ export class Character {
     const L = this.lod, S = this._tierSet(t);
     for (let i = 0; i < 3; i++) {
       const X = this.lodSets[i]; if (!X) continue;
-      for (const m of X.list) { m.visible = i === t; m.material = this._matFor(m.userData.iwMat); m.castShadow = m.userData.iwShadow; }
+      for (const m of X.list) { m.visible = false; m.material = this._matFor(m.userData.iwMat); m.castShadow = m.userData.iwShadow; }
     }
     L.tier = t; L.to = -1; L.f = 0; L.fadeOut.value.x = L.fadeIn.value.x = 0;
     this.meshes = S.meshes;
@@ -1071,7 +1073,7 @@ export class Character {
     if (L.to >= 0 || t === L.tier) return;
     const A = this.lodSets[L.tier], B = this._tierSet(t);
     for (const m of A.list) { m.material = this._ditherMat(m.userData.iwMat, 0); m.castShadow = false; }
-    for (const m of B.list) { m.material = this._ditherMat(m.userData.iwMat, 1); m.castShadow = m.userData.iwShadow; m.visible = true; }
+    for (const m of B.list) { m.material = this._ditherMat(m.userData.iwMat, 1); m.castShadow = m.userData.iwShadow; m.visible = false; }
     L.to = t; L.f = 0; L.props = false; L.fadeOut.value.x = L.fadeIn.value.x = 1e-4;
   }
 
@@ -1139,6 +1141,7 @@ export class Character {
   setColor(color) {
     this.color.set(color);
     this.u.uTeam.value.copy(this.color);
+    this.toon?.setColor(this.color);
     this.mats.fill.color.copy(this.color);
     this.mats.glow.emissive.copy(this.color);
     this.mats.glow.color.copy(this.color).multiplyScalar(0.3);
@@ -1319,6 +1322,7 @@ export class Character {
     for (const m of this._ownMats) m.dispose();
     for (const D of this.matsD) for (const k in D) D[k].dispose();
     for (const k in this.weapons) for (let w = this.weapons[k]; w; w = w.left) { for (const m of w.lamps) m.dispose(); w.coil?.dispose(); }
+    this.toon?.dispose();
     this.skeleton.dispose();
   }
 

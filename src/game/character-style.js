@@ -74,16 +74,18 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'rookie', name: 'Rookie', blurb: 'Fresh off the ferry, team rash guard and long sun-bleached hair.', style: { hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'dash', name: 'Dash', blurb: 'First to paddle out, spiky quiff.', style: { hair: 1, skin: 5, outfit: 9, eyes: 1, hat: 0, brows: 1 } },
-  { id: 'pip', name: 'Pip', blurb: 'Twin tails, always first to the water.', style: { hair: 2, skin: 4, outfit: 4, eyes: 4, hat: 0, brows: 2 } },
-  { id: 'coral', name: 'Coral', blurb: 'Bob cut and unbothered.', style: { hair: 3, skin: 3, outfit: 7, eyes: 5, hat: 0, brows: 0 } },
-  { id: 'marlo', name: 'Marlo', blurb: 'Ponytail up, heat jersey on, game face.', style: { hair: 4, skin: 1, outfit: 8, eyes: 7, hat: 0, brows: 1 } },
-  { id: 'riptide', name: 'Riptide', blurb: 'Mohawk crest and a loud rash guard.', style: { hair: 5, skin: 7, outfit: 5, eyes: 3, hat: 0, brows: 3 } },
-  { id: 'nori', name: 'Nori', blurb: 'Low bun under a bucket hat, very patient sharpshooter.', style: { hair: 6, skin: 6, outfit: 6, eyes: 2, hat: 3, brows: 3 } },
-  { id: 'suki', name: 'Suki', blurb: 'Side-swept and too cool for the lobby.', style: { hair: 7, skin: 8, outfit: 1, eyes: 6, hat: 0, brows: 2 } },
-  { id: 'kelp', name: 'Kelp', blurb: 'Beanie season, all season.', style: { hair: 3, skin: 2, outfit: 2, eyes: 3, hat: 2, brows: 0 } },
-  { id: 'skipper', name: 'Skipper', blurb: 'Snapback, salty hair, harbour regular.', style: { hair: 0, skin: 5, outfit: 3, eyes: 0, hat: 1, brows: 1 } },
+  { id: 'kai', name: 'Kai', blurb: 'Spiky hair, first in the water.', style: { toon: 0, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'luna', name: 'Luna', blurb: 'White buns and a pink streak.', style: { toon: 1, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'rio', name: 'Rio', blurb: 'Cap on, red hair out.', style: { toon: 2, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'maya', name: 'Maya', blurb: 'Two big puffs, big smile.', style: { toon: 3, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'teo', name: 'Teo', blurb: 'Curls full of salt.', style: { toon: 4, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'sol', name: 'Sol', blurb: 'Golden ponytail.', style: { toon: 5, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'max', name: 'Max', blurb: 'Green mohawk, goggles up.', style: { toon: 6, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'zoe', name: 'Zoe', blurb: 'Violet bob.', style: { toon: 7, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'nico', name: 'Nico', blurb: 'Never without the bucket hat.', style: { toon: 8, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'coral', name: 'Coral', blurb: 'Long coral braids.', style: { toon: 9, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'leo', name: 'Leo', blurb: 'Headphones, white sweep.', style: { toon: 10, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'ivy', name: 'Ivy', blurb: 'Long hair and a flower.', style: { toon: 11, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
 ];
 
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
@@ -96,13 +98,15 @@ export function resolveStyle(st = {}, seed = 0) {
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
-  return { ...st, hairCol, hair, skin, outfit, eyes, hat, brows };
+  const toon = wrap(st.toon ?? (seed >> 7) % 12, 12);   // which of the 12 surfer kids (toonkid.js TOONS)
+  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
 export function randomStyle(rng = Math.random) {
   const pick = (n) => Math.min(n - 1, (rng() * n) | 0);
   return {
+    toon: pick(12),
     hair: pick(HAIR_STYLES), skin: pick(SKIN_TONES.length), outfit: pick(OUTFITS.length), eyes: pick(IRIS.length),
     hairCol: pick(HAIR_COLORS.length), hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
   };

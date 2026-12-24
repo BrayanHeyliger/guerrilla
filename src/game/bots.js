@@ -10,6 +10,7 @@ import { PLAYER, DIFFICULTY, SUB, SPECIALS, weaponRange } from '../config.js';
 import { Hit } from './physics.js';
 import { MAIN_KITS, SUB_KITS } from './kits/registry.js';
 
+const _v3tide = new THREE.Vector3();
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _walkHit = new Hit();
 const _stats = { own: 0, enemy: 0, empty: 0, n: 0 };
@@ -379,6 +380,9 @@ export class BotBrain {
         this.mode = m;
       }
     } else if (this.mode !== 'refill' && this.mode !== 'retreat') this.mode = this.target ? 'fight' : 'paint';
+    // Tide War: only take fights that are in reach; otherwise work the wave
+    const tide = G.match?.tide;
+    if (tide && this.mode === 'fight' && this.target && a.pos.distanceTo(this.target.pos) > this._range() + 2) this.mode = 'paint';
 
     // ---------------- navigation goal
     this.goalTimer -= dt; this.repath -= dt;
@@ -402,6 +406,14 @@ export class BotBrain {
         const arrived = !this.path || this.pi >= this.path.length;
         if (arrived && this.zHoldDur > 0) { this.zHoldUntil = this.t + this.zHoldDur; this.zHoldDur = 0; }
         if (this.wiggleT <= 0 && (this.goalTimer <= 0 || (arrived && this.t >= (this.zHoldUntil || 0)))) this._pickZoneGoal(zp);
+      } else if (tide && !MELEE[w.kind]) {
+        // stand a few metres behind the wave, on our own side of it
+        if (this.repath <= 0) {
+          const d = a.team === 0 ? 1 : -1, gap = (tide.z - a.pos.z) * d, reach = this._tideReach(w);
+          if (gap > 1 && gap < reach) this.path = null;
+          else this._pathTo(_v3tide.set(clamp(a.pos.x, -14, 14), 0, clamp(tide.z - d * reach * 0.6, -30, 30)), 0.8);
+          this.repath = 0.8;
+        }
       } else if (this.goalTimer <= 0 || !this.path || this.pi >= this.path.length) this._pickPaintGoal();
     }
 
@@ -616,6 +628,14 @@ export class BotBrain {
         wantPitch = -1.0;
       }
     }
+    // Tide War: facing the wave and in reach → pour water into it
+    if (tide && this.mode === 'paint' && !MELEE[w.kind]) {
+      const d = a.team === 0 ? 1 : -1, gap = (tide.z - a.pos.z) * d;
+      if (gap > 0.5 && gap < this._tideReach(w)) {
+        wantYaw = (d > 0 ? 0 : Math.PI) + Math.sin(this.sweep) * 0.2; wantPitch = 0.04; it.squid = false;
+        it.fire = inkFrac > 0.1 && !(CHARGES[w.kind] && a.weaponRunner.charging && a.weaponRunner.charge >= 0.7);
+      }
+    }
     // ---------------- running specials (and cheering on a teammate's Cheer Orb)
     this._specialCtl(dt, it, move, fightDist, enemyVisible);
     // ---------------- enemy Waddles / Torpedoes after us: shoot them down or get out of the way (aim + trigger + move);
@@ -629,6 +649,8 @@ export class BotBrain {
     if (this._climbAim) { wantYaw = this._climbAim.yaw; wantPitch = this._climbAim.pitch; }
     this._tail(dt, move, wantYaw, wantPitch, aimDist, wantMove, thrAim, enemyVisible);
   }
+
+  _tideReach(w) { return w.kind === 'charger' ? 14 : w.kind === 'spinner' || w.kind === 'splatling' ? 9 : w.kind === 'blaster' ? 6 : 7; }
 
   // shared by turf and boss play: bomb release, the aim spring, the smoothed move command, edge guard, stuck recovery.
   // thrAim: a device / canopy the turf code is drawing a bead on; enemyVisible: in a duel (both unset in boss play)

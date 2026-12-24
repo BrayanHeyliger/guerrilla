@@ -1039,6 +1039,7 @@ function addSocks(B, lv) {
 //   side wave panel) · padded tongue with a woven tab · metal eyelets · criss-cross flat laces with a bow and aglets ·
 //   padded collar + lining · heel pull loop. Rubber wear / stitching / textures are in the cloth shader.
 // ------------------------------------------------------------------------------------------------
+const FOOT_K = 0.85;
 const BARE = true;   // surfers: bare feet in flip-flops (false = the sneaker)
 const _bt = new V3();
 const SK = { L: 0.125, cz: 0.05 };
@@ -1091,7 +1092,7 @@ function skUpperD(phi, t, lvF) {
   if (BARE) {   // bare foot: five toes at the front, no lace throat
     const q0 = skUpper(phi, t, _bt), zl = q0.z - SK.cz;
     const g = Math.pow(Math.abs(Math.cos((q0.x + 0.004) / 0.0172 * Math.PI)), 5);
-    return -0.0062 * g * sstep(0.072, 0.1, zl) * sstep(0.95, 0.5, t) - 0.004 * sstep(0.0, 0.06, zl) * sstep(0.35, 0.75, t);
+    return -0.0085 * g * sstep(0.072, 0.1, zl) * sstep(0.95, 0.5, t) - 0.004 * sstep(0.0, 0.06, zl) * sstep(0.35, 0.75, t);
   }
   const inThroat = sstep(SK_THROAT.t0 - 0.03, SK_THROAT.t0 + 0.04, t) * (1 - sstep(throatHalf(t) - 0.03, throatHalf(t) + 0.02, aa));
   D -= 0.0022 * inThroat;
@@ -1149,10 +1150,10 @@ function shoeParts(lv) {
     const ts = K.densitySamples(nT, 0, 1, (t) => 1 + 0.8 * gauss(t, 0.1) + 1.2 * gauss(t - 1, 0.08) + 0.5 * gauss(t - 0.6, 0.1));
     const rows = ts.map((t) => phis.map((ph) => { const p = skUpper(ph, t, new V3()); skUpperN(ph, t, nn); return p.addScaledVector(nn, skUpperD(ph, t, lvF)); }));
     const tv = ts.slice();
-    // lining folding inside the collar
-    for (const [dy, k] of [[-0.0024, 0.9], [-0.018, 0.84]]) { rows.push(phis.map((ph) => { const c = skCollar(ph, new V3()); return new V3(c.x * k, c.y + dy, -0.004 + (c.z + 0.004) * k); })); tv.push(1 + (1 - k)); }
+    // lining folding inside the collar (bare foot: the skin just closes in round the ankle)
+    for (const [dy, k] of BARE ? [[0.004, 0.86], [0.012, 0.72]] : [[-0.0024, 0.9], [-0.018, 0.84]]) { rows.push(phis.map((ph) => { const c = skCollar(ph, new V3()); return new V3(c.x * k, c.y + dy, -0.004 + (c.z + 0.004) * k); })); tv.push(1 + (1 - k)); }
     const g = K.gridGeo(rows, { wrapU: true, outward: (p, out) => out.set(0, 0.03, SK.cz - 0.03), uv: (i, j) => [i / nP, tv[j]] });
-    parts.push({ geo: g, ex: (p, i, uvA) => BARE ? CS.sock : (uvA.getY(i) > 1.001 ? CS.teamDark : CS.shoe), v3: cl(PART.upper, BARE ? MC.skin : MC.leather, 1), uv: true });
+    parts.push({ geo: g, ex: (p, i, uvA) => BARE ? CS.sock : (uvA.getY(i) > 1.001 ? CS.teamDark : CS.shoe), v3: cl(PART.upper, BARE ? MC.skin : MC.leather, 1), uv: true, foot: BARE });
   }
   if (BARE) {
     // Y strap: toe post between the big toe and the next, then a band down each side of the foot
@@ -1296,13 +1297,34 @@ function shoeParts(lv) {
   return parts;
 }
 
+/** Bare feet (flip-flops): the foot itself, as part of the SKIN mesh. Called next to addBodyLimbs. */
+export function addBareFeet(B, level = 3) {
+  if (!BARE) return;
+  const lv = clamp(level | 0, 0, 4);
+  for (const [s, sx] of [['L', 1], ['R', -1]]) {
+    const F = K.REST['foot' + s];
+    for (const pt of shoeParts(lv)) {
+      if (!pt.foot) continue;
+      const g = pt.geo.clone();
+      // mirrorX: scale() already mirrors the normals and then flips x once more, so turn them back for the lit skin
+      if (sx < 0) { K.mirrorX(g); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setX(i, -n.getX(i)); }
+      if (BARE) g.scale(FOOT_K, 0.94, FOOT_K);   // kid-sized feet and sandals
+      g.translate(F.x, 0, F.z);
+      B.add(g, { v3: [0, 0, 0], color: () => _white,
+        weights: (p) => { const zl = p.z - F.z; const w = sstep(0.056, 0.092, zl) * sstep(0.1, 0.06, p.y); return [['toe' + s, w], ['foot' + s, 1 - w]]; } });
+    }
+  }
+}
+
 function addShoes(B, lv) {
   const parts = shoeParts(lv);
   for (const [s, sx] of [['L', 1], ['R', -1]]) {
     const F = K.REST['foot' + s];
     for (const pt of parts) {
+      if (BARE && pt.foot) continue;
       const g = pt.geo.clone();
       if (sx < 0) K.mirrorX(g);
+      if (BARE) g.scale(FOOT_K, 0.94, FOOT_K);   // kid-sized feet and sandals
       g.translate(F.x, 0, F.z);
       const uvA = g.attributes.uv;
       B.add(g, {
@@ -1419,7 +1441,7 @@ export function addOutfit(B, level = 3) {
   addTee(B, lv);
   addHarness(B, lv);
   addShorts(B, lv);
-  addSocks(B, lv);
+  if (!BARE) addSocks(B, lv);
   addShoes(B, lv);
   addTank(B, lv);
 }

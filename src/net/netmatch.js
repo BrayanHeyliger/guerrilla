@@ -493,7 +493,7 @@ export class NetMatch {
         break;
       }
       case 'bm': this.match?.boss?.onMove(e[2]); break;
-      case 'z': this.match?.zones?.netEvent(e[2]); break;
+      case 'z': (this.match?.zones || this.match?.tide)?.netEvent(e[2]); break;
       case 'bc': { const b = this.match?.boss; if (b && !b.sim) b._crabBurst(e[2], e[3], e[4], e[5], !!e[6]); break; }
     }
   }
@@ -661,7 +661,8 @@ export class NetMatch {
     if (d.mode !== 'boss') m.time = 0;   // (a boss win stops the clock where it was)
     m.result = d.mode === 'boss' ? { mode: 'boss', coverage: d.cov, winner: d.win, boss: d.bo }
       : d.mode === 'zones' ? { mode: 'zones', coverage: d.cov, winner: d.win, reason: d.zr, counts: d.zc, penalty: d.zp, overtime: !!d.zo, log: d.zl || [] }
-        : { coverage: d.cov, winner: d.win };
+        : d.mode === 'tide' ? { mode: 'tide', coverage: d.cov, winner: d.win }
+          : { coverage: d.cov, winner: d.win };
     m.setState('judge');
   }
   sendEnd() { if (this.isHost) this._sendNow({ k: 'end' }); }

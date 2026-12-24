@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G, emit, on, clamp } from '../core/ctx.js';
 import { MATCH, PLAYER, WEAPON_ORDER, SUB_ORDER, SPECIAL_ORDER, BOT_NAMES, TEAM_NAMES, ZONES } from '../config.js';
 import { ZoneControl } from './zones.js';
+import { TideRules, TIDE } from './tide.js';
 import { randomStyle } from './character-style.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
@@ -17,8 +18,9 @@ export class Match {
     this.attract = !!opts.attract;
     this.practice = !!opts.practice;   // solo on an empty stage: no enemies, no teammates, no clock
     // turf | zones (Zone Control) | boss (one squad, team 0, vs HULLBREAKER); attract backdrops and practice are turf
-    this.mode = this.attract || this.practice ? 'turf' : opts.mode === 'boss' ? 'boss' : opts.mode === 'zones' ? 'zones' : 'turf';
-    this.duration = opts.duration || (this.mode === 'zones' ? ZONES.duration : this.mode === 'boss' ? BOSS_MODE.duration : MATCH.defaultDuration);
+    this.mode = this.attract || this.practice ? 'turf' : opts.mode === 'boss' ? 'boss' : opts.mode === 'zones' ? 'zones' : opts.mode === 'tide' ? 'tide' : 'turf';
+    this.duration = opts.duration || (this.mode === 'zones' ? ZONES.duration : this.mode === 'boss' ? BOSS_MODE.duration : this.mode === 'tide' ? TIDE.duration : MATCH.defaultDuration);
+    this.tide = null;              // TideRules (Tide War)
     this.zones = null;             // ZoneControl (Zone Control mode)
     this.time = this.duration;
     this.state = 'init';
@@ -52,6 +54,9 @@ export class Match {
     };
     const names = shuffle([...BOT_NAMES]);
     let ni = 0;
+    // every bot gets a different surfer kid (yours left out), so nobody has a twin until the 12 run out
+    const kids = shuffle([...Array(12).keys()].filter((k) => k !== o.style?.toon));
+    let ti = 0;
     const boss = this.mode === 'boss';
     // humans-only stage (config noBots) offline: a match is just you (the ?devstage walk), the attract backdrop nobody
     // (o.mannequins: idle, brainless kids for the render audits)
@@ -69,7 +74,7 @@ export class Match {
           team, slot: s, weapon: weapons[s], sub, special, isLocal, isBot: !isLocal,
           name: isLocal ? (o.playerName || 'You') : names[ni++ % names.length],
           // your look from the Locker (an empty style resolves from your name); bots get random looks
-          style: isLocal ? { ...(o.style || {}) } : randomStyle(), CharacterClass,
+          style: isLocal ? { ...(o.style || {}) } : { ...randomStyle(), toon: kids[ti++ % kids.length] }, CharacterClass,
         });
         if (isLocal && o.style) { /* reserved for future customisation */ }
         G.scene.add(a.character.root);
@@ -98,6 +103,7 @@ export class Match {
       this.unsubs.push(on('turf', (e) => this._zoneTurf(e)));
     }
     if (this.mode === 'boss') { this.bossMode = new BossMode(this); this.boss = this.bossMode.boss; }
+    if (this.mode === 'tide') this.tide = new TideRules(this);
   }
 
   // Online: the host's roster — who owns which squidkid (players their own, the host the bots).
@@ -130,6 +136,7 @@ export class Match {
       this.unsubs.push(on('turf', (e) => this._zoneTurf(e)));
     }
     if (this.mode === 'boss') { this.bossMode = new BossMode(this); this.boss = this.bossMode.boss; }
+    if (this.mode === 'tide') this.tide = new TideRules(this);
   }
 
   // Zone Control: ink laid while standing on (or aiming into) the live zone counts as objective play (results / XP)
@@ -156,6 +163,7 @@ export class Match {
   }
 
   dispose() {
+    this.tide?.dispose(); this.tide = null;
     this.bossMode?.dispose(); this.bossMode = null; this.boss = null;
     for (const a of this.actors) { G.scene.remove(a.character.root); a.weaponRunner.reset(); a.character.dispose?.(); }
     this.unsubs?.forEach((u) => u());
@@ -227,6 +235,8 @@ export class Match {
     const nm = G.netm;
     for (const a of this.actors) { if (a.remote && nm) nm.applyRemote(a, dt); else a.update(dt); }
     this.bossMode?.update(dt);
+    this.tide?.update(dt);
+    this.tide?._view(dt);
     // soft push between actors
     for (let i = 0; i < this.actors.length; i++) for (let j = i + 1; j < this.actors.length; j++) {
       const a = this.actors[i], b = this.actors[j];
@@ -261,6 +271,15 @@ export class Match {
     }
     if (this.bossMode) {
       this.result = this.bossMode.result();
+      G.netm?.sendResult(this.result);
+      this.setState('judge');
+      return;
+    }
+    if (this.tide) {
+      const cov = G.paint.coverage(), p = this.tide.share();
+      // the bar at the end shows how far the wave got; a wave left in the middle goes to the drier count
+      const winner = this.tide.winner() ?? (cov[0] >= cov[1] ? 0 : 1);
+      this.result = { mode: 'tide', coverage: [p, 1 - p], winner };
       G.netm?.sendResult(this.result);
       this.setState('judge');
       return;

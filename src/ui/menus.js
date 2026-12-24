@@ -87,9 +87,10 @@ const ZONE_GLYPH = '<svg class="iw-ico" viewBox="0 0 64 64" aria-hidden="true"><
 const MODE_INFO = {
   turf: { id: 'turf', label: 'SOAK WAR', name: 'Soak War', icon: GLYPHS.drop, text: 'Soak the most ground before the clock runs out.' },
   zones: { id: 'zones', label: 'ZONE CONTROL', name: 'Zone Control', icon: ZONE_GLYPH, text: 'Hold the live zone to count down from 100 — first to 0 wins.' },
+  tide: { id: 'tide', label: 'TIDE WAR', name: 'Tide War', icon: GLYPHS.drop, text: 'Push the wave into the rival sand castle.' },
   boss: { id: 'boss', label: 'BOSS BATTLE', name: 'Boss Battle', icon: BOSS_GLYPH, text: `Your squad of 8 against ${BOSS_NAME}.` },
 };
-const modeOf = (m) => (m === 'zones' || m === 'boss' ? m : 'turf');
+const modeOf = (m) => (m === 'zones' || m === 'boss' || m === 'tide' ? m : 'turf');
 // the battle modes (Turf War / Zone Control) — the rules cards, the in-match strip and the results use these two
 const BATTLE_MODES = [MODE_INFO.turf, MODE_INFO.zones];
 const ZK = '#15121c';
@@ -155,15 +156,12 @@ const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', b
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
-  { id: 'hair', label: 'HAIR', icon: 'hair', sections: ['hair', 'hairCol', 'hat'] },
-  { id: 'face', label: 'FACE', icon: 'eye', sections: ['eyes', 'brows', 'skin'] },
-  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['outfit'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
   online: 'Private rooms for up to 8 friends — create one or join with a room code',
   loadout: 'Choose your weapon, sub and special — or practice with it',
-  locker: 'Choose your surfer — hair, headgear, eyes, skin and outfit',
+  locker: 'Choose your surfer — 12 kids',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
   credits: 'The kids and code behind GUERRILLA',
@@ -977,6 +975,9 @@ export class Menus {
       { id: 'zones', name: 'ZONE CONTROL', kicker: 'RANKED RULES', img: stageArt('crossmarket', 'day'),
         blurb: 'Take the live zone and hold it: your count ticks down from 100. The zone moves, so keep up!',
         chips: [[GLYPHS.users, '4 V 4'], [GLYPHS.clock, `${Math.round((ZONES.duration || 300) / 60)}:00 + OT`], [ZONE_GLYPH, 'ROTATING ZONES']] },
+      { id: 'tide', name: 'TIDE WAR', kicker: 'NEW WAVE', img: stageArt('playa', 'day'), badge: 'NEW!',
+        blurb: 'Shoot the giant wave to push it. Flood the rival sand castle to win!',
+        chips: [[GLYPHS.users, '4 V 4'], [GLYPHS.clock, '3:00'], [GLYPHS.bot, 'VS BOTS']] },
       { id: 'boss', name: 'BOSS BATTLE', kicker: 'CO-OP', img: stageArt('kelpline', 'dusk'), badge: 'NEW!', beta: true,
         blurb: `Everyone's one squad against ${BOSS_NAME}, a giant crab in a rusted container. Sink it before time runs out!`,
         chips: [[GLYPHS.users, 'SQUAD OF 8'], [GLYPHS.clock, durLabel(bossLen)], [BOSS_GLYPH, '1 BOSS']] },
@@ -1003,7 +1004,7 @@ export class Menus {
           h('i', { class: 'iw-mode__drop is-a', html: SQUID }),
           m.id === 'zones' ? h('i', { class: 'iw-mode__zone', html: ZONE_GLYPH }) : h('b', { class: 'iw-mode__vs iw-display' }, 'VS'),
           h('i', { class: 'iw-mode__drop is-b', html: SQUID }));
-      const c = h('button', { class: `iw-mode iw-mode--${m.id} iw-in iw-in--pop`, style: { '--tilt': `${[-1.4, 0.6, 1.4][i] ?? 0}deg` } },
+      const c = h('button', { class: `iw-mode iw-mode--${m.id} iw-in iw-in--pop`, style: { '--tilt': `${[-1.4, 0.6, -0.6, 1.4][i] ?? 0}deg` } },
         h('span', { class: 'iw-mode__art' }, img, h('i', { class: 'iw-mode__tint' }),
           h('span', { class: 'iw-mode__splat', html: splatSVG({ seed: 51 + i * 9, fill: 'var(--mc)', r: 58, arms: 9, drops: 5 }) }),
           hero, h('i', { class: 'iw-mode__glare' })),
@@ -1572,7 +1573,7 @@ export class Menus {
 
     const el = h('div', { class: 'iw-screen iw-locker' },
       h('div', { class: 'iw-scrim-left' }),
-      this._header('LOCKER', { sub: 'Choose your surfer, then make it yours' }),
+      this._header('LOCKER', { sub: 'Choose your surfer' }),
       body, tag, spinHint,
       this._prompts([['Enter', 'A', 'Wear'], [['Q', 'E'], null, 'Tabs'], ['R', null, 'Shuffle'], ['Esc', 'B', 'Done']]));
     el.querySelector('.iw-prompts').children[1].querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
@@ -1604,7 +1605,7 @@ export class Menus {
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' ? 5 : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' ? 6 : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
       gridWrap.innerHTML = '';
@@ -2853,7 +2854,7 @@ export class Menus {
     const colors = () => this._teamColors();
     const bossMode = () => lob.mode === 'boss';   // Boss Battle: one squad (team 0) vs HULLBREAKER (the session carries lobby.mode)
     const lobMode = () => modeOf(lob.mode);       // turf | zones | boss
-    const LOB_MODES = ['turf', 'zones', 'boss'];
+    const LOB_MODES = ['turf', 'zones', 'tide', 'boss'];
     const S = { launching: null, pendingTeam: null, teamPref: 'auto', emoteCd: 0, lastLobby: null, alive: true, copied: 0, subs: [], age: 0, joins: [], leaves: [], batchT: 0 };
 
     // ---- room code (top-left, big and proud)
@@ -3969,7 +3970,7 @@ export class Menus {
     const reduced = prefersReducedMotion();
     // Zone Control: final countdowns + how it was decided (the coverage-margin tags are a Turf War thing)
     const zd = d.mode === 'zones' && d.zones ? d.zones : null;
-    const resMode = boss ? 'boss' : zd ? 'zones' : 'turf';
+    const resMode = boss ? 'boss' : zd ? 'zones' : d.mode === 'tide' ? 'tide' : 'turf';
     if (zd) {
       const why = ZONE_REASON[zd.reason] || ZONE_REASON.time;
       const icon = zd.reason === 'knockout' ? 'star' : zd.reason === 'time' ? 'stopwatch' : zd.reason === 'comeback' ? 'wave' : 'shield';
