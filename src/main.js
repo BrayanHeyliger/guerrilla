@@ -86,9 +86,15 @@ class Game {
     // v1.1: fov became horizontal — migrate old vertical values once
     // Phones: start on the medium preset (lighter shadows, no ambient occlusion) with a slightly sharper pixel ratio.
     // Moved once; whatever the player picks in Settings afterwards stays.
-    if (isTouchDevice()) {
-      QUALITY.medium.pixelRatio = 1.25;
-      if (!this.settings.phoneQ) { this.settings.phoneQ = true; if (this.settings.quality === 'high') this.settings.quality = 'medium'; saveJSON('inkwave.settings', this.settings); }
+    // Smooth play comes first: every device starts on medium (no ambient occlusion, which draws the whole scene a
+    // second time). Moved once; whatever the player picks in Settings afterwards stays.
+    QUALITY.medium.pixelRatio = 1.25;
+    if (!this.settings.smoothQ) {
+      this.settings.smoothQ = true;
+      if (this.settings.quality === 'high') this.settings.quality = 'medium';
+      // phones: a steady 60 paces better than chasing 120 and missing it
+      if (isTouchDevice() && !this.settings.fpsCap) this.settings.fpsCap = 60;
+      saveJSON('inkwave.settings', this.settings);
     }
     if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
     // Touch devices: on-screen controls, and a quality tier the hardware can actually hold. Decided before the

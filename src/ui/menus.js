@@ -52,7 +52,7 @@ const JOIN_ERR = {
   'Room not found': { title: 'ROOM NOT FOUND', text: 'No room uses that code. Double-check it with your friend — rooms close when everyone leaves.', icon: 'question' },
   'Room is full': { title: 'ROOM IS FULL', text: 'All 8 spots are taken. Ask the host to make space, or open a room of your own.', icon: 'users' },
   'Match in progress': { title: 'MATCH IN PROGRESS', text: 'They are mid-match right now. Try again in a few minutes — the room reopens after the results.', icon: 'clock' },
-  'Could not connect': { title: 'CAN\u2019T CONNECT', text: 'The GUERRILLA servers didn\u2019t answer. Check your connection, then try again.', icon: 'signal' },
+  'Could not connect': { title: 'CAN\u2019T CONNECT', text: 'The WATER RUMBLE servers didn\u2019t answer. Check your connection, then try again.', icon: 'signal' },
   'Room code taken': { title: 'TRY AGAIN', text: 'That room code was just taken. Give it another go.', icon: 'reset' },
   'Lost connection to the room': { title: 'CONNECTION LOST', text: 'The link to the room dropped. Check your connection and join again.', icon: 'signal' },
 };
@@ -164,7 +164,7 @@ const MENU_DESC = {
   locker: 'Choose your surfer — 12 kids',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
-  credits: 'The kids and code behind GUERRILLA',
+  credits: 'The kids and code behind WATER RUMBLE',
 };
 
 const pctFmt = (v) => Math.round(v * 100) + '%';

@@ -2793,3 +2793,9 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 
 /* 12 surfer kids: the old part-by-part look sheet no longer applies */
 .iw-lsheet { display: none !important; }
+
+/* Water Rumble logo art */
+.iw-logo__img { display: block; height: auto; max-width: 92vw; filter: drop-shadow(0 calc(var(--u) * .5) calc(var(--u) * .9) rgba(3, 14, 44, .45)); }
+.iw-logo--xl .iw-logo__img { width: min(calc(var(--u) * 58), 100vh); }
+.iw-logo--md .iw-logo__img { width: min(calc(var(--u) * 32), 62vh); }
+.iw-logo--sm .iw-logo__img { width: min(calc(var(--u) * 20), 40vh); }

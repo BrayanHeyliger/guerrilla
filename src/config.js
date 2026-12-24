@@ -1,7 +1,7 @@
 // Shared tuning + content definitions. Every module reads from here; nothing here imports anything.
 
-export const GAME_TITLE = 'GUERRILLA';
-export const GAME_SUBTITLE = 'Water Wars';
+export const GAME_TITLE = 'WATER RUMBLE';
+export const GAME_SUBTITLE = '';
 export const VERSION = '1.0.0';
 
 // Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
@@ -589,7 +589,7 @@ export const DEFAULT_SETTINGS = {
   padSensitivity: 1.0,
   invertY: false,
   fov: 82,                  // horizontal FOV at 16:9, 65..100
-  quality: 'high',          // 'low' | 'medium' | 'high' | 'ultra'
+  quality: 'medium',        // 'low' | 'medium' | 'high' | 'ultra'
   qualityChosen: false,     // set when the player picks a tier in the settings; the touch default only applies while false
   shadowsChosen: false,     // …and the same for shadows, which the touch default also overrides — tracked separately
                             // so that picking a quality does not drag the shadow setting along with it

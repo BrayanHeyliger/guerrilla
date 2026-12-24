@@ -114,10 +114,10 @@ function drawBanner(g, y0, font) {
     g.font = font(118);
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
-    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('GUERRILLA', ox + 300, 186);
-    g.fillStyle = NAVY; g.fillText('GUERRILLA', ox + 300, 186);
-    g.fillStyle = CORAL; g.fillText('GUERRILLA', ox + 294, 180);
-    g.font = font(34); g.fillStyle = CREAM; g.fillText('WATER WARS  •  SURF CLUB', ox + 320, 205 + 2);
+    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('RUMBLE', ox + 300, 186);
+    g.fillStyle = NAVY; g.fillText('RUMBLE', ox + 300, 186);
+    g.fillStyle = CORAL; g.fillText('RUMBLE', ox + 294, 180);
+    g.font = font(34); g.fillStyle = CREAM; g.fillText('WATER RUMBLE  •  SURF CLUB', ox + 320, 205 + 2);
     // splat accents
     blob(g, ox + 960, 70, 26, 5 + k, MUSTARD);
     blob(g, ox + 925, 110, 12, 7 + k, MUSTARD);

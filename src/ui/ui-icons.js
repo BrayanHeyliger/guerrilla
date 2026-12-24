@@ -576,26 +576,9 @@ export function richText(str) {
 }
 
 // ------------------------------------------------------------------ logo
-/** Big display logo: letters + ink splat + animated drips. size: 'xl' | 'md' | 'sm' */
-export function logoMarkup(title = 'GUERRILLA', subtitle = 'Water Wars', size = 'xl') {
-  const letters = [...title].map((ch, i) => `<span class="iw-logo__l" style="--i:${i}" data-l="${esc(ch)}">${esc(ch)}</span>`).join('');
-  const uid = 'lg' + Math.floor(Math.random() * 1e9).toString(36);
-  const DROP = 'M300 8 C300 8 150 110 150 178 C150 224 220 244 300 244 C380 244 450 224 450 178 C450 110 300 8 300 8 Z';
-  // blue water drop behind the word, with shine + a few little droplets that fall
-  const falling = [[205, 238, 1.0], [300, 246, 1.35], [395, 238, 0.8]].map(([x, y, k], i) =>
-    `<g class="iw-drip" style="--d:${i}"><circle class="iw-drip__drop" cx="${x}" cy="${y}" r="${(6 * k).toFixed(1)}" fill="url(#${uid}g)" stroke="#0a2a66" stroke-width="2.5"/></g>`).join('');
-  return `<div class="iw-logo iw-logo--${size}">
-    <svg class="iw-logo__splat" viewBox="140 0 320 268" aria-hidden="true">
-      <defs><linearGradient id="${uid}g" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#7fe3ff"/><stop offset=".5" stop-color="#2a8cff"/><stop offset="1" stop-color="#1346d6"/></linearGradient></defs>
-      <path d="${DROP}" transform="translate(7 12)" fill="#06214f" opacity=".45"/>
-      <path d="${DROP}" fill="url(#${uid}g)" stroke="#0a2a66" stroke-width="7" stroke-linejoin="round"/>
-      <path d="M232 86 C196 128 186 168 206 196" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="13" stroke-linecap="round"/>
-      <ellipse cx="218" cy="214" rx="9" ry="6" fill="#fff" opacity=".7"/>
-      ${falling}
-    </svg>
-    <div class="iw-logo__word">${letters}</div>
-    ${subtitle ? `<div class="iw-logo__sub"><span>${esc(subtitle)}</span></div>` : ''}
-  </div>`;
+/** The game's logo art. size: 'xl' | 'md' | 'sm' */
+export function logoMarkup(title = 'WATER RUMBLE', subtitle = '', size = 'xl') {
+  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__img" src="assets/brand/logo.webp" alt="${esc(title)}" draggable="false"></div>`;
 }
 
 // ------------------------------------------------------------------ map thumbnails

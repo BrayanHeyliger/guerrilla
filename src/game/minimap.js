@@ -356,7 +356,8 @@ export class Minimap {
       this._band = b + 1 >= BANDS ? 0 : b + 1;
       if (!this._band) this._quiet = false;
     } else if (force || (this.timer <= 0 && this.version !== this.paint.version)) {
-      this.timer = 0.15;
+      const slow = document.documentElement.classList.contains('is-touchui');
+      this.timer = slow ? 0.45 : 0.22;
       const first = this.version === -1;
       this.version = this.paint.version;
       if (first || force) { this._quiet = first; this._drawInk(0, this.h); this._quiet = false; if (first) this.flashT = 9; }
@@ -371,7 +372,7 @@ export class Minimap {
     // dt is accumulated rather than dropped so the compose's own time-based effects keep their real speed.
     this._cAcc = (this._cAcc || 0) + dt;
     this._cN = (this._cN || 0) + 1;
-    if (this._cN >= MAP_COMPOSE_EVERY) { this._cN = 0; const acc = this._cAcc; this._cAcc = 0; this._compose(acc); }
+    if (this._cN >= (document.documentElement.classList.contains('is-touchui') ? MAP_COMPOSE_EVERY * 3 : MAP_COMPOSE_EVERY + 1)) { this._cN = 0; const acc = this._cAcc; this._cAcc = 0; this._compose(acc); }
   }
 
   _compose(dt) {

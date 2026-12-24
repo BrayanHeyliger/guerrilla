@@ -234,7 +234,7 @@ export function buildToon(ch, i) {
     face: new THREE.MeshToonMaterial({ vertexColors: true, map: faceTexture(t), gradientMap: gm }),
   };
   mats.team.color.copy(ch.color);
-  const meshes = [];
+  const meshes = [], lines = [];
   const add = (geo, mat, name, shadow) => {
     const m = new THREE.SkinnedMesh(geo, mat);
     m.bind(ch.skeleton, new THREE.Matrix4());
@@ -242,13 +242,15 @@ export function buildToon(ch, i) {
     m.castShadow = shadow; m.name = 'toon:' + name; ch.kid.add(m); meshes.push(m); return m;
   };
   for (const k of ['body', 'team', 'face']) {
-    const m = add(G[k], mats[k], k, true);
+    const m = add(G[k], mats[k], k, k === 'body');
     m.onBeforeRender = (r, s, cam) => { const f = ch.u.uFlash?.value; if (f?.isColor) mats[k].emissive.copy(f); ch._camHook(r, s, cam); };
-    add(G[k], outlineMaterial(), k + ':line', false);
+    lines.push(add(G[k], outlineMaterial(), k + ':line', false));
   }
   return {
     name: t.name,
     setColor(c) { mats.team.color.copy(c); },
+    // outlines are a few pixels wide: past this distance they cost draws nobody can see
+    detail(near) { for (const m of lines) m.visible = near; },
     dispose() { for (const k in mats) mats[k].dispose(); },
   };
 }

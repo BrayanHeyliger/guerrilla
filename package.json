@@ -1,8 +1,8 @@
 {
   "name": "guerrilla",
-  "productName": "GUERRILLA",
+  "productName": "Water Rumble",
   "version": "1.1.0",
-  "description": "GUERRILLA: Water Wars — a surf + water-gun shooter. Based on INKWAVE by Jayden Davis (MIT).",
+  "description": "Water Rumble — a surf + water-gun shooter. Based on INKWAVE by Jayden Davis (MIT).",
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",

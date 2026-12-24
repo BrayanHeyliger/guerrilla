@@ -243,3 +243,4 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .is-touchui .iw-lobby .iw-btn--ready .iw-btn__sub { display: none; }
 }
+.is-touchui .iw-main__logo .iw-logo__img { width: min(200px, 44vh); }
