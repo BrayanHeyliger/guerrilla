@@ -195,3 +195,17 @@
   .is-touchui .iw-pause .iw-pclock { zoom: .8; }
   .is-touchui .iw-pause .iw-rrow { min-height: 0; height: 24px; font-size: 12px; }
 }
+
+/* ================= computer / web: nothing runs off the window ================= */
+.iw-modesel__row.is-three { gap: calc(var(--u) * 1.6); }
+.iw-modesel__row.is-three .iw-mode { width: calc(var(--u) * 22.6); }
+.iw-modesel__row.is-three .iw-mode__hero.is-boss { width: calc(var(--u) * 20); }
+.iw-modesel__row.is-three .iw-mode__splat { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
+.iw-modesel__row.is-three .iw-mode__tape .iw-display { font-size: calc(var(--u) * 2.3); white-space: nowrap; }
+html:not(.is-touchui) .iw-ss__list.is-many { max-height: calc(var(--u) * 24); }
+html:not(.is-touchui) .iw-ss__match .iw-setup__desc { display: none; }
+html:not(.is-touchui) .iw-loadout__body { bottom: calc(var(--u) * 1.5); overflow-y: auto; scrollbar-width: none; }
+html:not(.is-touchui) .iw-loadout .iw-wd__blurb, html:not(.is-touchui) .iw-loadout .iw-kit__blurb, html:not(.is-touchui) .iw-loadout .iw-kit span:last-child:not([class]) { display: none; }
+html:not(.is-touchui) .iw-main__desc { max-width: calc(var(--u) * 44); }
+html:not(.is-touchui) .iw-corner--bl { display: none; }
+.iw-modesel__row.is-three .iw-mode__chips { display: none; }
