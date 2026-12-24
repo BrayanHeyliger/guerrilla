@@ -370,6 +370,10 @@ export class DioramaOverlay {
     this.when.textContent = G.game?.time === 'dusk' ? 'DUSK' : 'DAY';
     const pad = G.input?.lastDevice === 'pad';
     const plan = !!this._planning;
+    if (document.documentElement.classList.contains('is-touchui') || document.body.classList.contains('is-touchui')) {
+      this.foot.textContent = 'Tap a teammate to Super Jump · tap the map button to close';
+      return;
+    }
     this.foot.innerHTML = pad
       ? richText(plan ? 'Right stick to point · A or D-pad to plan your Super Jump · release VIEW to close' : 'Right stick to point · A or D-pad to Super Jump · release VIEW to close')
       : `${keycap('1')}${keycap('2')}${keycap('3')} <span>${plan ? 'Plan a jump to a teammate' : 'Super Jump to a teammate'}</span> ${keycap('4')} <span>${plan ? 'Base (no jump)' : 'Base'}</span>` +
