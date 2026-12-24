@@ -8,7 +8,7 @@
 // fx.update(dt, camera) · fx.clear() · fx.setLighting(env.getSkyColors()) · fx.stats()
 //
 // Contract API (docs/CONTRACTS.md §4): burst · drop · ring · explosion · splatted · wake · muzzle · spawnFlash · rain
-// Effect recipes (all colours: THREE.Color | hex | css string; vectors are read, never kept):
+// Recipes added by the VFX stream (all colours: THREE.Color | hex | css string; vectors are read, never kept):
 //   footstep(pos, color, surface 0 dry|1 own ink|2 enemy ink, dir, speed)   land(pos, color, surface, speed)
 //   jumpOff(pos, color, surface, swim)   formPop(pos, color, toSquid, inInk)   dive(pos, color, speed)   emerge(pos, color, speed)
 //   bubbles(pos, color, n)   climbDrip(pos, wallNormal, color)   climbPop(pos, dir, color)   hurtDrip(pos, color, size)
@@ -126,7 +126,9 @@ void main() {
   float ndl = dot(n, uSunDirV);
   float up = dot(n, uUpV) * 0.5 + 0.5;
   vec3 amb = mix(uGroundCol, uSkyCol, up);
-  vec3 base = vCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
+  // clear water: mostly sky and light, tinted by the team, brightest in the thin middle
+  vec3 wCol = mix(vCol, vec3(0.86, 0.96, 1.0), 0.34 + 0.24 * z * g);
+  vec3 base = wCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
   float edge = 1.0 - z;
   // light passes through the ink and exits on the far side: a saturated glow opposite the sun, strongest near the rim
   vec2 sxy = normalize(vec2(dot(uSunDirV.xy, bx), dot(uSunDirV.xy, vAx)) + 1e-4);
@@ -137,8 +139,8 @@ void main() {
   vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
   float rup = dot(R, uUpV);
   vec3 env = mix(uGroundCol * 0.7, uSkyCol * 1.4, smoothstep(-0.15, 0.35, rup));
-  float fres = (0.04 + 0.96 * pow(edge, 4.0)) * g;
-  vec3 col = mix(base, env, fres * 0.42);
+  float fres = (0.06 + 0.94 * pow(edge, 3.0)) * g;
+  vec3 col = mix(base, env, fres * 0.7);
   float rl = clamp(dot(R, uSunDirV), 0.0, 1.0);
   col += uSunCol * (pow(rl, 150.0) * 7.0 + pow(rl, 16.0) * 0.28) * g;
   col *= mix(0.85, 1.0, g);
@@ -187,26 +189,16 @@ void main() {
     a = smoothstep(1.0, edge * 0.4, r + (n2 - 0.5) * 0.35) * (0.72 + 0.28 * n2);
     col = vCol.rgb * (0.86 + 0.24 * clamp(vUv.y * 0.8 + 0.2, -1.0, 1.0)) * (0.92 + 0.12 * n2);
   } else if (kind > 2.5) {
-    // squid ghost: pointed mantle with fins, round head, two dark eyes, four wavy tentacles
+    // the soul of a soaked surfer: a clean water drop with a shine
     vec2 q = vUv * vec2(1.0, 1.05);
-    float t = clamp((q.y - 0.05) / 0.9, 0.0, 1.0);
-    float mw = mix(0.46, 0.0, pow(t, 0.9));
-    float fin = 0.22 * exp(-pow((q.y - 0.3) / 0.12, 2.0));
-    float mantle = step(0.02, q.y) * step(q.y, 0.95) * smoothstep(mw + fin + 0.025, mw + fin - 0.025, abs(q.x));
-    float head = smoothstep(0.43, 0.39, length(q - vec2(0.0, -0.12)));
-    float tent = 0.0;
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      float wx = -0.27 + 0.18 * fi + 0.05 * sin(q.y * 9.0 + vMisc.z * 14.0 + fi * 1.7);
-      tent = max(tent, smoothstep(0.07, 0.045, abs(q.x - wx)) * smoothstep(-0.95, -0.85, q.y) * step(q.y, -0.25));
-    }
-    float body = max(max(mantle, head), tent);
-    float eyes = max(smoothstep(0.105, 0.085, length(q - vec2(-0.15, -0.1))), smoothstep(0.105, 0.085, length(q - vec2(0.15, -0.1))));
-    float shine = smoothstep(0.035, 0.02, length(q - vec2(-0.17, -0.07))) + smoothstep(0.035, 0.02, length(q - vec2(0.13, -0.07)));
-    a = body;
+    float t = clamp((q.y + 0.25) / 1.15, 0.0, 1.0);
+    float w = 0.52 * (1.0 - pow(t, 0.8));
+    float tip = smoothstep(w + 0.025, w - 0.025, abs(q.x)) * step(-0.25, q.y) * step(q.y, 0.9);
+    float belly = smoothstep(0.55, 0.51, length(q - vec2(0.0, -0.32)));
+    a = max(tip, belly);
     col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(q.y + 0.4, 0.0, 1.0));
-    col = mix(col, vec3(0.06, 0.06, 0.1), eyes * 0.9);
-    col = mix(col, vec3(1.0), clamp(shine, 0.0, 1.0));
+    float arc = smoothstep(0.06, 0.03, abs(length(q - vec2(0.0, -0.32)) - 0.38)) * step(q.x, -0.1) * step(-0.5, q.y) * step(q.y, -0.05);
+    col = mix(col, vec3(1.0), arc * 0.9);
   } else if (kind > 1.5) {
     // feather: tapered curved vane with barbs, a notch and a quill
     vec2 q = vUv;
@@ -1483,7 +1475,7 @@ export class FX {
     }
   }
 
-  // =================================================================== Effect recipes
+  // =================================================================== VFX-stream recipes
   // Foot plant. surface: 0 dry, 1 own ink, 2 enemy ink (color = the ink under the foot). dir: unit horizontal heading.
   // In ink the foot squelches: a few droplets kicked back and a ripple through the ink surface (no decals).
   footstep(pos, color, surface = 0, dir = null, speed = 5) {
