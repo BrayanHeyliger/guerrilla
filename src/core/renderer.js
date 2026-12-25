@@ -88,7 +88,7 @@ export class Renderer {
     // smoke test and dev tools) turns them back on so a broken shader still fails loudly.
     r.debug.checkShaderErrors = typeof location !== 'undefined' && new URLSearchParams(location.search).has('shadercheck');
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMapping = typeof location !== 'undefined' && new URLSearchParams(location.search).has('aces') ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.0;
     r.info.autoReset = false;
     r.shadowMap.enabled = true;
@@ -187,8 +187,8 @@ export class Renderer {
   // whole image.
   dynFloor() {
     if (this.touch) return 1;
-    const base = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio);
-    return Math.max(0.5, Math.min(0.75, 0.75 / base));
+    // one small step at most: a picture that turns soft mid-match reads as broken graphics
+    return 0.875;
   }
 
   // Dynamic resolution (never on ultra): scale the render density between dynFloor() and 1 of the quality preset.

@@ -792,6 +792,7 @@ export class Character {
     const g = new THREE.Group(); g.position.copy(T.offset); g.rotation.x = T.tilt;
     (this.xb.tank || this.bones.chest).add(g);
     if (this.xb.tank) g.position.sub(this.xb.tank.position);
+    if (this.toon?.tank) { g.position.z += this.toon.tank[0]; g.position.y += this.toon.tank[1]; }
     const glass = new THREE.Mesh(T.glass, getGlassMaterial()); glass.renderOrder = 2;
     const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
     g.add(fill); g.add(glass);
@@ -1362,7 +1363,7 @@ export class Character {
     this.t += dt;
     if (this.toon && G.camera) {
       const c = G.camera.position, p = this.root.position, d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
-      this.toon.detail(d < (G.camera.fov < 35 ? 900 : 144));
+      this.toon.detail(d < (G.camera.fov < 35 ? 1600 : 576));
     }
     const tr = this.tr;
     for (let i = 0; i < TN; i++) tr[i] += dt;

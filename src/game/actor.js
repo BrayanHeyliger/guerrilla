@@ -335,6 +335,7 @@ export class Actor {
     if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0) && !this.climbing) {
       let jv = this.submerged ? P.swimJumpVel : P.jumpVel;
       if (this.surfing) jv *= P.surfJumpVel;
+      if (this.buffs?.jump > 0) jv *= 1.5;   // life ring
       if (onEnemy) jv *= 0.72;
       this.vel.y = jv;
       this.grounded = false; this.coyote = 0; this.jumpBuffer = 0;
@@ -469,6 +470,7 @@ export class Actor {
     else if (onEnemy) { vt = Math.min(vt, P.enemyInkSpeed); A = Math.min(A, P.enemyInkAccel); D = Math.max(P.enemyInkDecel, 0); }
     if (this.status.poison > 0) vt *= SUBS.mist.slow;
     if (this.status.reveal > 0) vt *= SPECIALS.sonar.slow;
+    if (this.buffs?.boost > 0) vt *= 1.35;   // rode the big wave
     if (mh < 0.01) {
       // brake: strong at speed, easing into the stop
       if (sp < 1e-4) { this.vel.x = 0; this.vel.z = 0; return; }
@@ -1048,6 +1050,11 @@ export class Actor {
     ch.setHurt(Math.max(this.hurtFlash, 1 - this.hp / PLAYER.hp) * (this.hp < PLAYER.hp ? 1 : 0), G.teamColors[this.enemyTeam]);
     ch.update(dt, a);
     this._events(a);
+    // soaked players drip as they move; cosmetic drops only (no paint, so turf and score are untouched)
+    if (ch.hurt > 0.15 && hs > 1.5 && this.grounded && this.form === 'kid' && G.fx) {
+      this._dripT = (this._dripT || 0) + dt;
+      if (this._dripT > 0.14) { this._dripT = 0; _v.set(this.pos.x + (Math.random() - 0.5) * 0.4, this.pos.y + 0.55, this.pos.z + (Math.random() - 0.5) * 0.4); G.fx.drop(_v, _v2.set(0, -1, 0), G.teamColors[this.enemyTeam], { size: 0.075, life: 0.8 }); }
+    }
     // surf: spray off the tail, a fan of water on hard carves, and a thin line of your team's water painted behind you
     if (a.surf && this.grounded && hs > 3 && G.fx) {
       this._wakeT = (this._wakeT || 0) + dt;
