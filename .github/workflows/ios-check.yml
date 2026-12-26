@@ -2,7 +2,7 @@
 name: iOS build check
 on:
   push:
-    branches: [guerrilla-v2]
+    branches: [guerrilla-v2, ios-testflight]
     paths: ['ios/**', 'capacitor.config.json', '.github/workflows/ios-check.yml']
   workflow_dispatch:
 permissions:
