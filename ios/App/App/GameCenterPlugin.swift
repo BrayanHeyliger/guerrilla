@@ -26,6 +26,7 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
     private var findCall: CAPPluginCall?
     private var authCalls: [CAPPluginCall] = []
     private var authStarted = false
+    private var authFinished = false
     private var pendingInvite: GKInvite?
     private var matchmaker: GKMatchmakerViewController?
 
@@ -36,8 +37,9 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
             if GKLocalPlayer.local.isAuthenticated { self.resolveAuth(call); return }
             self.authCalls.append(call)
             if self.authStarted {
-                // GameKit only shows its sheet once per launch: a player who dismissed it has to sign in from Settings
-                self.finishAuth()
+                // GameKit only shows its sheet once per launch: a player who dismissed it has to sign in from Settings.
+                // While the first sign-in is still under way, keep the call waiting instead of answering "not signed in".
+                if self.authFinished { self.finishAuth() }
                 return
             }
             self.authStarted = true
@@ -51,6 +53,7 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
                     GKLocalPlayer.local.unregisterListener(self)
                     GKLocalPlayer.local.register(self)
                 }
+                self.authFinished = true
                 self.finishAuth()
             }
         }
