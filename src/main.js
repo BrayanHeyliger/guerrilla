@@ -2,6 +2,7 @@
 import { initJuice } from './game/juice.js';
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
+import { initShop, earn, owns, buy } from './game/shop.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -148,6 +149,7 @@ class Game {
     const qOverride = params.get('quality');
     if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
+    if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
@@ -625,11 +627,12 @@ class Game {
       },
       setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('inkwave.profile', self.profile); },
       // locker look ({ hair, skin, outfit, eyes, hat, brows, … } — indices into character-style.js tables)
+      buyItem: (slot, i) => { const r = buy(self.profile, slot, i); if (r.ok) saveJSON('inkwave.profile', self.profile); return r; },
       setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('inkwave.profile', self.profile); },
       getLoadout: () => ({ weapon: self.profile.weapon || 'shooter', sub: self._subFor(self.profile.weapon), special: self._specialFor(self.profile.weapon) }),
       setLoadout: ({ weapon, sub, special }) => {
         if (weapon !== undefined) {
-          if (!WEAPONS[weapon]) return;
+          if (!WEAPONS[weapon] || !owns(self.profile, 'weapon', weapon)) return;
           self.profile.weapon = weapon;
         }
         if (sub !== undefined) self.profile.sub = SUBS[sub] ? sub : null;
@@ -1243,6 +1246,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1300,6 +1304,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,

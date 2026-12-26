@@ -28,14 +28,16 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
+import { installShop, shopTabFor } from './shop.js';
+import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
 import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
+const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
@@ -169,6 +171,7 @@ const LOCKER_TABS = [
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'outfit'] },
   { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
+  { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
   { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
@@ -1474,6 +1477,7 @@ export class Menus {
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
+      helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
       suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
@@ -1571,7 +1575,7 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0 });
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
     const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
@@ -1590,12 +1594,13 @@ export class Menus {
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
+      if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
       this._fx(t, { tilt: 12 });
       this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
       gridWrap.innerHTML = '';
@@ -1648,7 +1653,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;
@@ -1675,13 +1680,16 @@ export class Menus {
     };
     const wear = (t) => {
       if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
+      else if (!this._owns(t._sec.key, t._i)) { this._shopTab = shopTabFor(t._sec.key); this._sfx('ui_click'); this._go('shop'); }
       else apply({ ...style, [t._sec.key]: t._i }, t._sec.cause, t);
     };
     const randomise = () => {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
       this._sfx('ui_toggle');
       restartAnim(shuffle, 'is-roll');
-      if (!apply(roll, 'random', null)) apply(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll, 'random', null);
+      // shuffle only ever puts on what you own
+      const mine = (st) => wearable(G.game?.profile, st);
+      if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
       if (!reduced) this._burstAt(shuffle.querySelector('.iw-btn__icon'), { count: 12, dist: 7, size: 1 });
     };
 
@@ -1773,8 +1781,10 @@ export class Menus {
         isNew ? h('span', { class: 'iw-wcard__new' }, 'NEW!') : null,
         h('span', { class: 'iw-wcard__glare' }));
       c.dataset.cur = 'own';
+      if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
       this._fx(c, { tilt: 14 });
       this._bind(c, { id: 'w-' + id, accept: () => {
+        if (!this._owns('weapon', id)) { this._shopTab = 'weapon'; this._sfx('ui_click'); this._go('shop'); return; }
         if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); return; }
         equipped = id;
         safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
@@ -3206,7 +3216,9 @@ export class Menus {
           h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }), h('span', { class: 'iw-wcard__glare' }));
         c.dataset.cur = 'own'; c._wid = id;
         this._fx(c, { tilt: 12 });
+        if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
         this._bind(c, { id: 'lw-' + id, accept: () => {
+          if (!this._owns('weapon', id)) { this._sfx('ui_error'); this.toast('Esa arma se compra en la Tienda'); return; }
           if (id !== equipped) {
             equipped = id;
             safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
@@ -4366,6 +4378,7 @@ export class Menus {
 }
 
 installApp(Menus, { h, GLYPHS, fmtInt });
+installShop(Menus, { h, GLYPHS, weaponIcon });
 installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
 // iPhone fires resize while it is still turning, with the old width and height, so check again once it has settled.

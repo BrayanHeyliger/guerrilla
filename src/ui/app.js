@@ -32,6 +32,7 @@ const ICONS = {
   home: svg('M-12 2 L0 -10 L12 2 M-8 0 V12 H8 V0'),
   gun: svg('M-13 -6 H12 V2 H0 L-3 11 H-9 L-7 2 H-13 Z'),
   surfer: svg('M-6 -11 L-14 -4 L-9 3 L-7 1 V12 H7 V1 L9 3 L14 -4 L6 -11 Q0 -6 -6 -11 Z'),
+  shop: svg('M-11 -5 H11 L9 12 H-9 Z M-5 -5 V-7 Q-5 -12 0 -12 Q5 -12 5 -7 V-5'),
   rooms: svg('M-6 -9 a4 4 0 1 0 .1 0 M7 -6 a3 3 0 1 0 .1 0 M-14 11 q8 -14 16 0 M5 8 q4 -9 10 1'),
   cup: svg('M-8 -11 H8 V-3 Q7 5 0 5 Q-7 5 -8 -3 Z M0 5 V11 M-6 12 H6'),
 };
@@ -44,6 +45,7 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
       return [
         h('nav', { class: 'wr-tabs' },
           tab('home', ICONS.home, T('HOME', 'INICIO'), 'main'),
+          tab('shop', ICONS.shop, T('SHOP', 'TIENDA'), 'shop'),
           tab('weapons', ICONS.gun, T('WEAPONS', 'ARMAS'), 'loadout'),
           tab('surfer', ICONS.surfer, T('SURFER', 'SURFISTA'), 'locker'),
           tab('rooms', ICONS.rooms, T('ROOMS', 'SALAS'), 'rooms'),

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HEAD_C } from './character-face.js';
+import { addShopHelmet } from './helmets-shop.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.15, ...o });
 const glass = (c = 0x0a1224) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.12, metalness: 0.75, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
@@ -179,9 +180,10 @@ function mergeByMaterial(g) {
   for (const [m, list] of by) { const mg = mergeGeometries(list, false); list.forEach((x) => x.dispose()); const o = new THREE.Mesh(mg, m); o.castShadow = true; g.add(o); }
 }
 
-const _hoodCache = new Map();   // one build per snack (canvas textures + merged meshes); kids share it through clone()
+const _hoodCache = new Map();   // one build per snack or shop helmet (merged meshes); kids share it through clone()
 export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c) {
-  if (SNACK_HOODS.has(kind) && _hoodCache.has(kind)) return _hoodCache.get(kind).clone();
+  const shop = kind.startsWith('h_'), cached = shop || SNACK_HOODS.has(kind);
+  if (cached && _hoodCache.has(kind)) return _hoodCache.get(kind).clone();
   const g = new THREE.Group(); g.name = 'helmet:' + kind;
   const body = std(c1), acc = std(c2), dk = std(0x10142a, { roughness: 0.5 });
   if (kind === 'moto') {          // full-face: egg shell, big curved visor, chin bar with vents, side pivots, rear spoiler
@@ -211,13 +213,15 @@ export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c) {
     g.add(win(glass(0x0b1630), 2.5, 1.0, 1.9, R * 1.02, 0.96, 1.16));
     g.add(mesh(new THREE.TorusGeometry(R * 0.99, 0.014, 8, 48, Math.PI), acc, [0, 0.0, 0.0], [0.97, 1, 1.16], [Math.PI / 2, 0, Math.PI / 2 * 0 + 0]));
     g.add(mesh(new THREE.BoxGeometry(0.2, 0.012, 0.08), body, [0, 0.075, R * 1.12]));
-  } else if (!SNACK_HOODS.has(kind)) {   // dome: tinted full bubble on a collar ring
+  } else if (kind === 'dome') {   // dome: tinted full bubble on a collar ring
     g.add(mesh(new THREE.SphereGeometry(R * 1.04, 40, 28), glass(0x0e1c3a), [0, 0.0, 0.0], [0.98, 1.0, 1.04]));
     g.add(mesh(new THREE.TorusGeometry(R * 0.86, 0.026, 12, 48), acc, [0, -R * 0.66, 0.0], null, [Math.PI / 2, 0, 0]));
     g.add(mesh(new THREE.SphereGeometry(0.035, 14, 10), glow(c2), [0, R * 1.04, 0]));
   }
-  if (SNACK_HOODS.has(kind)) { snackHood(g, kind); mergeByMaterial(g); }
+  if (SNACK_HOODS.has(kind)) snackHood(g, kind);
+  if (shop) addShopHelmet(g, kind);
+  if (cached) mergeByMaterial(g);
   g.scale.setScalar(0.8); g.position.copy(HEAD_C); g.position.y -= 0.03; g.position.z += 0.005;
-  if (SNACK_HOODS.has(kind)) { _hoodCache.set(kind, g); return g.clone(); }
+  if (cached) { _hoodCache.set(kind, g); return g.clone(); }
   return g;
 }

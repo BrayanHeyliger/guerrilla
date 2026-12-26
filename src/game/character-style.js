@@ -10,6 +10,8 @@
 // classic, so looks saved before those fields existed never change. `randomStyle(rng)` rolls a complete look.
 
 // ---- skin: natural tones with deliberate undertones (the skin shader adds warmth/sheen from the base colour) --------
+import { SHOP_HELMETS } from './shop.js';
+
 export const SKIN_TONES = [
   '#ffd9c2', // 0 fair, rosy
   '#eab48e', // 1 light warm (freckled)
@@ -190,7 +192,8 @@ export function resolveStyle(st = {}, seed = 0) {
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
   const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, ACTIVE_TOONS.length + 1);
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
-  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood };
+  const helm = wrap(st.helm ?? 0, SHOP_HELMETS.length + 1);
+  return { ...st, helm, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
