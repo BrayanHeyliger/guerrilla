@@ -62,6 +62,9 @@ export class CameraRig {
     this.lookAt = new THREE.Vector3();
     this.baseFov = 70;
     this.zoom = 0;
+    this.firstPerson = false;     // view chosen by the player (settings / the view button)
+    this.aiming = false;          // aiming down the sight (first person only)
+    this.fpK = 0;                 // 0 third person … 1 first person
     this.time = 0;
     this.kick = 0;                // visual recoil pitch (radians)
     // follow springs
@@ -178,6 +181,7 @@ export class CameraRig {
     const cam = this.camera;
     const s = G.settings;
     this.baseFov = s?.fov ?? 82;
+    if (this.mode !== 'follow') this.fpK = 0;
     if (this.mode === 'follow' && this.target) this._follow(dt);
     else if (this.mode === 'spectate' && this.spectate) this._spectate(dt);
     else if (this.mode === 'path' && this.path) this._path(dt);
@@ -367,7 +371,11 @@ export class CameraRig {
     else if (!a.grounded && a.vel.y > 2) fk = 1.2;
     this.fovKick = damp(this.fovKick, fk, 5, dt);
     const charging = a.weaponRunner?.charging ? a.weaponRunner.charge : 0;
-    this.zoom = damp(this.zoom, charging > 0.99 ? 14 : charging * 6, 8, dt);
+    // first person: only on foot — surfing, swimming, super jumps and specials read better from behind
+    const fpWant = this.firstPerson && !squid && !swim && !a.surfing && !flying && !special && this.mode === 'follow';
+    this.fpK = clamp(this.fpK + (fpWant ? 1 : -1) * dt / 0.18, 0, 1);
+    const ads = fpWant && this.aiming;
+    this.zoom = damp(this.zoom, Math.max(charging > 0.99 ? 14 : charging * 6, ads ? 22 : 0), ads ? 14 : 8, dt);
     // ---- boom length: soft probe, fast in / slow out
     let want = (squid ? 4.1 : a.surfing ? this.dist + 1.3 : this.dist) - charging * 0.6;
     if (swim) want += clamp((hs - 6) / 6, 0, 1) * 0.35;
@@ -401,6 +409,13 @@ export class CameraRig {
     }
     this.shoulder = damp(this.shoulder || 0, shT, 8, dt);
     if (this.shoulder > 1e-3) cam.position.addScaledVector(_right, this.shoulder);
+    // ---- first person: the lens sits at the character's eyes (same look direction, so only the position blends)
+    const fk1 = this.fpK * this.fpK * (3 - 2 * this.fpK);
+    if (fk1 > 0) {
+      _v.set(p.x, p.y + 1.3 + dip * 0.4, p.z);
+      cam.position.lerp(_v, fk1);
+      this.shoulder = (this.shoulder || 0) * (1 - fk1);
+    }
     // ---- visual recoil (pitch kick up), exact critically-damped spring
     this.kick = clamp(this.kickS.step(0, 22, dt), -0.01, 0.035);
     // ---- orientation = the aim, exactly
@@ -408,6 +423,7 @@ export class CameraRig {
     _v2.y += 0.15;
     if (this.shoulder > 1e-3) _v2.addScaledVector(_right, this.shoulder);   // parallel shift: aim direction unchanged
     cam.up.set(0, 1, 0);
+    if (fk1 > 0) _v2.lerp(_v.copy(cam.position).addScaledVector(fwd, 10), fk1);
     cam.lookAt(_v2);
     if (Math.abs(this.kick) > 1e-6) cam.rotateX(this.kick);
   }

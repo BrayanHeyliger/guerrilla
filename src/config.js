@@ -626,6 +626,7 @@ export const DEFAULT_SETTINGS = {
   touchControls: 'auto',    // on-screen controls: 'auto' (decide by device) | 'on' | 'off'
   touchSensitivity: 1.0,    // touch look multiplier 0.2..3
   touchAutoFire: true,      // touch only: shoot by itself while a rival is under the crosshair and in range
+  firstPerson: false,       // camera at the character's eyes with the blaster in view (V / the eye button)
   touchInvertY: false,      // kept separate from invertY: the natural touch mapping is usually the opposite of the mouse's
 };
 

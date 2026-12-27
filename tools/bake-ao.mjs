@@ -5,13 +5,16 @@ import { deflateSync } from 'node:zlib';
 import * as THREE from 'three';
 import { Level } from '../src/world/level.js';
 import { MAP_LAYOUTS } from '../src/world/maps.js';
+import { layoutFor } from '../src/world/variants.js';
 import { Physics, Hit } from '../src/game/physics.js';
 
 const args = process.argv.slice(2);
 const id = args[0] || 'tidewater';
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? +args[i + 1] : d; };
 const PPM = opt('ppm', 5), RAYS = opt('rays', 48), DIST = opt('dist', 3.5);
-const level = new Level(MAP_LAYOUTS[id]);
+// '<id>.<mode>' bakes that mode's variant
+const [base, mode = 'turf'] = id.split('.');
+const level = new Level(layoutFor(MAP_LAYOUTS[base], mode));
 let size = 512;
 while (!level.layoutLightmap(PPM, size)) size *= 2;
 const phys = new Physics(level);

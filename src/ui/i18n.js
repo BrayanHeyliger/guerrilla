@@ -179,6 +179,9 @@ Gameplay|Juego
 Look speed|Velocidad de cámara
 How far the camera turns when you drag your thumb.|Cuánto gira la cámara al arrastrar el dedo.
 Auto-fire|Disparo automático
+First-person view|Vista en primera persona
+See through your character eyes. The sight button aims.|Ves por los ojos de tu personaje. El botón de mira apunta.
+Press V to swap views. Press X to aim.|Pulsa V para cambiar de vista y X para apuntar.
 Shoots by itself when a rival is in your sights. You can still press the water button any time.|Dispara solo al tener un rival en la mira. El botón de agua sigue funcionando.
 Aim assist|Ayuda para apuntar
 Gently slows and steers your aim onto nearby rivals.|Frena y guía la mira hacia rivales cercanos.

@@ -191,12 +191,14 @@ const pctFmt = (v) => Math.round(v * 100) + '%';
 const TOUCH_UI = isTouchDevice();
 const SETTINGS_TABS = [
   { id: 'controls', label: 'Controls', icon: 'gamepad', rows: TOUCH_UI ? [
+    { key: 'firstPerson', label: 'First-person view', type: 'toggle', help: 'See through your character eyes. The sight button aims.' },
     { key: 'touchSensitivity', label: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'How far the camera turns when you drag your thumb.' },
     { key: 'touchAutoFire', label: 'Auto-fire', type: 'toggle', help: 'Shoots by itself when a rival is in your sights. You can still press the water button any time.' },
     { key: 'aimAssist', label: 'Aim assist', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Gently slows and steers your aim onto nearby rivals.' },
     { key: 'touchInvertY', label: 'Invert vertical look', type: 'toggle', help: 'Drag up to look down.' },
     { key: '_howto', label: 'How to play', type: 'link', help: 'Every button in one place.' },
   ] : [
+    { key: 'firstPerson', label: 'First-person view', type: 'toggle', help: 'Press V to swap views. Press X to aim.' },
     { key: 'sensitivity', label: 'Mouse sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'How far the camera turns for each bit of mouse movement.' },
     { key: 'padSensitivity', label: 'Controller sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'Camera turn speed with the right stick.' },
     { key: 'invertY', label: 'Invert vertical look', type: 'toggle', help: 'Push up to look down, like a flight stick.' },

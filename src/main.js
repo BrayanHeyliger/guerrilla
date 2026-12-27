@@ -40,6 +40,7 @@ import { Projectiles } from './game/weapons.js';
 import { SubSystem } from './game/subs.js';
 import { SpecialSystem } from './game/specials.js';
 import { CameraRig } from './game/cameraRig.js';
+import { ViewModel } from './game/viewmodel.js';
 import { Match } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
@@ -679,6 +680,22 @@ class Game {
   _subFor(weapon) { return (SUBS[this.profile.sub] && this.profile.sub) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).sub || 'bomb'; }
   // the loadout's special: the one picked in the loadout, else the weapon's own
   _specialFor(weapon) { return (SPECIALS[this.profile.special] && this.profile.special) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).special || 'slam'; }
+
+  // first person: show the held blaster in front of the lens and hide the local body while the view is at its eyes
+  _firstPerson(dt, m) {
+    const loc = m && !m.attract ? m.local : null;
+    if (!this.viewModel) { if (!loc || !this.rig.firstPerson) return; this.viewModel = new ViewModel(); }
+    if (this.viewModel.root.parent !== G.scene) G.scene.add(this.viewModel.root);
+    const k = loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.05 ? this.rig.fpK : 0;
+    this.viewModel.update(dt, loc, G.camera, k, this.rig.aiming);
+    const body = loc?.character?.model;
+    if (body) body.visible = k < 0.5;
+    if (this._fpBody && this._fpBody !== body) this._fpBody.visible = true;
+    this._fpBody = body || null;
+    this.hud?.el?.classList.toggle('is-fp', k >= 0.5);
+    this.hud?.el?.classList.toggle('is-ads', k >= 0.5 && this.rig.aiming);
+    this.touch?.el?.classList.toggle('is-fp', !!this.rig.firstPerson);
+  }
 
   _setSettings(partial) {
     Object.assign(this.settings, partial);
@@ -1456,7 +1473,9 @@ class Game {
     // aiming a Vortex Strike (that uses the flat stage map)
     const strikeAiming = !!(m?.local?.specialActive && m.local.specialActive.id === 'strike' && m.local.specialActive.aiming);
     this.rig.setMap?.(!!(m && !m.attract && !m.paused && m.state === 'playing' && m.controller?.mapHeld && !this.menus?.current && !strikeAiming));
+    this.rig.firstPerson = !!this.settings.firstPerson;
     this.rig.update(dt);
+    this._firstPerson(dt, m);
     this._dioFog();
     this.diorama?.update(dt, this.rig.mapK);
     // local player camera-dependent aim must use this frame's camera
@@ -1472,7 +1491,7 @@ class Game {
     // see-through window toward the local player
     {
       const lu = this.levelMat.userData.uniforms;
-      const on = !!(m && !m.attract && loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.3);
+      const on = !!(m && !m.attract && loc && loc.alive && this.rig.fpK < 0.5 && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.3);
       lu.uSeeOn.value = damp(lu.uSeeOn.value, on ? 1 : 0, 10, dt);
       lu.uSeeA.value.copy(G.camera.position);
       if (loc) lu.uSeeB.value.set(loc.pos.x, loc.pos.y + (loc.form === 'squid' ? 0.4 : 1.0), loc.pos.z);
