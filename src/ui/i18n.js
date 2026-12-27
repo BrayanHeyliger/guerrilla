@@ -553,6 +553,13 @@ A starfish that sprays from the middle.|Una estrella de mar que dispara por el c
 Puffed up and full of water.|Inflado y lleno de agua.
 The sea shell that shoots the sea.|La caracola que dispara el mar.
 None|Ninguno
+Sign in to Game Center to play online|Inicia sesión en Game Center para jugar online
+Game Center is not available|Game Center no está disponible
+Nobody joined — try again|No entró nadie: inténtalo otra vez
+Everyone needs the same version — update the app|Todos necesitan la misma versión: actualiza la app
+Everyone left the match|Todos salieron de la partida
+Could not find a match|No se encontró partida
+Disconnected|Desconectado
 Own|El suyo
 Just Shorts|Solo pantalón
 Vampire|Vampiro
