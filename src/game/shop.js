@@ -1,0 +1,70 @@
+// The shop: what costs coins, what the player owns, and how coins are earned. Game coins only — nothing is sold for
+// real money. No rendering here, so it can be tested in node.
+
+/** helmet list, in locker order. style.helm = index + 1 (0 = no helmet). Only ever append. */
+export const SHOP_HELMETS = [
+  ['moto', 'Moto', 0, 0x2f86ff, 0xffd23c], ['racer', 'Carreras', 0, 0xff4fa8, 0x3fe0d0], ['ears', 'Orejitas', 0, 0x2fd27a, 0xfff04a],
+  ['bubble', 'Burbuja', 1500, 0xff7a3c, 0xffffff], ['dome', 'Domo', 1500, 0xa04cff, 0xffc83c],
+  ['h_obra', 'Constructor', 0], ['h_helice', 'Hélice', 0], ['h_sandia', 'Sandía', 0],
+  ['h_gatito', 'Gatito', 2000], ['h_rana', 'Rana', 2000], ['h_abeja', 'Abeja', 2000], ['h_pinguino', 'Pingüino', 2000],
+  ['h_panda', 'Panda', 2500], ['h_calabaza', 'Calabaza', 2500], ['h_santa', 'Santa', 2500], ['h_cangrejo', 'Cangrejo', 2500],
+  ['h_futbol', 'Fútbol', 3000], ['h_bombero', 'Bombero', 3000], ['h_dona', 'Dona', 3000],
+  ['h_pirata', 'Pirata', 3500], ['h_tiburon', 'Tiburón', 3500], ['h_dino', 'Dinosaurio', 3500],
+  ['h_vikingo', 'Vikingo', 4000], ['h_alien', 'Alien', 4000], ['h_robot', 'Robot', 4500], ['h_punk', 'Punk', 4500],
+  ['h_buzo', 'Buzo', 5000], ['h_cohete', 'Cohete', 5500], ['h_astro', 'Astronauta', 6000], ['h_unicornio', 'Unicornio', 6500],
+  ['h_disco', 'Disco', 7000], ['h_dragon', 'Dragón', 8000], ['h_rey', 'Rey', 10000], ['h_oro', 'Oro', 12000], ['h_cangrejo_pro', 'Cangrejo Pro', 0],
+].map(([id, name, price, c1, c2]) => ({ id, name, price, c1, c2 }));
+
+// clothes are indices into the character-style.js tables
+const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500];
+const FLAT = { pants: 150, top: 150, shoe: 100 };
+export const WEAPON_PRICES = { pinza: 800, pez: 900, caracola: 1200, bow: 500, blade: 600, mitts: 500 };
+export const COINS_WIN = 60, COINS_LOSS = 40;
+/** the style fields that can cost coins */
+export const PAID_SLOTS = ['helm', 'suit', 'pants', 'top', 'shoe'];
+
+/** price of value `i` of a style slot (helm, suit, pants, top, shoe) or of a weapon id (slot 'weapon') */
+export function priceOf(slot, i) {
+  if (slot === 'weapon') return WEAPON_PRICES[i] || 0;
+  if (!(i > 0)) return 0;
+  if (slot === 'helm') return SHOP_HELMETS[i - 1]?.price || 0;
+  if (slot === 'suit') return SUIT_PRICES[i] || 0;
+  return FLAT[slot] || 0;
+}
+// helmets are stored by id, so the list can be re-ordered in the shop without losing purchases
+export const itemKey = (slot, i) => `${slot}:${slot === 'helm' ? SHOP_HELMETS[i - 1]?.id : i}`;
+export const owns = (profile, slot, i) => priceOf(slot, i) === 0 || !!profile?.owned?.includes(itemKey(slot, i));
+
+/** Buys an item. Returns { ok } or { ok: false, missing } (coins short). The caller saves the profile. */
+export function buy(profile, slot, i) {
+  if (owns(profile, slot, i)) return { ok: true };
+  const price = priceOf(slot, i), coins = profile.coins || 0;
+  if (coins < price) return { ok: false, missing: price - coins };
+  profile.coins = coins - price;
+  profile.owned = [...(profile.owned || []), itemKey(slot, i)];
+  return { ok: true };
+}
+
+/** Coins for a finished match. */
+export function earn(profile, won) {
+  const n = won ? COINS_WIN : COINS_LOSS;
+  profile.coins = (profile.coins || 0) + n;
+  return n;
+}
+
+/** Once, for a profile from before the shop: what it is already wearing stays its own. */
+export function initShop(profile) {
+  if (Array.isArray(profile.owned)) return false;
+  profile.owned = [];
+  profile.coins = profile.coins || 0;
+  for (const slot of PAID_SLOTS) { const i = profile.style?.[slot] | 0; if (priceOf(slot, i)) profile.owned.push(itemKey(slot, i)); }
+  if (priceOf('weapon', profile.weapon)) profile.owned.push(itemKey('weapon', profile.weapon));
+  return true;
+}
+
+/** A style with everything the player does not own taken off (shuffle, saved looks). */
+export function wearable(profile, style) {
+  const out = { ...style };
+  for (const slot of PAID_SLOTS) if (!owns(profile, slot, out[slot] | 0)) out[slot] = 0;
+  return out;
+}

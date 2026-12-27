@@ -1,11 +1,18 @@
 // Phone-app screens (held sideways): home with tabs, rooms, ranking and privacy. Mixed into Menus by menus.js.
 import { G } from '../core/ctx.js';
 import { gcBridge, gameCenterAvailable } from '../net/gamecenter.js';
+import { waterWord } from './logo-drop.js';
 
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
 export const BOARDS = { total: 'water_rumble_points', best: 'water_rumble_best' };
-export const isAppLayout = () => document.documentElement.classList.contains('is-touchui') && innerWidth > innerHeight && innerHeight <= 500;
+// A phone held sideways. Decided by the phone's own screen size, not by innerHeight: an in-app browser or a page the
+// browser zoomed out can report a taller window than the player sees, and then the phone got the tablet menus.
+export const isAppLayout = () => {
+  if (!document.documentElement.classList.contains('is-touchui') || innerWidth <= innerHeight) return false;
+  const shortSide = Math.min(screen.width || 9999, screen.height || 9999);
+  return innerHeight <= 500 || shortSide <= 500;
+};
 
 /** After a match: keep the career totals and send them to Game Center (iPhone app only). */
 export async function recordScore(profile, gained) {
@@ -25,6 +32,7 @@ const ICONS = {
   home: svg('M-12 2 L0 -10 L12 2 M-8 0 V12 H8 V0'),
   gun: svg('M-13 -6 H12 V2 H0 L-3 11 H-9 L-7 2 H-13 Z'),
   surfer: svg('M-6 -11 L-14 -4 L-9 3 L-7 1 V12 H7 V1 L9 3 L14 -4 L6 -11 Q0 -6 -6 -11 Z'),
+  shop: svg('M-11 -5 H11 L9 12 H-9 Z M-5 -5 V-7 Q-5 -12 0 -12 Q5 -12 5 -7 V-5'),
   rooms: svg('M-6 -9 a4 4 0 1 0 .1 0 M7 -6 a3 3 0 1 0 .1 0 M-14 11 q8 -14 16 0 M5 8 q4 -9 10 1'),
   cup: svg('M-8 -11 H8 V-3 Q7 5 0 5 Q-7 5 -8 -3 Z M0 5 V11 M-6 12 H6'),
 };
@@ -37,6 +45,7 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
       return [
         h('nav', { class: 'wr-tabs' },
           tab('home', ICONS.home, T('HOME', 'INICIO'), 'main'),
+          tab('shop', ICONS.shop, T('SHOP', 'TIENDA'), 'shop'),
           tab('weapons', ICONS.gun, T('WEAPONS', 'ARMAS'), 'loadout'),
           tab('surfer', ICONS.surfer, T('SURFER', 'SURFISTA'), 'locker'),
           tab('rooms', ICONS.rooms, T('ROOMS', 'SALAS'), 'rooms'),
@@ -51,17 +60,26 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
       const modes = APP_MODES();
       let i = Math.max(0, modes.findIndex(([id]) => id === (st.mode || this._settings().lastMode)));
       const modeName = h('b', null, modes[i][1]);
-      const mode = h('button', { class: 'wr-mode' }, h('small', null, T('MODE · tap to change', 'MODO · toca para cambiar')), modeName);
+      const mode = h('button', { class: 'wr-mode' }, h('small', null, T('Mode', 'Modo')), modeName);
       this._bind(mode, { id: 'appmode', accept: () => { i = (i + 1) % modes.length; st.mode = modes[i][0]; this._setSetting('lastMode', st.mode); modeName.textContent = modes[i][1]; this._sfx('ui_click'); } });
-      const play = this._btn({ id: 'play', label: T('PLAY!', '¡JUGAR!'), cls: 'wr-play', sound: 'ui_confirm', accept: () => { st.mode = modes[i][0]; this._go('setup'); } });
+      const play = this._btn({ id: 'play', label: T('Play', 'Jugar'), cls: 'wr-play', sound: 'ui_confirm', accept: () => { st.mode = modes[i][0]; this._go('setup'); } });
       const t = Math.max(0, Math.min(1, prof.xp / Math.max(1, prof.xpToNext)));
-      const chip = h('div', { class: 'wr-me' }, h('em', null, String(prof.level)), h('div', null, h('b', null, prof.name), h('span', null, h('i', { style: `width:${(t * 100).toFixed(0)}%` }))));
-      const top = h('div', { class: 'wr-top' },
-        this._btn({ id: 'settings', label: T('Settings', 'Ajustes'), icon: GLYPHS.gear, cls: 'wr-pill', accept: () => this._go('settings') }),
-        this._btn({ id: 'privacy', label: T('Privacy', 'Privacidad'), cls: 'wr-pill', accept: () => this._go('privacy') }),
-        this._btn({ id: 'credits', label: T('Credits', 'Créditos'), cls: 'wr-pill', accept: () => this._go('credits') }));
-      const logo = h('img', { class: 'wr-logo', src: 'assets/brand/logo.webp', alt: 'Water Rumble' });
-      const el = h('div', { class: 'iw-screen iw-main wr-app' }, this._appShell('home', chip, top, logo, h('div', { class: 'wr-go' }, mode, play)));
+      // one order: who you are (top), the five places (left), one main action (bottom right)
+      const chip = h('div', { class: 'wr-me' }, h('em', { style: `--t:${(t * 100).toFixed(0)}%` }, h('span', null, String(prof.level))), h('div', null, h('b', null, prof.name), h('span', null, h('i', { style: `width:${(t * 100).toFixed(0)}%` }))));
+      const coins = this._btn({ id: 'coins', label: fmtInt(G.game?.profile?.coins || 0), cls: 'wr-coinpill', accept: () => this._go('shop') });
+      const gear = this._btn({ id: 'settings', label: T('Settings', 'Ajustes'), icon: GLYPHS.gear, cls: 'wr-gear', accept: () => this._go('settings') });
+      const logo = h('div', { class: 'wr-word', html: waterWord('water rumble') });
+      const row = (id, icon, label, to) => this._btn({ id: 'tab-' + id, label, icon, cls: 'wr-row-nav', accept: () => this._go(to) });
+      const menu = h('nav', { class: 'wr-menu' },
+        row('shop', ICONS.shop, T('Shop', 'Tienda'), 'shop'),
+        row('weapons', ICONS.gun, T('Weapons', 'Armas'), 'loadout'),
+        row('surfer', ICONS.surfer, T('Surfer', 'Surfista'), 'locker'),
+        row('rooms', ICONS.rooms, T('Rooms', 'Salas'), 'rooms'),
+        row('ranking', ICONS.cup, 'Ranking', 'ranking'));
+      const links = h('div', { class: 'wr-links' },
+        this._btn({ id: 'privacy', label: T('Privacy', 'Privacidad'), cls: 'wr-link', accept: () => this._go('privacy') }),
+        this._btn({ id: 'credits', label: T('Credits', 'Créditos'), cls: 'wr-link', accept: () => this._go('credits') }));
+      const el = h('div', { class: 'iw-screen iw-main wr-app wr-home' }, chip, coins, logo, gear, menu, links, h('div', { class: 'wr-go' }, mode, play));
       // your surfer stands on the stage behind the menu
       const sc = G.game?.showcase;
       if (sc) setTimeout(() => { if (this.current === 'main') { try { sc.showLocker(G.game.profile.style, G.teamColors[0], this._loadout().weapon); } catch (e) { console.warn('[app] surfer', e); } } }, 60);

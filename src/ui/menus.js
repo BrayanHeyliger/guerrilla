@@ -28,13 +28,16 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
+import { installShop, shopTabFor } from './shop.js';
+import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
+import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
+const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
@@ -68,20 +71,27 @@ const TIME_INFO = {
 
 const TIPS = [
   'Ride your own water to zip around and refill your tank.',
-  'Hold [SHIFT] to dive into your water — you are nearly invisible while gliding.',
+  'Dive into your own water to hide: you are nearly invisible while gliding.',
   'Enemy water slows you down and chips away at your health. Wash it out!',
   'Surf up any wall you have soaked to reach high ground.',
-  'In Soak War only soaked ground counts when time runs out. Soaking them just buys you space.',
-  'Your special gauge fills as you soak. Press [F] when it glows — big wave!',
-  'A Water Bomb costs most of your tank — throw it where it soaks the most ground.',
-  'Chargers soak in one fully-charged shot. Keep moving and use cover.',
-  'Rollers wash huge stripes. Flick the roller to splash foes at range.',
   'Low on water? Dive in, refill, then paddle out again.',
-  'Hold [TAB] to open the big map and spot dry ground.',
-  'Zone Control: soak 80% of the live zone to take it — 40% of theirs knocks it back to neutral.',
-  'Zone Control: a side zone on their half counts you down 4× faster than the one on yours.',
-  'Zone Control: lose the zone to the other team and you get a penalty to count off before your count moves again.',
+  'Your special gauge fills as you soak. Use it when it glows: big wave!',
+  'A Water Bomb costs most of your tank. Throw it where it soaks the most ground.',
+  'Chargers soak in one fully charged shot. Keep moving and use cover.',
+  'Rollers wash huge stripes. Flick the roller to splash foes at range.',
+  'In Soak War only soaked ground counts when time runs out. Soaking rivals just buys you space.',
+  'Soak War: save your special for the final seconds to flip the score.',
+  'Zone Control: soak 80% of the live zone to take it, 40% of theirs knocks it back to neutral.',
   'Zone Control: while they hold the zone your special charges fast. Team up and break their hold!',
+  'Tide War: push the wave all the way into the rival sand castle.',
+  'Boss Battle: your squad of 8 takes on one giant. Spread out so one splash cannot hit everyone.',
+  'Open the Locker to swap tops, shoes and water guns for your surfer.',
+  'Try a new surfer in the Locker and make your look your own.',
+  'Pick Day or Dusk on the map screen. Dusk brings long shadows and harbour lights.',
+  'Some matches bring clouds or rain. It only changes the look, never the rules.',
+  'High ground lets you soak more floor in one sweep. Climb when you can.',
+  'Stuck under fire? Dive, glide behind cover and pop out somewhere new.',
+  'Chill bots are relaxed, Fierce bots chase you down. Change it on the map screen.',
 ];
 // Battle modes offered on the stage select (Zone Control: see src/game/zones.js)
 const ZONE_GLYPH = '<svg class="iw-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 21 V12 Q8 8 12 8 H21 M43 8 H52 Q56 8 56 12 V21 M56 43 V52 Q56 56 52 56 H43 M21 56 H12 Q8 56 8 52 V43" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="19" y="19" width="26" height="26" rx="5" fill="currentColor"/></svg>';
@@ -95,7 +105,7 @@ const modeOf = (m) => (m === 'zones' || m === 'boss' || m === 'tide' ? m : 'turf
 // the battle modes (Turf War / Zone Control) — the rules cards, the in-match strip and the results use these two
 const BATTLE_MODES = [MODE_INFO.turf, MODE_INFO.zones];
 const ZK = '#15121c';
-const zNum = (x, y, n, size = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="'Titan One', sans-serif" font-size="${size}" fill="#fff" stroke="${ZK}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>`;
+const zNum = (x, y, n, size = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="'WR Display', sans-serif" font-size="${size}" fill="#fff" stroke="${ZK}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>`;
 const zPill = (x, y, w, hgt, cls, n, size) => `<g transform="translate(${x} ${y})"><rect width="${w}" height="${hgt}" rx="${hgt / 2.6}" fill="${ZK}"/><rect x="2.5" y="2.5" width="${w - 5}" height="${hgt - 5}" rx="${hgt / 3.2}" class="${cls}"/>${zNum(w / 2, hgt * 0.72, n, size)}</g>`;
 const ZONE_FLOOR = `<path d="M10 60 L60 34 L110 60 L60 78 Z" fill="#f4ecdc" stroke="${ZK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 const ZONE_EDGE = `<path d="M30 58 L60 43 L90 58 L60 71 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="5 3" stroke-linejoin="round"/>`;
@@ -110,7 +120,7 @@ const ZONE_RULE_ART = {
     ${zPill(8, 10, 48, 30, 'iw-fa', '37', 17)}${zPill(64, 10, 48, 30, 'iw-fb', '100', 15)}
     <path d="M32 44 L32 60 M25 53 L32 61 L39 53" stroke="${ZK}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M32 44 L32 60 M25 53 L32 61 L39 53" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <g transform="translate(46 56)"><rect width="46" height="20" rx="10" fill="#ffd54a" stroke="${ZK}" stroke-width="2.5"/><text x="23" y="14.5" text-anchor="middle" font-family="'Titan One', sans-serif" font-size="11" fill="${ZK}">0 = WIN</text></g>
+    <g transform="translate(46 56)"><rect width="46" height="20" rx="10" fill="#ffd54a" stroke="${ZK}" stroke-width="2.5"/><text x="23" y="14.5" text-anchor="middle" font-family="'WR Display', sans-serif" font-size="11" fill="${ZK}">0 = WIN</text></g>
   </svg>`,
   rotate: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <rect x="18" y="6" width="84" height="68" rx="10" fill="#f4ecdc" stroke="${ZK}" stroke-width="2.5"/>
@@ -157,12 +167,18 @@ const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', b
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
+  // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
+  { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
+  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'outfit'] },
+  { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
+  { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
+  { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
   online: 'Private rooms for up to 8 friends — create one or join with a room code',
   loadout: 'Choose your weapon, sub and special — or practice with it',
-  locker: 'Choose your surfer — 12 kids',
+  locker: 'Choose your surfer, clothes and water gun',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
   credits: 'The kids and code behind WATER RUMBLE',
@@ -190,6 +206,7 @@ const SETTINGS_TABS = [
     { key: 'fov', label: 'Field of view', type: 'slider', min: 65, max: 100, step: 1, fmt: (v) => Math.round(v) + '°', help: 'Wider shows more of the ground around you.' },
     { key: 'shadows', label: 'Shadows', type: 'toggle', help: 'Soft sun shadows. Turn off for extra speed on older machines.' },
     { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright water and specials.' },
+    { key: 'weather', label: 'Weather', type: 'seg', options: [['random', 'Mix'], ['clear', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain']], help: 'Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes cloudy or rainy. Looks only, the game plays the same.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
     { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
     // desktop app only (the Electron preload provides window.inkwaveNative)
@@ -548,10 +565,10 @@ export class Menus {
   }
 
   /** mode: 'full' (organic ink pour; mid ≈ 380 ms, clear ≈ 1000 ms) · 'light' (quick swipe) · reduced motion → 'fade'. */
+  // screen changes: a short deep-water fade; the light swipe between menu pages is left out
   _runWipe(mid, mode, dir = 1) {
-    const [a, b] = this._accent();
-    const m = mode || (prefersReducedMotion() ? 'fade' : 'full');
-    this.wipe.run({ a, b, mode: m, dir, onMid: mid || null });
+    if (mode === 'light') return;
+    this.wipe.run({ a: '#062a44', b: '#0b3f60', mode: 'fade', dir, onMid: mid || null });
   }
 
   _go(name, opts = {}) { this.show(name, { ...opts, push: true }); }
@@ -834,41 +851,7 @@ export class Menus {
   _panel(cls, ...kids) { return h('div', { class: `iw-panel ${cls || ''}` }, ...kids); }
 
   // ================================================================ SCREEN: loading
-  _scr_loading() {
-    const fill = h('div', { class: 'iw-progress__fill' }, h('i', { class: 'iw-progress__wave' }), h('i', { class: 'iw-progress__edge' }));
-    const pctEl = h('span', { class: 'iw-progress__pct' }, '0%');
-    const label = h('div', { class: 'iw-loading__label' }, this._loading.label);
-    const tipText = h('div', { class: 'iw-tip__text' });
-    const tip = h('div', { class: 'iw-tip iw-in iw-in--up' }, h('span', { class: 'iw-tip__tag' }, 'TIP'), tipText);
-    const wave = (cls, d) => h('div', { class: `iw-wv ${cls}`, html: `<svg viewBox="0 0 1200 160" preserveAspectRatio="none"><path d="${d}"/></svg>` });
-    const bubbles = Array.from({ length: 16 }, (_, i) => h('i', { class: 'iw-bub', style: `left:${(i * 37 + 7) % 100}%;--s:${(0.5 + ((i * 53) % 10) / 9).toFixed(2)}em;--t:${(7 + (i * 5) % 7)}s;--dl:${-((i * 3) % 11)}s` }));
-    const blobs = h('div', { class: 'iw-loading__bg' }, h('i', { class: 'iw-sun' }), h('i', { class: 'iw-rays' }), ...bubbles,
-      wave('iw-wv--3', 'M0 70 C150 20 300 120 450 70 S750 20 900 70 S1100 110 1200 60 V160 H0Z'),
-      wave('iw-wv--2', 'M0 80 C150 130 300 30 450 80 S750 130 900 80 S1100 40 1200 90 V160 H0Z'),
-      wave('iw-wv--1', 'M0 90 C200 40 350 140 600 90 S1000 40 1200 100 V160 H0Z'));
-    const el = h('div', { class: 'iw-screen iw-loading' }, blobs,
-      h('div', { class: 'iw-loading__center' },
-        h('div', { class: 'iw-in iw-in--pop', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
-        h('div', { class: 'iw-progress iw-in iw-in--up' }, h('div', { class: 'iw-progress__track' }, fill), pctEl),
-        h('div', { class: 'iw-in iw-in--up' }, label)),
-      tip,
-      h('div', { class: 'iw-corner iw-corner--br iw-in' }, `v${this._version()}`));
-    let tipIdx = Math.floor(Math.random() * TIPS.length), tipT = 0, lastPct = -1;
-    const setTip = () => { tipText.innerHTML = richText(TIPS[tipIdx % TIPS.length]); restartAnim(tipText, 'is-in'); };
-    setTip();
-    return {
-      el, noCursor: true,
-      setLabel: (t) => { if (label.textContent !== t) { label.textContent = t; restartAnim(label, 'is-in'); } },
-      tick: (dt) => {
-        const p = this._loading.shown;
-        fill.style.transform = `translateX(${(-100 + p * 100).toFixed(2)}%)`;
-        const pr = Math.round(p * 100);
-        if (pr !== lastPct) { pctEl.textContent = pr + '%'; lastPct = pr; }
-        tipT += dt;
-        if (tipT > 4.8) { tipT = 0; tipIdx++; setTip(); }
-      },
-    };
-  }
+  // (SCREEN: loading lives in loading.js)
 
   // ================================================================ SCREEN: title
   _scr_title() {
@@ -1063,7 +1046,8 @@ export class Menus {
     this._stageImgs = [];
     for (const m of this._maps()) {
       for (const t of ['day', 'dusk']) {
-        for (const sm of [true, false]) {
+        // phones: only the thumbnails up front. The 16 big pictures are ~150 MB once decoded; each loads when picked.
+        for (const sm of TOUCH_UI ? [true] : [true, false]) {
           const im = new Image();
           im.decoding = 'async';
           im.src = stageArt(m.id, t, sm);
@@ -1492,6 +1476,13 @@ export class Menus {
       brows: { key: 'brows', title: 'BROWS', count: n(L.BROWS), names: L.BROW_NAMES, art: 'portrait', kind: 'face', cause: 'eyes' },
       skin: { key: 'skin', title: 'SKIN TONE', count: n(L.SKIN_TONES), names: L.SKIN_NAMES, art: 'skin', cause: 'skin' },
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
+      helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      gun: { key: 'gun', title: 'WATER GUN', count: n(L.GUN_SKINS), names: L.GUN_SKIN_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
     };
   }
 
@@ -1584,8 +1575,10 @@ export class Menus {
     let tiles = [];
     let gen = 0;
     const handles = [];
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(presets[t._i].style) : { ...style, [t._sec.key]: t._i });
-    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(presets[t._i].style), style) : style[t._sec.key] === t._i);
+    // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
+    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
       if (sec.art === 'hairc') return skinSwatch(LOOK.HAIR_COLORS[i]);
@@ -1602,12 +1595,13 @@ export class Menus {
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
+      if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
       this._fx(t, { tilt: 12 });
       this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' ? 6 : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
       gridWrap.innerHTML = '';
@@ -1660,7 +1654,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['hair', 'HAIR'], ['hairCol', 'COLOUR'], ['hat', 'HAT'], ['eyes', 'EYES'], ['brows', 'BROWS'], ['skin', 'SKIN'], ['outfit', 'OUTFIT']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;
@@ -1686,14 +1680,17 @@ export class Menus {
       return true;
     };
     const wear = (t) => {
-      if (t._sec.key === '_presets') apply(presets[t._i].style, 'preset', t);
+      if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
+      else if (!this._owns(t._sec.key, t._i)) { this._shopTab = shopTabFor(t._sec.key); this._sfx('ui_click'); this._go('shop'); }
       else apply({ ...style, [t._sec.key]: t._i }, t._sec.cause, t);
     };
     const randomise = () => {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
       this._sfx('ui_toggle');
       restartAnim(shuffle, 'is-roll');
-      if (!apply(roll, 'random', null)) apply(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll, 'random', null);
+      // shuffle only ever puts on what you own
+      const mine = (st) => wearable(G.game?.profile, st);
+      if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
       if (!reduced) this._burstAt(shuffle.querySelector('.iw-btn__icon'), { count: 12, dist: 7, size: 1 });
     };
 
@@ -1770,7 +1767,7 @@ export class Menus {
 
     // ---- weapon cards (grid scales 4 → 9+: 4 columns up to 8, then 5, compact past one screen)
     const n = order.length;
-    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 5;   // 9–12 weapons: two rows of six
+    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 7;   // 9–12 weapons: two rows of six
     const compact = n > cols;
     const cards = order.map((id, i) => {
       const w = Ws[id];
@@ -1778,15 +1775,17 @@ export class Menus {
       const c = h('button', { class: 'iw-wcard iw-in iw-in--pop' + (id === equipped ? ' is-equipped' : '') + (isNew ? ' is-new' : ''), style: { '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
         h('span', { class: 'iw-wcard__ink' }),
         h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-wcard__icon', html: weaponIcon(w.kind || id) }),
+        h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
         h('span', { class: 'iw-wcard__name' }, w.name),
         h('span', { class: 'iw-wcard__kind' }, classOf(w)),
         h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }),
         isNew ? h('span', { class: 'iw-wcard__new' }, 'NEW!') : null,
         h('span', { class: 'iw-wcard__glare' }));
       c.dataset.cur = 'own';
+      if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
       this._fx(c, { tilt: 14 });
       this._bind(c, { id: 'w-' + id, accept: () => {
+        if (!this._owns('weapon', id)) { this._shopTab = 'weapon'; this._sfx('ui_click'); this._go('shop'); return; }
         if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); return; }
         equipped = id;
         safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
@@ -2333,7 +2332,7 @@ export class Menus {
       sec('Open source', 'Includes code by Jayden Davis, used under the MIT License.', h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:'), h('p', { class: 'dim' }, 'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.'), h('p', { class: 'dim' }, 'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.')),
       sec('Made with', 'Procedural everything — kids, weapons, stage, water, music and sound are all generated in code.'),
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
-      sec('Typography', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
+      sec('Typography', 'Baloo 2 — Ek Type', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
       sec('Starring the kids', cast),
       sec('Special thanks', 'Everyone who ever made a splash', 'Every bot that got soaked in testing', 'And you, for playing'),
       h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
@@ -3212,13 +3211,15 @@ export class Menus {
         const c = h('button', { class: 'iw-wcard iw-rowin' + (id === equipped ? ' is-equipped' : ''), style: { '--i': i, '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
           h('span', { class: 'iw-wcard__ink' }),
           h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-          h('span', { class: 'iw-wcard__icon', html: weaponIcon(w.kind || id) }),
+          h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
           h('span', { class: 'iw-wcard__name' }, w.name),
           h('span', { class: 'iw-wcard__kind' }, w.class || KIND_LABEL[w.kind] || ''),
           h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }), h('span', { class: 'iw-wcard__glare' }));
         c.dataset.cur = 'own'; c._wid = id;
         this._fx(c, { tilt: 12 });
+        if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
         this._bind(c, { id: 'lw-' + id, accept: () => {
+          if (!this._owns('weapon', id)) { this._sfx('ui_error'); this.toast('Esa arma se compra en la Tienda'); return; }
           if (id !== equipped) {
             equipped = id;
             safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
@@ -3237,7 +3238,7 @@ export class Menus {
       const drawer = h('div', { class: 'iw-ldr' },
         h('div', { class: 'iw-ldr__card' },
           h('div', { class: 'iw-ldr__head' }, h('span', { class: 'iw-seclabel' }, h('i', { html: WEAPON_ICONS.shooter }), 'CHOOSE YOUR WEAPON'), h('span', { class: 'iw-ldr__hint' }, this._hint('Enter', 'A', 'Equip'), this._hint('Esc', 'B', 'Close'))),
-          h('div', { class: 'iw-ldr__grid', style: { '--cols': order.length > 8 ? 5 : 4 } }, cards),
+          h('div', { class: 'iw-ldr__grid', style: { '--cols': order.length > 14 ? 7 : order.length > 8 ? 5 : 4 } }, cards),
           detail));
       drawer.addEventListener('pointerdown', (e) => { if (e.target === drawer) this._closeModal(); });
       drawer._show = show;
@@ -4378,8 +4379,17 @@ export class Menus {
 }
 
 installApp(Menus, { h, GLYPHS, fmtInt });
+installShop(Menus, { h, GLYPHS, weaponIcon });
+installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
-if (typeof window !== 'undefined') addEventListener('resize', () => {
-  const m = G.menus;
-  if (m?.current === 'main' && !!m.el?.querySelector('.iw-main.wr-app') !== isAppLayout()) m.show('main', { force: true });
-});
+// iPhone fires resize while it is still turning, with the old width and height, so check again once it has settled.
+if (typeof window !== 'undefined') {
+  const relayout = () => {
+    const m = G.menus;
+    if (m?.current === 'main' && !!m.el?.querySelector('.iw-main.wr-app') !== isAppLayout()) m.show('main', { force: true });
+  };
+  const soon = () => { relayout(); setTimeout(relayout, 250); setTimeout(relayout, 700); };
+  addEventListener('resize', soon);
+  addEventListener('orientationchange', soon);
+  if (window.visualViewport) visualViewport.addEventListener('resize', soon);
+}

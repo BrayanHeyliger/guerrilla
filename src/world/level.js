@@ -1,6 +1,8 @@
 // Level: turns a map layout (oriented boxes) into collision blocks, paintable faces and render geometry.
 import * as THREE from 'three';
 import { PATTERN } from './maps.js';
+import { BEACH, themeFace, setThree } from './beach.js';
+setThree(THREE);
 
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
@@ -187,12 +189,14 @@ export class Level {
           wall: Math.abs(n.y) < 0.3, turf: n.y > 0.7, ceiling: n.y < -0.5,
           paintable: b.paint && n.y > -0.5,
           pattern: b.pattern, color: b.color,
+          surf: Math.abs(n.y) < 0.3 ? 'wall' : 'ground',   // what a shot sounds like landing here (beach.js themes it)
           groundedBottom: false,
           atlas: null, grid: -1, nu: 0, nv: 0,
         };
         if (this._faceHidden(face)) continue;
         face.mural = -1;
         if (b.mural) for (const m of b.mural) if (n.x * m.n[0] + n.y * m.n[1] + n.z * m.n[2] > 0.9) face.mural = m.id;
+        if (BEACH) themeFace(face, b, this.layout.id);
         if (b.noPaint) for (const m of b.noPaint) if (n.x * m[0] + n.y * m[1] + n.z * m[2] > 0.9) face.paintable = false;
         if ((b.roof || b.perch) && n.y > 0.5) face.paintable = false;
         if (face.wall) {

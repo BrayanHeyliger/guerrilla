@@ -2,6 +2,8 @@
 import { initJuice } from './game/juice.js';
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
+import { initShop, earn, owns, buy } from './game/shop.js';
+import { resolveStyle } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -20,7 +22,9 @@ import { SwimWake } from './fx/swimWake.js';
 import { ContactShadows } from './fx/contactShadows.js';
 // graphics A/B switches for comparison shots: ?nostaticsh, ?nocontact
 const _gfxQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
-const STATIC_SH_OFF = _gfxQ.has('nostaticsh'), CONTACT_OFF = _gfxQ.has('nocontact');
+const LITE = typeof window !== 'undefined' && !!window.__wrLite;
+const NO3D = _gfxQ.has('no3d');
+const STATIC_SH_OFF = _gfxQ.has('nostaticsh') || LITE, CONTACT_OFF = _gfxQ.has('nocontact') || LITE;
 import { Decor } from './world/decor.js';
 import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
@@ -49,6 +53,8 @@ const REFRESH_RATES = [30, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]; // comm
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
+// same hash the locker uses, so a player who already opened it keeps the look they saw there
+const nameSeed = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
 
 // Modules that may fall back to a stub when their file is missing. Written as literal import() calls on purpose: a
@@ -121,7 +127,9 @@ class Game {
       // was skipped and settings.shadows kept its desktop default of true. Choosing a quality is not choosing
       // shadows, and the phone that had ever opened the quality row would quietly be the slow one.
       let changed = false;
-      if (storedRaw?.qualityChosen !== true && this.settings.quality !== 'low') { this.settings.quality = 'low'; changed = true; }
+      // The iPhone app looks like the web version (medium: glow, full shadows); phone browsers stay on low.
+      const phoneTier = globalThis.Capacitor?.isNativePlatform?.() ? 'medium' : 'low';
+      if (storedRaw?.qualityChosen !== true && this.settings.quality !== phoneTier) { this.settings.quality = phoneTier; changed = true; }
       // Shadows on phones come back in "static" form (main._frame): the sun's shadow map is drawn once per stage for
       // the world alone, so a match pays only for reading it, never for redrawing it. Kids get contact shadows instead.
       // Moved once (gfxV1) for phones that had the old "off" default stored; a player's own choice always stays.
@@ -129,17 +137,28 @@ class Game {
       if (!this.settings.gfxV1) { this.settings.gfxV1 = true; changed = true; }
       if (changed) saveJSON('inkwave.settings', this.settings);
     }
+    // Light graphics: set after the graphics chip gave up once on this device (a lost 3D context), or from the error
+    // box. Android Chrome blocks 3D for a whole site after a few graphics crashes in a row, so the next start has to be
+    // light enough not to crash again: no shadow pass, the smallest buffers, one pixel per screen pixel at most.
+    this.lite = false;
+    this.lite = !!window.__wrLite;
+    if (this.lite) { this.settings.quality = 'low'; this.settings.shadows = false; this.settings.lite = true; }
     // Touch devices also halve the two largest GPU allocations. The tiers are sized for a desktop GPU; on a phone the
     // 2048² ink atlas and the procedural texture set are tens of megabytes of video memory before the world is even
     // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
-    this.memK = this.touchMode ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
+    this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
     const qOverride = params.get('quality');
     if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
+    if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
+    // one surfer everywhere: fill in the whole look once. A half-filled look was completed from the name of each
+    // model (home, locker, match), so the same player showed up with different faces and clothes.
+    const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
+    if (JSON.stringify(look) !== JSON.stringify(this.profile.style)) { this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
@@ -166,6 +185,8 @@ class Game {
       const gl = this.R.renderer.getContext();
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const get = (k) => { const v = gl.getParameter(gl[k]); return Array.isArray(v) ? v.length : v; };
+      this._gpuName = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '?').slice(0, 60);
+      this._gpuCaps = `tex ${get('MAX_TEXTURE_SIZE')} · fu ${get('MAX_FRAGMENT_UNIFORM_VECTORS')} · vu ${get('MAX_VERTEX_UNIFORM_VECTORS')} · ft ${get('MAX_TEXTURE_IMAGE_UNITS')}`;
       window.__beacon?.('gpu', JSON.stringify({
         renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
         webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
@@ -184,14 +205,59 @@ class Game {
     // black world. Poll the context, and reload once it is really gone — at most 3 times in 10 minutes.
     const recover = () => {
       if (this._recovering) return; this._recovering = true;
+      // the next start uses light graphics; if it was already light, stop reloading (each crash brings Chrome closer
+      // to blocking 3D for the site) and say so
+      const wasLite = this.lite;
+      // one loss can be bad luck (iOS reclaims the chip when another app needs it): switch to light graphics only when
+      // the chip was already lost once in the last 10 minutes
+      let recent = []; try { recent = JSON.parse(localStorage.getItem('wr.lost') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
+      recent.push(Date.now());
+      try { localStorage.setItem('wr.lost', JSON.stringify(recent)); if (recent.length >= 2) localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
+      // what was on screen when the chip gave up: a photo of this line is the only report we get from a player's device
+      let detail = '';
+      try {
+        const r = this.R.renderer, progs = (r.info.programs || []).map((p) => p.name || '?');
+        detail = [this._gpuName, this._gpuCaps, `lite ${this.lite ? 1 : 0}`, `screen ${G.menus?.current || '-'}`, `t ${Math.round(performance.now() / 1000)}s`,
+          `frames ${r.info.render.frame}`, `canvas ${r.domElement.width}x${r.domElement.height}`, `programs ${progs.length}: ${progs.slice(-4).join(', ')}`].join(' · ');
+        localStorage.setItem('wr.crash', detail.slice(0, 400));
+      } catch (e) { /* renderer gone */ }
+      if (wasLite) {
+        const el = document.getElementById('boot-error');
+        if (el) {
+          el.textContent = 'The graphics chip stopped the game. Close the browser completely (swipe it away from your recent apps) and open the game again.';
+          const d = document.createElement('div'); d.textContent = detail; d.style.cssText = 'margin-top:0.8em;font-size:0.72em;opacity:0.85;line-height:1.3;word-break:break-word'; el.appendChild(d);
+          el.style.display = 'block';
+        }
+        return;
+      }
       let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
       if (n.length >= 3) return;
       n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
       setTimeout(() => location.reload(), 400);
     };
     if (this.touchMode) {
-      this.R.renderer.domElement.addEventListener('webglcontextlost', recover, false);
-      setInterval(() => { if (!document.hidden && this.R.renderer.getContext().isContextLost()) recover(); }, 2000);
+      // A lost context is first given back to the browser (three.js asks for it to be restored): when it comes back the
+      // game re-bakes what lived only on the chip and carries on where it was. Only if nothing comes back within 5 s
+      // does the page reload — that reload used to happen at once, dropping a player mid-match onto the loading screen.
+      const cv = this.R.renderer.domElement;
+      let lostSince = 0;
+      const lost = () => { if (!lostSince) lostSince = performance.now(); };
+      cv.addEventListener('webglcontextlost', lost, false);
+      cv.addEventListener('webglcontextrestored', () => {
+        lostSince = 0;
+        window.__beacon?.('context-restored', '');
+        // after three.js has re-initialised its state (its own restored handler runs first)
+        setTimeout(() => {
+          try { G.env?.rebakeAfterRestore?.(); if (G.env?.envMap && G.scene) G.scene.environment = G.env.envMap; } catch (e) { console.warn('[inkwave] rebake', e); }
+          try { G.paint?.repaint?.(); } catch (e) { console.warn('[inkwave] repaint', e); }
+          try { this.showcase?.lob?.set?._rebakeEnv?.(); } catch (e) { /* lobby set not loaded */ }
+        }, 0);
+      }, false);
+      setInterval(() => {
+        if (document.hidden) { if (lostSince) lostSince = performance.now(); return; }   // iOS restores once the tab is back
+        if (this.R.renderer.getContext().isContextLost()) { lost(); if (performance.now() - lostSince > 5000) recover(); }
+        else lostSince = 0;
+      }, 1000);
     }
     // ?proglog records every shader program in creation order. Attached here — the moment the renderer exists and
     // before anything renders — so the list is complete; a device that dies partway through compilation can then be
@@ -222,7 +288,9 @@ class Game {
       // orientation.lock needs in order to hold landscape (so a phone that does not rotate with the hand still
       // plays, and the portrait gate stays a hint rather than a requirement). ?nofullscreen opts out for a device
       // test that needs the URL bar visible.
-      if (!params.has('nofullscreen')) {
+      // Never inside the iOS app: it is already full screen and landscape, and WKWebView's element fullscreen throws a
+      // native view-hierarchy exception under Capacitor, which closes the app on the first tap.
+      if (!params.has('nofullscreen') && !globalThis.Capacitor?.isNativePlatform?.()) {
         const enterFs = () => {
           const el = document.documentElement;
           if (document.fullscreenElement || !el.requestFullscreen) return;
@@ -269,6 +337,7 @@ class Game {
     if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[inkwave] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
     this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
+    this.weather = this._pickWeather();
     const q = QUALITY[this.settings.quality] || QUALITY.high;
     this.murals = await createMuralTexture();
     try {
@@ -280,7 +349,7 @@ class Game {
     this.contactShadows = new ContactShadows(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
     await progress(0.4, 'Filling the harbor…');
     const B = G.level.bounds;
-    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
+    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, weather: this.weather, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
     if (G.env.envMap) scene.environment = G.env.envMap;
     // sky-fill balance (scene.environmentIntensity, hemisphere) + per-theme exposure are the environment theme's job
     // (Environment.setTheme), so a stage/time looks the same booted into or switched to mid-session
@@ -415,11 +484,14 @@ class Game {
     if (this.PropKit) {
       try {
         this.props = new this.PropKit(scene, { castShadow: true, quality: this.settings.quality });
+        const stand = [];
         for (const it of dressingFor(layoutId)) {
           if (!inMode(it, mode)) continue;
           const r = this.props.add(it.type, it);
-          if (r && r.colliders) colliders.push(...r.colliders);
+          if (r && r.colliders) { colliders.push(...r.colliders); if (it.ghost && it.stand !== false) stand.push(...r.colliders); }
         }
+        // beach remodel: every prop whose look was swapped keeps its colliders, drawn here as beach pieces
+        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true });
         this.props.build();
       } catch (e) { console.error('[inkwave] props failed', e); this.props = null; }
     }
@@ -566,11 +638,12 @@ class Game {
       },
       setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('inkwave.profile', self.profile); },
       // locker look ({ hair, skin, outfit, eyes, hat, brows, … } — indices into character-style.js tables)
+      buyItem: (slot, i) => { const r = buy(self.profile, slot, i); if (r.ok) saveJSON('inkwave.profile', self.profile); return r; },
       setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('inkwave.profile', self.profile); },
       getLoadout: () => ({ weapon: self.profile.weapon || 'shooter', sub: self._subFor(self.profile.weapon), special: self._specialFor(self.profile.weapon) }),
       setLoadout: ({ weapon, sub, special }) => {
         if (weapon !== undefined) {
-          if (!WEAPONS[weapon]) return;
+          if (!WEAPONS[weapon] || !owns(self.profile, 'weapon', weapon)) return;
           self.profile.weapon = weapon;
         }
         if (sub !== undefined) self.profile.sub = SUBS[sub] ? sub : null;
@@ -858,6 +931,15 @@ class Game {
 
   // ---------------------------------------------------------------------------------------- match flow
   // lamps, signs, lit windows: follow the environment's night factor (0 day / golden … 1 dusk)
+  /** The weather for the next match: ?weather= (clear|cloudy|rain) wins, else settings.weather; 'random' rolls one
+   *  (mostly sunny, sometimes overcast, now and then rain). Cosmetic only, so online players may each see their own. */
+  _pickWeather() {
+    const w = new URLSearchParams(location.search).get('weather') || this.settings.weather || 'random';
+    if (w === 'clear' || w === 'cloudy' || w === 'rain') return w;
+    const r = Math.random();
+    return r < 0.6 ? 'clear' : r < 0.85 ? 'cloudy' : 'rain';
+  }
+
   _applyNight() {
     const k = G.env?.getSkyColors?.()?.night ?? 0;
     this.props?.setNight?.(k); this.decor?.setNight?.(k);
@@ -901,9 +983,10 @@ class Game {
     await this._buildWorld(map, opts.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, opts.time);
     this.time = opts.time === 'dusk' ? 'dusk' : 'day';
-    if (theme !== this.theme) {
-      this.theme = theme;
-      G.env.setTheme?.(theme);
+    const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
+    if (theme !== this.theme || weather !== this.weather) {
+      this.theme = theme; this.weather = weather;
+      G.env.setTheme?.(theme, weather);
       if (G.env.envMap) G.scene.environment = G.env.envMap;
       G.fx.setLighting?.(G.env.getSkyColors?.());
     }
@@ -993,9 +1076,10 @@ class Game {
     await this._buildWorld(map, cfg.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, cfg.time);
     this.time = cfg.time === 'dusk' ? 'dusk' : 'day';
-    if (theme !== this.theme) {
-      this.theme = theme;
-      G.env.setTheme?.(theme);
+    const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
+    if (theme !== this.theme || weather !== this.weather) {
+      this.theme = theme; this.weather = weather;
+      G.env.setTheme?.(theme, weather);
       if (G.env.envMap) G.scene.environment = G.env.envMap;
       G.fx.setLighting?.(G.env.getSkyColors?.());
     }
@@ -1023,6 +1107,10 @@ class Game {
   // weapons) and build every kid's tier meshes while the screen is still faded out, so none of it lands mid-match.
   // Programs are shared, so after the first kid of each weapon the rest are a few ms each.
   async _warmCharacters(m) {
+    // specials that put a model in the hand (zooka, blower, jetpack, stamp): build it for every kid who carries that
+    // special now, inside the loading fade, instead of the first time they fire it mid-match (a hitch on phones)
+    const SP_HELD = { zooka: 'sp_zooka', blower: 'sp_blower', jetpack: 'sp_jetgun', stamp: 'sp_stamp' };
+    for (const a of m.actors) { const k = SP_HELD[a.specialId]; if (k && a.character?._getWeapon) try { a.character._getWeapon(k); } catch (e) { /* built on first use */ } }
     const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[inkwave] warm', e)) : null).filter(Boolean);
     if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[inkwave] boss warm', e)));
     if (jobs.length) await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 8000))]);   // never hang a load
@@ -1169,6 +1257,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1226,6 +1315,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1397,6 +1487,17 @@ class Game {
     this.showcase.update(dt);
     this._updateLocalLoops(dt);
     this._updateAmbience(dt);
+    // occlusion: positional sounds behind a wall from the player's head come through muffled (audio.js _voice)
+    if (G.audio && !G.audio.occluder && G.physics) {
+      const oh = new Hit(), oa = new THREE.Vector3();
+      G.audio.occluder = (pos) => {
+        const loc = this.match?.local, ph = G.physics;
+        if (!ph) return false;
+        if (loc && loc.alive) oa.set(loc.pos.x, loc.pos.y + 1.3, loc.pos.z); else oa.copy(G.camera.position);
+        return ph.segment(oa, pos, oh, true).hit && oh.dist < oa.distanceTo(pos) - 0.6;   // the source's own wall face isn't cover
+      };
+      if (new URLSearchParams(location.search).get('occlusion') === 'off') G.audio.noOcclusion = true;
+    }
     // audio listener
     if (G.audio?.setListener) {
       const cam = this.rig.gameCam || G.camera;   // the player's ears stay with the player while the map is up
@@ -1404,7 +1505,7 @@ class Game {
     }
     // post uniforms (low-hp vignette)
     const g = this.R.grade.uniforms;
-    const hpK = loc && m && !m.attract && loc.alive ? clamp(1 - loc.hp / 55, 0, 1) : 0;
+    const hpK = loc && m && !m.attract && loc.alive ? clamp(1 - loc.hp / (PLAYER.hp * 0.55), 0, 1) : 0;
     g.uHurt.value = damp(g.uHurt.value, hpK * 0.8, 6, dt);
     if (loc) g.uHurtColor.value.copy(G.teamColors[loc.enemyTeam]);
     // shadows: every frame (half-rate updates made moving shadows — your own, right under the crosshair — judder);
@@ -1415,7 +1516,8 @@ class Game {
     // Static shadow mode (phones on the low preset): the shadow map holds the stage only and is redrawn just when the
     // stage or the sun changes, so the per-frame shadow pass (every caster drawn again) is gone. Kids, which move,
     // are left out of it and get contact shadows (fx/contactShadows.js).
-    const staticSh = this.touchMode && this.settings.quality === 'low' && !STATIC_SH_OFF;
+    // (the iPhone app runs medium for the web look, but keeps the cheap drawn-once stage shadows)
+    const staticSh = this.touchMode && (this.settings.quality === 'low' || (this.settings.quality === 'medium' && !!globalThis.Capacitor?.isNativePlatform?.())) && !STATIC_SH_OFF;
     this._bakeStaticShadow(sm, staticSh, !setUp && !this._skipRender);
     if (staticSh) { /* shadow map redrawn only on change (above) */ }
     else if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;
@@ -1423,7 +1525,9 @@ class Game {
       this.contactShadows.enabled = !CONTACT_OFF && (staticSh || this.settings.shadows === false);
       this.contactShadows.update();
     }
-    if (!this._skipRender) {
+    // tablet test page: ?no3d draws nothing 3D while a menu is up (finds whether the menu scene is what crashes a GPU)
+    const no3d = NO3D && G.mode !== 'match';
+    if (!this._skipRender && !no3d) {
       if (!setUp) this.R.render();
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
@@ -1705,5 +1809,20 @@ game.boot().catch((e) => {
   try { progs = (game.R?.renderer?.info?.programs || []).map((p) => p.name || '?').join(' | ') || 'none'; } catch { /* renderer never built */ }
   window.__beacon?.('boot', `programs=[${progs}] :: ` + ((e && e.stack) || e));   // reaches the dev server's log
   const el = document.getElementById('boot-error');
-  if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
+  if (el && (e?.noWebGL || /WebGL context/i.test(String(e?.message)))) {
+    // the browser would not open 3D at all: say what helps instead of a bare engine error, and offer a retry
+    el.innerHTML = '';
+    const p = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.marginBottom = '0.6em'; el.appendChild(d); };
+    p('Your browser could not start 3D graphics right now.');
+    p('Chrome stops 3D for a website after the graphics chip crashes. Close the browser completely (swipe it away from your recent apps, not just the tab) and open the game again: it will start with light graphics.');
+    p('If it still fails: turn on hardware acceleration in the browser settings or update the browser.');
+    const b = document.createElement('button'); b.textContent = 'Try with light graphics';
+    b.style.cssText = 'margin-top:0.4em;padding:0.5em 1.4em;border:0;border-radius:0.6em;font:inherit;font-weight:700;background:#fff;color:#c4223a;cursor:pointer';
+    b.onclick = () => { try { localStorage.setItem('wr.lite', '1'); } catch (x) { /* private mode */ } location.reload(); }; el.appendChild(b);
+    const info = document.createElement('div');
+    info.textContent = (e?.glInfo || '') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120);
+    info.style.cssText = 'margin-top:0.9em;font-size:0.72em;opacity:0.8;line-height:1.3;word-break:break-word';
+    el.appendChild(info);
+    el.style.display = 'block';
+  } else if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
 });

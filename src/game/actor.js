@@ -17,6 +17,9 @@ import { PLAYER, WEAPONS, SPECIALS, SUBS } from '../config.js';
 import { makeContacts, Hit, GroundHit, WALKABLE } from './physics.js';
 import { WeaponRunner } from './weapons.js';
 import { MAIN_KITS } from './kits/registry.js';
+// ?foam=off (or G.noFoam = true at runtime): the old wake without the white foam trail, for before/after comparisons;
+// the light-graphics mode (wr.lite / ?lite, weak Android GPUs) never draws it
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('foam') === 'off') G.noFoam = true;
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _fwd = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -282,8 +285,9 @@ export class Actor {
     // ---- form: squid while the swim button is held. Swim + fire both held → the most recent press wins, so diving
     // mid-spray and popping out of the ink to shoot both work instantly (the pop-out shot is buffered, never lost).
     const fireWins = (intent.fire || this.fireBuffer > 0) && this._firePressT >= this._squidPressT;
-    // surf charge (dry ground only): ~4 s of surfing, then it cools off and recharges (~5 s) before the next ride
-    const sfOk = intent.squid && !this.surfLock && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
+    // propulsor charge (the right-hand tank; dry ground only): it lights only on a FULL tank, burns ~4 s, then refills
+    // (~5 s from empty) before the next boost. Letting go early keeps what is left, but the next light needs it full again.
+    const sfOk = intent.squid && (this.surfing || !this.surfLock) && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
     // start: on the ground, on anything but your own water (there you dive instead — unless you are shooting)
     const sfStart = this.grounded && this.form === 'kid' && (this.groundTeam !== 1 || fireWins);
     const surfing = sfOk && (this.surfing || sfStart) && !this._wetWallAhead();
@@ -293,7 +297,7 @@ export class Actor {
       if (surfing) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 12, speed: 3.4, size: 0.08 });
     }
     if (surfing) this.surfE = Math.max(0, this.surfE - dt / P.surfTime); else this.surfE = Math.min(1, this.surfE + dt / P.surfRecharge);
-    if (this.surfE <= 0) this.surfLock = true; else if (this.surfE >= 0.45) this.surfLock = false;
+    this.surfLock = this.surfing ? this.surfE <= 0 : this.surfE < 1;
     // dive (the drop): own water, walls and the air — a drained board just drops you back to running
     const wantSquid = intent.squid && !surfing && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid)
       && (this.groundTeam === 1 || !this.grounded || this.climbing || this._wetWallAhead());
@@ -1024,7 +1028,7 @@ export class Actor {
     a.rolling = this.weaponRunner.rolling;
     a.subAim = !!this.weaponRunner.aimingSub || !!(this.specialActive && this.specialActive.raise);      // bomb cocked / orb held up
     a.form = !isSquid ? 'kid' : this.climbing ? 'climb' : this.submerged ? 'swim' : 'squid';
-    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid surfing on a board (character.js)
+    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid riding the twin-tank propulsors (character.js)
     a.surfE = this.surfE;
     if (a.surf) a.form = 'kid';
     if (this.specialActive && (this.specialActive.body || this.specialActive.noSquid)) a.form = 'kid';
@@ -1064,6 +1068,8 @@ export class Actor {
         const yv = this.yawVel || 0;
         if (Math.abs(yv) > 1.6 && G.fx.swimCarve) G.fx.swimCarve(this.pos, _v, _v2.set(-_v.z * Math.sign(yv), 0, _v.x * Math.sign(yv)), this.color, Math.min(1, Math.abs(yv) / 5));
       }
+      this._foamT = (this._foamT || 0) + dt;
+      if (this._foamT > 0.055 && !G.noFoam && !G.settings?.lite && G.fx.foamTrail) { this._foamT = 0; G.fx.foamTrail(this.pos, _v.set(this.vel.x / hs, 0, this.vel.z / hs), Math.min(1, hs / 11.8)); }
       if (!this.remote && this.surfing) {
         this._trailT = (this._trailT || 0) + dt;
         if (this._trailT > 0.09) { this._trailT = 0; _v.set(this.pos.x - this.vel.x / hs * 0.8, this.pos.y + 0.15, this.pos.z - this.vel.z / hs * 0.8); this.addTurf(G.paint.splat(_v, PLAYER.surfTrail, this.team, { seed: Math.random(), kind: 'trail' })); }
@@ -1073,6 +1079,8 @@ export class Actor {
     if (a.form === 'swim' && hs > 2 && G.fx) {
       this._wakeT = (this._wakeT || 0) + dt;
       if (this._wakeT > 0.05) { this._wakeT = 0; G.fx.wake(this.pos, _v.set(this.vel.x, 0, this.vel.z).normalize(), this.color, hs); }
+      this._foamT = (this._foamT || 0) + dt;
+      if (this._foamT > 0.06 && !G.noFoam && !G.settings?.lite && G.fx.foamTrail) { this._foamT = 0; G.fx.foamTrail(this.pos, _v.set(this.vel.x / hs, 0, this.vel.z / hs), Math.min(1, hs / 11.8)); }
     }
   }
 
