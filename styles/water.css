@@ -140,7 +140,7 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
 .wr-kit b { font-size: calc(var(--u) * 2.35); }
 .wr-ver { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 1.6); font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
 .iw-logo__art { display: block; width: 100%; height: auto; margin: 0 auto; }
-.iw-logo--xl .iw-logo__art { width: min(640px, 70vw); }
+.iw-logo--xl .iw-logo__art { width: min(640px, 60vw, 78vh); }   /* also capped by height: a phone on its side is short */
 .iw-logo--md .iw-logo__art { width: min(360px, 50vw); }
 .iw-logo--sm .iw-logo__art { width: min(300px, 34vw); }
 
