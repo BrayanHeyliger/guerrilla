@@ -796,7 +796,7 @@ class Game {
         G.audio?.play('splatted_self');
         G.audio?.duck?.(0.45, 2.2);
         // the card shows what did it (hud.js splatCause): the attacker's main weapon, or the sub / special / the sea
-        const by = attacker ? attacker.name : cause === 'water' ? null : 'enemy water';
+        const by = attacker ? attacker.name : cause === 'water' ? null : cause === 'trap' ? 'a beach trap' : 'enemy water';
         this.hud?.showSplatted({ by, byColor: attacker ? G.teamHex[attacker.team] : '#6fd0ff', respawn: PLAYER.respawnTime, attacker: attacker || null, cause });
         this.rig.mode = 'spectate';
         this.rig.spectate = { actor: attacker && attacker.alive ? attacker : null, pos: victim.pos.clone(), from: victim.pos.clone() };

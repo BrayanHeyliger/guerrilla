@@ -5,6 +5,12 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+A beach trap|Una trampa de la playa
+The clam got you!|¡La almeja te atrapó!
+Giant ball!|¡Pelota gigante!
+Inflatable shark!|¡Tiburón inflable!
+Spinning octopus!|¡Pulpo giratorio!
+Crab robot!|¡Cangrejo robot!
 Return to the match|Volver a la partida
 remaining|restante
 Back to the action|Volver a la acción

@@ -87,6 +87,7 @@ export class Actor {
     this.submerged = false;
     this.surfing = false; this.surfE = 1;               // surf charge: dry squid = surfing, a few seconds then it recharges
     this.surfLock = false;
+    this.trapT = 0; this.slipT = 0;       // held by a clam · sliding on soap (traps.js)
     this.climbing = false;
     this.grounded = false;
     this.groundTeam = 0;         // 0 none, 1 own, 2 enemy
@@ -322,7 +323,13 @@ export class Actor {
     // ---- horizontal movement (a dodge roll owns it while it lasts: twins override the velocity here, dualies inside
     // _horizontal via dodgeVel)
     if (spx) G.specials.move?.(this, spx, dt);
+    const vx0 = this.vel.x, vz0 = this.vel.z;
     if (!this.climbing) this._horizontal(dt, isSquid, onEnemy);
+    if (this.slipT > 0) {   // soap: you keep sliding the way you were going
+      this.slipT -= dt;
+      if (Math.hypot(vx0, vz0) > 1) { this.vel.x = vx0 * 0.998 + (this.vel.x - vx0) * 0.05; this.vel.z = vz0 * 0.998 + (this.vel.z - vz0) * 0.05; }
+    }
+    if (this.trapT > 0) { this.trapT -= dt; this.vel.x = 0; this.vel.z = 0; this.jumpBuffer = 0; }
     const dv = this.weaponRunner.dodgeVelocity(_dodgeV);
     if (dv) { this.vel.x = dv.x; this.vel.z = dv.z; }
 

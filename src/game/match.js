@@ -4,6 +4,7 @@ import { G, emit, on, clamp } from '../core/ctx.js';
 import { MATCH, PLAYER, WEAPON_ORDER, SUB_ORDER, SPECIAL_ORDER, BOT_NAMES, TEAM_NAMES, ZONES } from '../config.js';
 import { ZoneControl } from './zones.js';
 import { TideRules, TIDE } from './tide.js';
+import { Traps } from './traps.js';
 import { randomStyle, presetStyle, ACTIVE_TOONS as LOOK_ACTIVE_TOONS } from './character-style.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
@@ -104,6 +105,7 @@ export class Match {
     }
     if (this.mode === 'boss') { this.bossMode = new BossMode(this); this.boss = this.bossMode.boss; }
     if (this.mode === 'tide') this.tide = new TideRules(this);
+    this._setupTraps();
   }
 
   // Online: the host's roster — who owns which squidkid (players their own, the host the bots).
@@ -137,6 +139,13 @@ export class Match {
     }
     if (this.mode === 'boss') { this.bossMode = new BossMode(this); this.boss = this.bossMode.boss; }
     if (this.mode === 'tide') this.tide = new TideRules(this);
+    this._setupTraps();
+  }
+
+  // traps and surprise boxes: in the team modes only (not the title-screen match, practice or the boss fight)
+  _setupTraps() {
+    this.traps?.dispose(); this.traps = null;
+    if (!this.attract && !this.practice && this.mode !== 'boss' && G.nav) this.traps = new Traps(this);
   }
 
   // Zone Control: ink laid while standing on (or aiming into) the live zone counts as objective play (results / XP)
@@ -164,6 +173,7 @@ export class Match {
 
   dispose() {
     this.tide?.dispose(); this.tide = null;
+    this.traps?.dispose(); this.traps = null;
     this.bossMode?.dispose(); this.bossMode = null; this.boss = null;
     for (const a of this.actors) { G.scene.remove(a.character.root); a.weaponRunner.reset(); a.character.dispose?.(); }
     this.unsubs?.forEach((u) => u());
@@ -237,6 +247,7 @@ export class Match {
     this.bossMode?.update(dt);
     this.tide?.update(dt);
     this.tide?._view(dt);
+    this.traps?.update(dt);
     // soft push between actors
     for (let i = 0; i < this.actors.length; i++) for (let j = i + 1; j < this.actors.length; j++) {
       const a = this.actors[i], b = this.actors[j];
