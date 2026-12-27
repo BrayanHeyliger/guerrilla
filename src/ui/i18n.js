@@ -5,6 +5,9 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+remaining|restante
+Back to the action|Volver a la acción
+Soaked you|Te mojaron
 TAP TO START|Toca para empezar
 PRESS ANY BUTTON|Pulsa un botón
 PRESS ANY KEY|Pulsa una tecla

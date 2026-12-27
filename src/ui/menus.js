@@ -3726,6 +3726,7 @@ export class Menus {
         }
         return {
           live: true, time: Math.max(0, +m.time || 0), duration: Math.max(1, +m.duration || 180), mode: modeOf(m.mode), zones,
+          tide: m.tide ? m.tide.share() : null,
           map: (game.mapDef && game.mapDef.name) || '', difficulty: m.opts && m.opts.difficulty,
           colors: [toHex(hex[0] || a), toHex(hex[1] || b)],
           names: (game.palette && game.palette.names) || this._accentNames(),
@@ -3759,10 +3760,10 @@ export class Menus {
     // online the match keeps running underneath this menu, and quitting leaves the room
     const online = !!(G.netm || (G.net && G.net.state === 'match'));
     const items = [
-      { id: 'resume', label: online ? 'BACK TO THE MATCH' : 'RESUME', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
-      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'quit', label: online ? 'LEAVE ROOM' : 'QUIT MATCH', icon: online ? GLYPHS.exit : GLYPHS.close, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
+      { id: 'resume', label: online ? 'Back to the match' : 'Keep playing', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
+      { id: 'settings', label: 'Settings', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
+      { id: 'howto', label: 'How to play', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
+      { id: 'quit', label: online ? 'Leave room' : 'Quit', icon: GLYPHS.exit, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
         title: online ? 'LEAVE ROOM?' : 'QUIT MATCH?', danger: true,
         text: online ? 'You’ll leave the match and the room — a bot takes over your surfer for the team.'
           : zoneMode ? 'You will leave this Zone Control match and head back to the lobby. It will not count.' : `You will leave this ${MODE_INFO[modeOf(snap.mode)].name} match and head back to the lobby. It will not count.`,
@@ -3776,127 +3777,67 @@ export class Menus {
         ],
       }) },
     ];
-    const tilts = [-1.8, 1.2, -1, 1.4];
-    const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
+    // console-style pause: what's happening on the left, your kid on the right, a row of cards underneath
+    const cards = items.map((it, i) => {
+      const card = h('button', { class: `iw-pz__card iw-pz__card--${it.id} iw-in iw-in--up` },
+        h('i', { class: 'iw-pz__ico', html: it.icon }),
+        h('span', { class: 'iw-pz__lbl' }, h('b', null, it.label), i === 0 ? h('small', null, 'Back to the action') : null));
+      this._bind(card, { id: it.id, accept: (src) => { if (it.sound !== null) this._sfx('ui_click'); it.accept(src); } });
+      return card;
+    });
 
-    // ---- live match panel
     const selfP = snap.players.find((p) => p.isSelf) || snap.players[0] || { team: 0, name: 'You' };
     const diff = snap.difficulty && this._diffs()[snap.difficulty];
-    const clockNum = h('b', { class: 'iw-pclock__num' }, fmtTime(snap.time));
-    const clockArc = h('i', { class: 'iw-pclock__arc' });
-    const clockLbl = h('small', null, 'LEFT');
-    const clock = h('div', { class: 'iw-pclock' }, h('span', { class: 'iw-pclock__ring' }, clockArc), h('div', { class: 'iw-pclock__txt' }, clockNum, clockLbl));
-    // Zone Control: both teams' countdowns (+ penalty), who holds the live objective, overtime
-    let zoneStrip = null, zoneRefresh = null;
-    if (zoneMode) {
-      const side = (t) => {
-        const num = h('b', { class: 'iw-pzone__num' }), pen = h('span', { class: 'iw-pzone__pen' });
-        const el = h('div', { class: `iw-pzone__team iw-pzone__team--${t ? 'b' : 'a'}` },
-          h('span', { class: 'iw-pzone__name' }, h('i', { class: 'iw-roster__dot' }), snap.names[t] || TEAM_NAMES[t], h('i', { class: 'iw-pzone__crown', html: GLYPHS.crown })),
-          h('span', { class: 'iw-pzone__score' }, num, pen));
-        return { el, num, pen };
-      };
-      const za = side(0), zb = side(1);
-      const objName = h('b'), objState = h('span', { class: 'iw-pzone__state' });
-      const obj = h('div', { class: 'iw-pzone__obj' }, h('i', { class: 'iw-pzone__ico', html: ZONE_GLYPH }), objName, objState);
-      zoneStrip = h('div', { class: 'iw-pzone' }, za.el, obj, zb.el);
-      zoneRefresh = (z) => {
-        for (const [t, x] of [[0, za], [1, zb]]) {
-          x.num.textContent = String(z.count[t]);
-          x.pen.textContent = z.penalty[t] > 0 ? `+${z.penalty[t]}` : '';
-          x.el.classList.toggle('has-pen', z.penalty[t] > 0);
-          x.el.classList.toggle('is-ahead', z.count[t] < z.count[1 - t]);   // the count is the score (not + penalty)
-          x.el.classList.toggle('is-holding', z.owner === t);
-        }
-        const names = snap.names;
-        objName.textContent = z.active === 'center' ? 'CENTRE ZONE' : `${(names[z.active === 'sideA' ? 0 : 1] || TEAM_NAMES[z.active === 'sideA' ? 0 : 1]).toUpperCase()} SIDE`;
-        objState.textContent = z.owner >= 0 ? `HELD BY ${(names[z.owner] || TEAM_NAMES[z.owner]).toUpperCase()}` : 'NEUTRAL';
-        obj.dataset.owner = z.owner < 0 ? 'n' : z.owner ? 'b' : 'a';
-        zoneStrip.classList.toggle('is-ot', !!z.overtime);
-      };
-    }
-    const stat = (cls, icon, label) => {
-      const b = h('b');
-      const n = h('span', { class: `iw-pstat ${cls}` }, h('i', { html: icon }), b, h('small', null, label));
-      return { el: n, b };
-    };
-    const sTurf = stat('iw-pstat--turf', GLYPHS.drop, 'GROUND'), sSplat = stat('', SPLAT_ICON, 'SOAKS'), sDeath = stat('', DEATH_ICON, 'SOAKED'), sSp = stat('iw-pstat--sp', specialIcon((G.local && G.local.specialId) || (this._weapons()[selfP.weapon] || {}).special), 'SPECIAL');
-    const you = h('div', { class: 'iw-pyou' },
-      h('span', { class: 'iw-pyou__av', html: SQUID }),
-      h('div', { class: 'iw-pyou__id' }, h('small', null, 'YOUR MATCH'), h('b', null, selfP.name || 'You')),
-      h('div', { class: 'iw-pyou__stats' }, sTurf.el, sSplat.el, sDeath.el, sSp.el));
-    const rosterRows = [];
-    const roster = (team) => {
-      const list = snap.players.filter((p) => p.team === team);
-      return h('div', { class: `iw-roster iw-roster--${team ? 'b' : 'a'}` },
-        h('div', { class: 'iw-roster__head' }, h('i', { class: 'iw-roster__dot' }), h('span', null, snap.names[team] || TEAM_NAMES[team]), h('em', null, team === selfP.team ? 'YOUR TEAM' : 'RIVALS')),
-        list.map((p) => {
-          const st = h('span', { class: 'iw-rrow__st' });
-          const row = h('div', { class: 'iw-rrow' + (p.isSelf ? ' is-self' : '') },
-            h('span', { class: 'iw-rrow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
-            h('span', { class: 'iw-rrow__name' }, p.name, p.isSelf ? h('em', null, 'YOU') : null),
-            st);
-          rosterRows.push({ row, st, name: p.name, team: p.team, sig: '' });
-          return row;
-        }));
-    };
-    const teams = h('div', { class: 'iw-pteams' }, roster(0), roster(1));
-    const ctlWrap = h('div', { class: 'iw-pctl' }, h('div', { class: 'iw-seclabel' }, h('i', { html: GLYPHS.gamepad }), 'QUICK CONTROLS'), this._controlsList(this._input, true));
-    const matchPanel = this._panel('iw-pmatch iw-panel--flat iw-in iw-in--right',
-      h('div', { class: 'iw-pmatch__top' },
-        h('div', { class: 'iw-pmatch__info' },
-          h('div', { class: 'iw-pmatch__mode' }, h('span', { class: 'iw-pmatch__tag' }, MODE_INFO[modeOf(snap.mode)].label), diff ? h('span', { class: 'iw-pmatch__diff' }, h('i', { html: GLYPHS.bot }), `${diff.name} bots`) : null),
-          h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), snap.map || MODE_INFO[modeOf(snap.mode)].name)),
-        clock),
-      zoneStrip, you, teams, ctlWrap);
-    colorVars(matchPanel, 'ta', snap.colors[0]);
-    colorVars(matchPanel, 'tb', snap.colors[1]);
-    colorVars(matchPanel, 'self', snap.colors[selfP.team] || snap.colors[0]);
+    const clockNum = h('b', null, fmtTime(snap.time));
+    const clockLbl = h('small', null, 'remaining');
+
+    // the live score, only where the mode shows one (Soak War keeps it for the end)
+    const names = [0, 1].map((t) => snap.names[t] || TEAM_NAMES[t]);
+    const teamTag = (t) => { const num = h('em'); return { num, el: h('span', { class: `iw-pz__team iw-pz__team--${t ? 'b' : 'a'}` }, h('span', null, names[t]), num) }; };
+    const ta = teamTag(0), tb = teamTag(1);
+    const knob = h('i', { class: 'iw-pz__knob' });
+    const score = snap.tide != null || zoneMode
+      ? h('div', { class: 'iw-pz__score' + (snap.tide != null ? ' is-tide' : '') }, snap.tide != null ? h('div', { class: 'iw-pz__bar' }, knob) : null, h('div', { class: 'iw-pz__teams' }, ta.el, tb.el))
+      : null;
+
+    const stat = (label) => { const b = h('b'); return { b, el: h('span', { class: 'iw-pz__stat' }, b, h('small', null, label)) }; };
+    const sTurf = stat('Ground'), sSplat = stat('Soaks'), sDeath = stat('Soaked you'), sSp = stat('Special');
+
+    const hero = h('div', { class: 'iw-pz__hero iw-in iw-in--right' });
+    this._portraitInto(hero, { kind: 'body', size: 512 });
 
     const refresh = (s) => {
-      const tLeft = s.time, frac = clamp(tLeft / s.duration);
       const ot = !!(zoneMode && s.zones && s.zones.overtime);
-      clockNum.textContent = ot ? 'OT' : fmtTime(tLeft);
-      clockLbl.textContent = ot ? 'OVERTIME' : 'LEFT';
-      clock.style.setProperty('--f', ot ? '1' : frac.toFixed(4));
-      clock.classList.toggle('is-low', tLeft <= 60 || ot);
-      clock.classList.toggle('is-ot', ot);
-      if (zoneRefresh && s.zones) zoneRefresh(s.zones);
+      clockNum.textContent = ot ? 'OT' : fmtTime(s.time);
+      clockLbl.textContent = ot ? 'overtime' : 'remaining';
+      if (s.tide != null) knob.style.left = `${(s.tide * 100).toFixed(1)}%`, knob.parentNode && knob.parentNode.style.setProperty('--f', `${(s.tide * 100).toFixed(1)}%`);
+      if (zoneMode && s.zones) { ta.num.textContent = String(s.zones.count[0]); tb.num.textContent = String(s.zones.count[1]); }
       const me = s.players.find((p) => p.isSelf) || selfP;
-      sTurf.b.innerHTML = `${fmtInt(me.turf || 0)}<small>p</small>`;
+      sTurf.b.textContent = fmtInt(me.turf || 0);
       sSplat.b.textContent = String(me.splats || 0);
       sDeath.b.textContent = String(me.deaths || 0);
       sSp.b.textContent = me.special ? 'READY' : `${Math.round(clamp(me.specialFrac || 0) * 100)}%`;
-      sSp.el.classList.toggle('is-ready', !!me.special);
-      sSp.el.style.setProperty('--sp', clamp(me.specialFrac || 0).toFixed(3));
-      for (const r of rosterRows) {
-        const p = s.players.find((x) => x.name === r.name && x.team === r.team);
-        if (!p) continue;
-        const sig = !p.alive ? `d${Math.ceil(p.respawn)}` : p.special ? 's' : 'a';
-        if (sig === r.sig) continue;
-        r.sig = sig;
-        r.row.classList.toggle('is-dead', !p.alive);
-        r.row.classList.toggle('is-sp', p.alive && p.special);
-        if (!p.alive) r.st.innerHTML = `<span class="iw-st iw-st--dead"><i>${DEATH_ICON}</i><b>${Math.max(1, Math.ceil(p.respawn))}s</b></span>`;
-        else if (p.special) r.st.innerHTML = `<span class="iw-st iw-st--sp"><i>${specialIcon((this._weapons()[p.weapon] || {}).special)}</i>READY</span>`;
-        else r.st.innerHTML = `<span class="iw-st iw-st--alive"><i>${SQUID}</i></span>`;
-      }
     };
-    refresh(snap);
 
-    const el = h('div', { class: 'iw-screen iw-pause' },
-      h('div', { class: 'iw-pause__dim' }),
-      h('div', { class: 'iw-pause__col' },
-        h('div', { class: 'iw-pause__title iw-in iw-in--down' }, h('span', { class: 'iw-pause__blob', html: splatSVG({ seed: 3, cls: 'iw-fa', r: 60, arms: 8, drops: 4 }) }), h('span', { class: 'iw-display' }, online ? 'MENU' : 'PAUSED'),
-          online ? h('span', { class: 'iw-pause__live' }, h('i'), 'MATCH STILL ON') : null),
-        h('nav', { class: 'iw-pause__menu' }, btns)),
-      matchPanel,
-      this._prompts([['Enter', 'A', 'Select'], ['Esc', 'Start', 'Resume']]));
+    const el = h('div', { class: 'iw-screen iw-pz' },
+      h('div', { class: 'iw-pz__dim' }),
+      hero,
+      h('div', { class: 'iw-pz__info iw-in iw-in--left' },
+        h('div', { class: 'iw-pz__eyebrow' }, online ? 'Match still on' : 'Paused'),
+        h('h1', null, MODE_INFO[modeOf(snap.mode)].name),
+        h('div', { class: 'iw-pz__sub' }, [snap.map, diff && `${diff.name} bots`].filter(Boolean).join(' · ')),
+        h('div', { class: 'iw-pz__time' }, clockNum, clockLbl),
+        score,
+        h('div', { class: 'iw-pz__stats' }, sTurf.el, sSplat.el, sDeath.el, sSp.el)),
+      h('nav', { class: 'iw-pz__row' }, cards),
+      TOUCH_UI ? null : this._prompts([['Enter', 'A', 'Select'], ['Esc', 'Start', 'Resume']]));
+    colorVars(el, 'ta', snap.colors[0]);
+    colorVars(el, 'tb', snap.colors[1]);
+    refresh(snap);
     let acc = 0;
     return {
-      el, wrap: true, initial: btns[0],
+      el, wrap: true, initial: cards[0],
       onBack: () => { if (performance.now() - this._shownAt > 200) this._resume(); },
-      onInputMode: (mode) => { const old = ctlWrap.querySelector('.iw-ctl'); if (old) old.replaceWith(this._controlsList(mode, true)); },
       tick: (dt) => {
         acc += dt;
         if (acc < 0.25) return;
