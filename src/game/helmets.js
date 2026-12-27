@@ -232,10 +232,68 @@ function mergeByMaterial(g) {
 }
 
 const _hoodCache = new Map();   // one build per snack or shop helmet (merged meshes); kids share it through clone()
-export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c) {
-  const shop = kind.startsWith('h_'), cached = shop || SNACK_HOODS.has(kind);
-  if (cached && _hoodCache.has(kind)) return _hoodCache.get(kind).clone();
-  const g = new THREE.Group(); g.name = 'helmet:' + kind;
+// ---- shop helmets as soft hoods (like the shark one): the helmet's own decorations on a padded fabric hood, face showing.
+// The shell, visor and chin are dropped; anything that sat over the face moves up to the forehead or down under it.
+const surfZ = (x, y) => Math.sqrt(Math.max(0.05, 1 - (y / R) ** 2 - (x / (R * 0.97)) ** 2)) * R * 1.16;
+// the same face opening as hoodShell, for the thin stripes (pumpkin ribs, watermelon rind) that run over the whole head
+function cutFace(geo, r) {
+  const p = geo.toNonIndexed().attributes.position, keep = [];
+  for (let i = 0; i < p.count; i += 3) {
+    let inside = 0; for (let k = 0; k < 3; k++) { const x = p.getX(i + k), y = p.getY(i + k), z = p.getZ(i + k), th = Math.acos(Math.max(-1, Math.min(1, y / r))); let ph = Math.atan2(z, -x); if (ph < 0) ph += Math.PI * 2; if (inOval(ph, th, 1.08)) inside++; }
+    if (!inside) for (let k = 0; k < 3; k++) keep.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k));
+  }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); out.computeVertexNormals();
+  return out;
+}
+function softHood(kind, src, color) {
+  const metal = kind === 'h_oro' || kind === 'h_disco' || kind === 'h_buzo';
+  const g = new THREE.Group();
+  g.add(hoodShell(metal ? { color: kind === 'h_disco' ? 0xdfe6f2 : color, roughness: 0.25, metalness: 0.8, flatShading: kind === 'h_disco' } : { color, roughness: 0.62, metalness: 0 }));
+  g.add(faceRim(soft({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.75), roughness: 0.7 })));
+  const extra = new THREE.Group(); extra.scale.set(1.12, 1.13, 1.1);
+  src.updateMatrixWorld(true);
+  for (const o of [...src.children]) {
+    const t = o.geometry?.type, P = o.geometry?.parameters || {}, pos = o.position;
+    if (o.userData.shell) continue;
+    if (t === 'BufferGeometry' && !kind.startsWith('h_cangrejo')) continue;                       // the mirror-ball shell
+    if (t === 'SphereGeometry' && P.radius === 0.16 && pos.y < -0.1) continue;                    // chin piece
+    if (kind === 'bubble' && t === 'TorusGeometry') continue;                                      // visor seal
+    if (kind === 'h_obra' && t === 'TorusGeometry') { o.scale.y *= 0.6; pos.y += 0.12; }           // ribs stay on top
+    if (t === 'SphereGeometry') {
+      const phi = P.phiLength ?? Math.PI * 2, end = (P.thetaStart ?? 0) + (P.thetaLength ?? Math.PI);
+      if (P.radius >= R * 0.9 && Math.abs(pos.y) < 0.05) {
+        if (phi < 1) { g.add(mesh(cutFace(new THREE.SphereGeometry(R * 1.108, 6, 30, P.phiStart, phi), R * 1.108), o.material, [0, 0, -0.01], [1, 1.05, 1.12])); continue; }   // stripe
+        if (phi < 6 || end > 1.05) continue;                                                                              // shell or visor band
+      }
+      if (kind === 'h_pinguino' && P.radius > 0.15) continue;   // belly patch
+    }
+    if (kind === 'moto' || kind === 'racer') { if (pos.y < -0.09) continue; }                        // chin bar and vent
+    if (kind === 'h_buzo' && ((t === 'SphereGeometry' && P.radius === 0.135) || (t === 'TorusGeometry' && P.radius === 0.14))) continue;   // porthole
+    if (kind === 'h_futbol') { if (t === 'BoxGeometry' && P.width < 0.02) continue; if (t === 'TorusGeometry') pos.y -= 0.1; }
+    if (kind === 'h_disco' && t === 'OctahedronGeometry' && pos.z > 0.1 && Math.abs(pos.y) < 0.14) continue;
+    if (kind === 'h_abeja' && t === 'TorusGeometry') o.scale.multiply(new THREE.Vector3(1.07, 1.07, 1));
+    if ((kind === 'h_santa' && t === 'TorusGeometry') || (kind === 'h_cohete' && t === 'TorusGeometry') || ((kind === 'h_obra' || kind === 'h_bombero') && t === 'CylinderGeometry' && P.radiusTop >= 0.3)) pos.y += 0.06;
+    if (kind === 'h_vikingo' && t === 'TorusGeometry') pos.y += 0.09;
+    const tooth = (kind === 'h_dino' || kind === 'h_tiburon') && t === 'ConeGeometry' && pos.z > 0.2 && o.material.color?.getHex() === 0xffffff;
+    if (tooth) { pos.y += 0.064 - 0.3 * pos.x * pos.x; pos.z += 0.005; }                              // teeth hang from the top of the opening
+    else if ((kind === 'h_dino' || kind === 'h_tiburon') && t === 'SphereGeometry' && pos.y > 0.1) { pos.y += 0.075; pos.z -= 0.035; }   // eyes above the teeth
+    else if (kind === 'h_dino' && t === 'ConeGeometry' && pos.z > 0) { pos.z = -pos.z - 0.02; o.rotation.x = -o.rotation.x; }   // crest down the back
+    else if (kind === 'h_calabaza' && t === 'BoxGeometry' && pos.y < 0) { pos.y -= 0.14; pos.z = surfZ(pos.x, pos.y) + 0.012; }   // grin under the face
+    else if (pos.z > 0.15 && (pos.x / 0.145) ** 2 + ((pos.y - 0.02) / 0.125) ** 2 < (kind === 'h_panda' ? 0.9 : 0.5)) {
+      const y = 0.2 + pos.y * 0.35;
+      pos.z = surfZ(pos.x, y) + (pos.z - surfZ(pos.x, pos.y)); pos.y = y;
+    }
+    extra.add(o);
+  }
+  g.add(extra);
+  return g;
+}
+
+export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c, hooded = false) {
+  const shop = kind.startsWith('h_'), cached = shop || hooded || SNACK_HOODS.has(kind);
+  const key = hooded ? 'soft:' + kind : kind;
+  if (cached && _hoodCache.has(key)) return _hoodCache.get(key).clone();
+  let g = new THREE.Group(); g.name = 'helmet:' + kind;
   const body = std(c1), acc = std(c2), dk = std(0x10142a, { roughness: 0.5 });
   if (kind === 'moto') {          // full-face: egg shell, big curved visor, chin bar with vents, side pivots, rear spoiler
     g.add(egg(body));
@@ -271,8 +329,9 @@ export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c) {
   }
   if (SNACK_HOODS.has(kind)) snackHood(g, kind);
   if (kind === 'h_cangrejo_pro') crabPro(g); else if (shop) addShopHelmet(g, kind);
+  if (hooded && kind !== 'h_cangrejo_pro') { const name = g.name; g = softHood(kind, g, shop ? g.userData.color : c1); g.name = name; }
   if (cached) mergeByMaterial(g);
   g.scale.setScalar(0.8); g.position.copy(HEAD_C); g.position.y -= 0.03; g.position.z += 0.005;
-  if (cached) { _hoodCache.set(kind, g); return g.clone(); }
+  if (cached) { _hoodCache.set(key, g); return g.clone(); }
   return g;
 }

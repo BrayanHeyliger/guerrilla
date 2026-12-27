@@ -549,7 +549,7 @@ export class Character {
     if (this.hoodKind) this.helmetKind = this.hoodKind;
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
-    if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = null; }
+    if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
     // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
     if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
@@ -720,7 +720,7 @@ export class Character {
     this._setTier(T_GAME);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
-      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1]); hm.position.sub(rest.head);
+      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }

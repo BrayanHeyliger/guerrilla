@@ -23,7 +23,7 @@ export function addShopHelmet(g, want) {
   // point on the shell: az from the front (+z), el up from the equator
   const on = (az, el, k = 1) => [Math.sin(az) * Math.cos(el) * R * 0.97 * k, Math.sin(el) * R * k, Math.cos(az) * Math.cos(el) * R * 1.16 * k - 0.01];
   const eyes = (g, el = 0.5, az = 0.38, s = 0.048) => { for (const x of [-1, 1]) { add(g, sph(s), M(0xffffff), on(x * az, el, 1.03)); add(g, sph(s * 0.55), M(0x10142a), on(x * az, el, 1.03 + s * 2.4)); } };
-  const def = (id, c, fn, v = 0x0b1a33) => { if (id !== want) return; const m = M(c); if (v !== null) { egg(g, m); visor(g, glass(v)); chin(g, m); } fn(g, m); };
+  const def = (id, c, fn, v = 0x0b1a33) => { if (id !== want) return; const m = M(c); g.userData.color = c; if (v !== null) { for (const o of [egg(g, m), visor(g, glass(v)), chin(g, m)]) o.userData.shell = true; } fn(g, m); };
   const horns = (g, m, x, y, tilt, r, h) => { for (const s of [-1, 1]) cone(g, m, r, h, [s * x, y, -0.02], [0, 0, -s * tilt]); };
 
   def('h_tiburon', 0x3d7ea6, (g, m) => { cone(g, m, 0.11, 0.24, [0, R + 0.07, -0.06], [-0.5, 0, 0], [0.3, 1, 1]); for (const s of [-1, 1]) cone(g, m, 0.08, 0.17, [s * 0.27, -0.03, -0.04], [0, 0, -s * 1.9], [1, 1, 0.3]); for (let i = -3; i <= 3; i++) cone(g, M(0xffffff), 0.022, 0.05, on(i * 0.19, 0.2, 1.04), [Math.PI, 0, 0]); eyes(g, 0.62, 0.55, 0.035); });

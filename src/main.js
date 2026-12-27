@@ -127,7 +127,9 @@ class Game {
       // was skipped and settings.shadows kept its desktop default of true. Choosing a quality is not choosing
       // shadows, and the phone that had ever opened the quality row would quietly be the slow one.
       let changed = false;
-      if (storedRaw?.qualityChosen !== true && this.settings.quality !== 'low') { this.settings.quality = 'low'; changed = true; }
+      // The iPhone app looks like the web version (medium: glow, full shadows); phone browsers stay on low.
+      const phoneTier = globalThis.Capacitor?.isNativePlatform?.() ? 'medium' : 'low';
+      if (storedRaw?.qualityChosen !== true && this.settings.quality !== phoneTier) { this.settings.quality = phoneTier; changed = true; }
       // Shadows on phones come back in "static" form (main._frame): the sun's shadow map is drawn once per stage for
       // the world alone, so a match pays only for reading it, never for redrawing it. Kids get contact shadows instead.
       // Moved once (gfxV1) for phones that had the old "off" default stored; a player's own choice always stays.
@@ -146,9 +148,6 @@ class Game {
     // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
-    // iPhone app: the phone tier drew at 0.75 of a point, a soft picture on a 3x screen. Twice the density, and
-    // the resolution steps down on its own if a match can't hold its frame rate.
-    if (!this.lite && globalThis.Capacitor?.isNativePlatform?.()) QUALITY.low.pixelRatio = 1.5;
     this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
@@ -1517,7 +1516,8 @@ class Game {
     // Static shadow mode (phones on the low preset): the shadow map holds the stage only and is redrawn just when the
     // stage or the sun changes, so the per-frame shadow pass (every caster drawn again) is gone. Kids, which move,
     // are left out of it and get contact shadows (fx/contactShadows.js).
-    const staticSh = this.touchMode && this.settings.quality === 'low' && !STATIC_SH_OFF;
+    // (the iPhone app runs medium for the web look, but keeps the cheap drawn-once stage shadows)
+    const staticSh = this.touchMode && (this.settings.quality === 'low' || (this.settings.quality === 'medium' && !!globalThis.Capacitor?.isNativePlatform?.())) && !STATIC_SH_OFF;
     this._bakeStaticShadow(sm, staticSh, !setUp && !this._skipRender);
     if (staticSh) { /* shadow map redrawn only on change (above) */ }
     else if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;

@@ -47,15 +47,28 @@ export function installShop(Menus, { h, GLYPHS, weaponIcon }) {
         for (const [card, it] of cards) paint(card, it);
       };
       const equip = (it) => {
-        if (it.slot === 'weapon') { this.api.setLoadout?.({ weapon: it.i }); return; }
+        if (it.slot === 'weapon') { this.api.setLoadout?.({ weapon: it.i }); show(it.i); return; }
         const style = this._style();
         // tapping what you are wearing takes it off again
-        this._saveStyle({ ...style, [it.slot]: (style[it.slot] | 0) === it.i ? 0 : it.i });
+        const next = { ...style, [it.slot]: (style[it.slot] | 0) === it.i ? 0 : it.i };
+        if (it.slot === 'pants' || it.slot === 'top' || it.slot === 'shoe') next.suit = 0;   // the piece has to show
+        this._saveStyle(next);
         sc?.setStyle?.(this._style(), it.slot === 'helm' ? 'hair' : 'outfit');
+      };
+      // your surfer stands beside the shop and wears whatever you touch, before you pay for it
+      const teamColor = () => G.teamColors?.[0];
+      const show = (weapon) => { try { sc?.showLocker?.(this._style(), teamColor(), weapon || this._loadout().weapon); } catch (e) { console.warn('[shop] surfer', e); } };
+      const tryOn = (it) => {
+        if (!sc) return;
+        if (it.slot === 'weapon') { show(it.i); return; }
+        const style = { ...this._style(), [it.slot]: it.i };
+        if (it.slot !== 'helm' && it.slot !== 'suit') style.suit = 0;   // a costume would hide the piece being tried
+        sc.setStyle?.(style, it.slot === 'helm' ? 'hair' : 'outfit');
       };
       const press = (card, it) => {
         if (this._owns(it.slot, it.i)) { confirm = null; equip(it); this._sfx('ui_confirm'); repaint(); return; }
         // two taps to spend coins, so a stray one never does
+        tryOn(it);
         const missing = priceOf(it.slot, it.i) - (G.game?.profile?.coins || 0);
         if (missing > 0) { confirm = null; repaint(); this._sfx('ui_error'); this.toast(`Te faltan ${money(missing)} monedas`); return; }
         if (confirm !== card) { confirm = card; this._sfx('ui_click'); repaint(); return; }
@@ -77,6 +90,7 @@ export function installShop(Menus, { h, GLYPHS, weaponIcon }) {
       const cancel = () => { gen++; for (const hd of handles.splice(0)) hd.cancel?.(); };
       const fill = () => {
         cancel(); confirm = null; cards.length = 0; grid.innerHTML = ''; grid.scrollTop = 0;
+        show();   // back to what you are really wearing
         for (const it of itemsOf(tab)) {
           const card = h('button', { class: 'wr-item' }, h('span', { class: 'wr-art' }), h('b', null, it.name), h('span', { class: 'wr-state' }));
           this._bind(card, { id: `shop-${it.slot}-${it.i}`, accept: () => press(card, it) });
@@ -94,7 +108,7 @@ export function installShop(Menus, { h, GLYPHS, weaponIcon }) {
       const card = h('div', { class: 'wr-card' }, h('div', { class: 'wr-head' }, h('h2', null, 'TIENDA'), h('div', { class: 'wr-chips' }, chips)), grid,
         h('p', null, 'Ganas monedas jugando. Sin dinero real.'));
       const el = h('div', { class: 'iw-screen wr-app wr-sub wr-shop' }, isAppLayout() ? this._appShell('shop', top, card) : [top, card]);
-      return { el, wrap: true, initial: back, afterMount: fill, destroy: cancel };
+      return { el, wrap: true, initial: back, afterMount: fill, destroy: () => { cancel(); if (sc && !['main', 'loadout', 'locker', 'shop'].includes(this.current)) sc.hide?.(); } };
     },
   });
 }

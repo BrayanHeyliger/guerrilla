@@ -69,3 +69,15 @@
   .wr-load__frame { width: 100vw; }
   .wr-load__img { -webkit-mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); }
 }
+
+/* shop and locker: your surfer stays in view, big, beside the choices */
+@media (orientation: landscape) {
+  .wr-app .wr-card { left: calc(max(10px, env(safe-area-inset-left)) + 80px); }   /* clear of the side tabs on a notched phone */
+  .wr-app.wr-privacy .wr-card { left: max(12px, env(safe-area-inset-left)); }
+  .wr-app.wr-shop .wr-card, .wr-shop .wr-card { right: 38vw; }
+  .wr-sub.wr-shop { background: linear-gradient(90deg, rgba(6, 30, 52, .62) 0%, rgba(6, 30, 52, .5) 58%, rgba(6, 30, 52, 0) 70%); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-touchui .iw-locker__body { width: 52vw; }
+  .is-touchui .iw-lspin { display: none; }
+}
