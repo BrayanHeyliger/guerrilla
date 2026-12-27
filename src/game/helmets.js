@@ -169,6 +169,57 @@ function snackHood(g, kind) {
 }
 
 
+// ---- Cangrejo Pro: the crab costume taken much further (glossy shell, big eyes, raised pincers, frilled collar)
+const gloss = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, ...o });
+function crabPro(g) {
+  const red = gloss(0xff3b2a), deep = gloss(0xb3141c), cream = gloss(0xffe2bd, { roughness: 0.35 }), wht = gloss(0xffffff, { roughness: 0.05 });
+  const blk = gloss(0x120a14, { roughness: 0.04 }), gold = gloss(0xffc62e, { metalness: 0.55 }), pink = soft({ color: 0xff7f95 });
+  const hood = hoodShell(softP({ color: 0xff3b2a }), R * 1.13, 1.04, 1.12); hood.children[0].material = red; g.add(hood);
+  g.add(faceRim(cream, R * 1.13, 1.04, 1.12, 0.034)); g.add(faceRim(deep, R * 1.14, 1.04, 1.12, 0.014, 1.14));
+  const ball = (m, r, p, s, rot) => g.add(mesh(new THREE.SphereGeometry(r, r > 0.07 ? 22 : 10, r > 0.07 ? 14 : 7), m, p, s, rot));
+  const horn = (m, r, len, p, rot, flat = 1) => { const c = new THREE.ConeGeometry(r, len, 10); c.translate(0, len / 2, 0); c.scale(1, 1, flat); g.add(mesh(c, m, p, null, rot)); };
+  const rod = (m, r, a, b) => g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(...a), new THREE.Vector3((a[0] + b[0]) / 2 * 1.08, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), new THREE.Vector3(...b)]), 7, r, 7), m));
+  for (const s of [-1, 1]) {
+    // big eyes on stalks
+    rod(red, 0.026, [s * 0.08, R * 1.05, 0.06], [s * 0.135, R * 1.62, 0.09]);
+    ball(wht, 0.075, [s * 0.14, R * 1.78, 0.095]); ball(blk, 0.043, [s * 0.132, R * 1.77, 0.16]); ball(wht, 0.016, [s * 0.15, R * 1.84, 0.198]);
+    // raised pincers: arm, palm, two fingers
+    rod(red, 0.04, [s * 0.25, -0.06, 0.02], [s * 0.45, 0.07, 0.04]);
+    ball(red, 0.11, [s * 0.49, 0.17, 0.04], [0.85, 1.15, 0.65], [0, 0, -s * 0.35]);
+    horn(red, 0.058, 0.19, [s * 0.55, 0.24, 0.04], [0, 0, -s * 0.28], 0.7); horn(deep, 0.04, 0.15, [s * 0.46, 0.26, 0.04], [0, 0, s * 0.32], 0.7);
+    ball(cream, 0.02, [s * 0.5, 0.15, 0.115]); ball(cream, 0.014, [s * 0.46, 0.21, 0.11]);
+    // little legs down the sides
+    for (let k = 0; k < 3; k++) rod(deep, 0.018 - k * 0.002, [s * 0.27, -0.07 - k * 0.06, -0.03 - k * 0.03], [s * (0.4 - k * 0.03), -0.15 - k * 0.07, -0.02 - k * 0.04]);
+    // rosy cheeks on the rim
+    ball(pink, 0.04, [s * 0.15, -0.11, R * 1.09], [1.2, 0.7, 0.35], [0, s * 0.5, 0]);
+  }
+  // golden crest and shell spots
+  for (let i = 0; i < 5; i++) { const a = -1.15 + i * 0.36; horn(gold, 0.032, 0.09 - Math.abs(a) * 0.025, [0, Math.cos(a) * R * 1.15, Math.sin(a) * R * 1.2 - 0.04], [a, 0, 0]); }
+  for (const [x, y, z, r] of [[0.19, 0.2, 0.1, 0.028], [-0.17, 0.23, 0.07, 0.034], [0.23, 0.14, -0.12, 0.022], [-0.24, 0.1, -0.11, 0.026], [0.09, 0.22, -0.18, 0.02]]) ball(cream, r, [x, y, z], [1, 0.8, 1]);
+  // frilled collar
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; ball(i % 2 ? cream : gold, 0.05, [Math.cos(a) * R * 0.86, -R * 0.82, Math.sin(a) * R * 0.92 - 0.03], [1, 0.6, 1]); }
+}
+/** shell pads and pincer cuffs for the arms, so the costume reads on the whole body and in motion */
+export function addCrabGear(bones) {
+  const red = gloss(0xff3b2a), cream = gloss(0xffe2bd, { roughness: 0.35 }), gold = gloss(0xffc62e, { metalness: 0.55 }), Z = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(0, 1, 0), out = [];
+  for (const [S, sx] of [['L', 1], ['R', -1]]) {
+    const fore = bones['fArm' + S], hand = bones['hand' + S], upper = bones['uArm' + S];
+    const axis = hand.position.clone().normalize(), side = new THREE.Vector3(Math.sign(fore.position.x) || sx, 0.25, 0).normalize();
+    const pad = new THREE.Group();
+    pad.add(mesh(new THREE.SphereGeometry(0.072, 24, 16), red, [0, 0.012, 0], [1.1, 0.8, 1]));
+    pad.add(mesh(new THREE.SphereGeometry(0.02, 12, 10), cream, [side.x * 0.055, 0.055, 0.03]));
+    upper.add(pad);
+    const cuff = new THREE.Group(); cuff.position.copy(hand.position).multiplyScalar(0.68);
+    const q = new THREE.Quaternion().setFromUnitVectors(Z, axis);
+    for (const [k, m, r, t] of [[0, gold, 0.043, 0.012], [-0.026, red, 0.048, 0.018]]) { const o = mesh(new THREE.TorusGeometry(r, t, 10, 28), m); o.quaternion.copy(q); o.position.copy(axis).multiplyScalar(k); cuff.add(o); }
+    const fin = new THREE.ConeGeometry(0.03, 0.1, 12); fin.translate(0, 0.05, 0);
+    const f = mesh(fin, red); f.position.copy(side).multiplyScalar(0.05); f.quaternion.setFromUnitVectors(Y, side.clone().addScaledVector(axis, -0.6).normalize()); cuff.add(f);
+    fore.add(cuff); out.push(pad, cuff);
+  }
+  return out;
+}
+
+
 /** Bake a hood group into one mesh per material (5-6 draws instead of up to 50 for sprinkles, seeds and leaves). */
 function mergeByMaterial(g) {
   const by = new Map(); g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
@@ -219,7 +270,7 @@ export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c) {
     g.add(mesh(new THREE.SphereGeometry(0.035, 14, 10), glow(c2), [0, R * 1.04, 0]));
   }
   if (SNACK_HOODS.has(kind)) snackHood(g, kind);
-  if (shop) addShopHelmet(g, kind);
+  if (kind === 'h_cangrejo_pro') crabPro(g); else if (shop) addShopHelmet(g, kind);
   if (cached) mergeByMaterial(g);
   g.scale.setScalar(0.8); g.position.copy(HEAD_C); g.position.y -= 0.03; g.position.z += 0.005;
   if (cached) { _hoodCache.set(kind, g); return g.clone(); }

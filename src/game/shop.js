@@ -12,7 +12,7 @@ export const SHOP_HELMETS = [
   ['h_pirata', 'Pirata', 3500], ['h_tiburon', 'Tiburón', 3500], ['h_dino', 'Dinosaurio', 3500],
   ['h_vikingo', 'Vikingo', 4000], ['h_alien', 'Alien', 4000], ['h_robot', 'Robot', 4500], ['h_punk', 'Punk', 4500],
   ['h_buzo', 'Buzo', 5000], ['h_cohete', 'Cohete', 5500], ['h_astro', 'Astronauta', 6000], ['h_unicornio', 'Unicornio', 6500],
-  ['h_disco', 'Disco', 7000], ['h_dragon', 'Dragón', 8000], ['h_rey', 'Rey', 10000], ['h_oro', 'Oro', 12000],
+  ['h_disco', 'Disco', 7000], ['h_dragon', 'Dragón', 8000], ['h_rey', 'Rey', 10000], ['h_oro', 'Oro', 12000], ['h_cangrejo_pro', 'Cangrejo Pro', 0],
 ].map(([id, name, price, c1, c2]) => ({ id, name, price, c1, c2 }));
 
 // clothes are indices into the character-style.js tables

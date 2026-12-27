@@ -39,7 +39,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { buildHelmet, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
+import { buildHelmet, addCrabGear, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { SHOP_HELMETS } from './shop.js';
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -550,6 +550,9 @@ export class Character {
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = null; }
+    // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
+    this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
+    if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
@@ -721,6 +724,7 @@ export class Character {
       this.bones.head.add(hm); this.helmet = hm;
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
+    if (this.crabSuit) addCrabGear(this.bones);
     // limb constants for IK (rest directions / lengths)
     const lim = (up, lo, end, h0) => {
       const a = this.bones[lo].position.length(), b = this.bones[end].position.length();
