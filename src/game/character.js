@@ -445,6 +445,34 @@ const K_DV_KT = [0, 0.03, 0.07, 0.095], K_DV_KY = [1, 0.82, 0.34, 0.16], K_DV_KX
 const K_DV_ST = [0.045, 0.08, 0.13, 0.2, 0.28, 0.38], K_DV_SY = [0.3, 0.72, 1.3, 0.9, 1.045, 1], K_DV_SX = [1.5, 1.2, 0.83, 1.07, 0.98, 1];
 const _dAxis = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dC = new THREE.Vector3(), _fwdZ = new THREE.Vector3(0, 0, 1);
 // weapons animated with another kind's pose family (this.animKind); every other kind is its own family
+/** The dominant saturated colour of a weapon's shell (linear rgb), or null when the shell is mostly cream / grey. */
+function weaponKeyColor(d) {
+  if (d._keyColor !== undefined) return d._keyColor;
+  const col = d.body.getAttribute('color'), mat = d.body.getAttribute('aMat');
+  const bins = new Map(); let grey = 0;
+  if (col && mat) {
+    // weigh by painted AREA: little rings and nozzles have many vertices but are not "the colour" of the gun
+    const pos = d.body.getAttribute('position'), idx = d.body.getIndex();
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    const n = idx ? idx.count : pos.count;
+    for (let t = 0; t < n; t += 3) {
+      const i = idx ? idx.getX(t) : t, j = idx ? idx.getX(t + 1) : t + 1, k2 = idx ? idx.getX(t + 2) : t + 2;
+      const m = Math.round(mat.getX(i));
+      if (m !== 0 && m !== 1 && m !== 6) continue;
+      const area = B.fromBufferAttribute(pos, j).sub(A.fromBufferAttribute(pos, i)).cross(C.fromBufferAttribute(pos, k2).sub(A)).length();
+      const r = col.getX(i), g = col.getY(i), b = col.getZ(i), hi = Math.max(r, g, b), sat = hi - Math.min(r, g, b);
+      if (sat <= 0.45 * hi || hi < 0.06) { if (hi >= 0.2) grey += area; continue; }
+      const h6 = hi === r ? (g - b) / sat : hi === g ? 2 + (b - r) / sat : 4 + (r - g) / sat;
+      const k = Math.floor(((h6 + 6.5) % 6) * 2);   // twelve hue families, so light and dark shades count together
+      const e = bins.get(k) || [0, 0, 0, 0];
+      e[0] += area; e[1] += r * area; e[2] += g * area; e[3] += b * area; bins.set(k, e);
+    }
+  }
+  let best = null;
+  for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
+  return (d._keyColor = best && best[0] > grey * 0.3 ? [best[1] / best[0], best[2] / best[0], best[3] / best[0]] : null);
+}
+
 const ANIM_OF = { tiburon: 'shooter', rana: 'shooter', coco: 'shooter', estrella: 'shooter', pez: 'shooter', caracola: 'shooter', pinza: 'shooter', twins: 'shooter', brush: 'roller', sp_blower: 'shooter', sp_jetgun: 'blaster', sp_stamp: 'roller' };
 // families too heavy / long for the idle and dance weapon twirls
 const NO_TWIRL = { roller: true, charger: true, spinner: true, bucket: true, sp_zooka: true, sp_stamp: true };
@@ -604,7 +632,7 @@ export class Character {
 
     this._buildRig();
     this.toon = this.toonOn ? buildToon(this, this.style.toon, this.style) : null;
-    this._gunSkin = STYLE.GUN_SKINS?.[this.style.gun | 0] || null;   // vestidor water-gun skin (null = classic)
+    this._gunSkin = null;   // water-gun skin, picked per weapon (_getWeapon)
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -864,6 +892,9 @@ export class Character {
   _getWeapon(kind) {
     if (this.weapons[kind]) return this.weapons[kind];
     const d = getWeaponDef(kind);
+    // colour of THIS weapon (Loadout → COLOR); looks saved before keep their single old `gun` colour
+    const skin = STYLE.GUN_SKINS?.[(this.style.guns?.[kind] ?? this.style.gun) | 0] || null;
+    this._gunSkin = skin && { ...skin, key: weaponKeyColor(d) };
     const w = this._weaponInstance(d, false);
     // dual wield: a second instance of the same weapon in the LEFT fist (docs: character-weapons.js getWeaponDef)
     if (d.dual && d.inHandL) w.left = this._weaponInstance(d, true);

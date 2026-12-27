@@ -1508,7 +1508,7 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
     const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
@@ -1642,7 +1642,8 @@ export class Menus {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
       this._sfx('ui_toggle');
       restartAnim(shuffle, 'is-roll');
-      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // the water gun is not part of the Locker: keep it
+      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // water-gun colours are not part of the Locker: keep them
+      if (style.guns) roll.guns = style.guns;
       // shuffle only ever puts on what you own
       const mine = (st) => wearable(G.game?.profile, st);
       if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
@@ -1818,6 +1819,32 @@ export class Menus {
       h('div', { class: 'iw-wd__stats' }, statEls.map((s) => s.row)),
       h('div', { class: 'iw-wd__kits' }, subChip, spChip));
 
+    // ---- colour of the weapon on show: every weapon remembers its own (style.guns)
+    const COLS = LOOK.GUN_SKINS, COL_NAMES = LOOK.GUN_SKIN_NAMES;
+    const swatchOf = (i) => (COLS[i] ? COLS[i].a : '#f3e7c9');
+    const colorOf = (id) => { const st = this._style(); return (st.guns?.[id] ?? st.gun) | 0; };
+    const paintSwatches = () => swatches.forEach((b, i) => b.classList.toggle('is-on', i === colorOf(shown)));
+    const toggleColors = (open) => {
+      detail.classList.toggle('is-coloring', open);
+      colorBtn.lastChild.textContent = open ? 'LISTO' : 'COLOR';
+      if (open) paintSwatches();
+    };
+    const swatches = COLS.map((_, i) => {
+      const b = h('button', { class: 'iw-wsw' }, h('i', { style: { background: swatchOf(i) } }), h('span', null, COL_NAMES[i]));
+      this._bind(b, { id: 'col-' + i, accept: () => {
+        const st = this._style();
+        const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
+        this._saveStyle(next);
+        this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
+        paintSwatches();
+        safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
+      } });
+      return b;
+    });
+    const colorBtn = h('button', { class: 'iw-wcolor' }, h('span', { class: 'iw-wcolor__dots' }, [1, 2, 3, 4].map((i) => h('i', { style: { background: swatchOf(i) } }))), h('b', null, 'COLOR'));
+    this._bind(colorBtn, { id: 'colorbtn', accept: () => { this._sfx('ui_click'); toggleColors(!detail.classList.contains('is-coloring')); } });
+    detail.append(h('div', { class: 'iw-wswatches' }, swatches), colorBtn);
+
     const wallet = this._coinsPill();
     const bar = this._buyBar(wallet);
     let entered = false;
@@ -1848,6 +1875,8 @@ export class Menus {
       renderSub();
       spCost.textContent = w.specialCost ? `${Math.round(w.specialCost)}p` : '';
       spCost.title = 'Ground points to fill the special gauge';
+      colorBtn.hidden = !this._owns('weapon', id);
+      toggleColors(false);
       markSeen(id);
       if (!first) restartAnim(detail, 'is-swap');
     };

@@ -101,8 +101,9 @@ const LOB_EMOTES = {
 };
 const sameStyle = (a, b) => {
   if (!a || !b) return false;
-  for (const k in a) if (a[k] !== b[k]) return false;
-  for (const k in b) if (a[k] !== b[k]) return false;
+  const same = (x, y) => x === y || (typeof x === 'object' && JSON.stringify(x) === JSON.stringify(y));   // `guns` is a map
+  for (const k in a) if (!same(a[k], b[k])) return false;
+  for (const k in b) if (!same(a[k], b[k])) return false;
   return true;
 };
 
