@@ -1608,7 +1608,7 @@ class Game {
     if (!this._audioOn || !G.audio?.loop) return;
     if (!this._amb) this._amb = G.audio.loop('harbor_ambience', { volume: 0.55 });
     // in the lobby's alley the harbour is only a distant wash (and no gulls overhead)
-    const inSet = !!this.showcase?.fullFrame;
+    const inSet = !!this.showcase?.lobbyCovers;
     this._ambV = damp(this._ambV ?? 0.55, inSet ? 0.12 : 0.55, 2, dt);
     this._amb.set?.({ volume: this._ambV });
     if (inSet) return;

@@ -57,13 +57,10 @@
    The picture is 2000x924, the shape of a notched iPhone held sideways, so there it fills the screen edge to edge.
    On squarer screens (iPhone SE, iPad) it is shown whole, over the colours of its own sky and ground: never cropped. */
 .wr-load { overflow: hidden; }
-.wr-load--a { background: linear-gradient(180deg, #3c4494 0 50%, #bd9273 50% 100%); }
-.wr-load--b { background: linear-gradient(180deg, #4199d5 0 50%, #ded3b1 50% 100%); }
+.wr-load { background: linear-gradient(180deg, #8a6cc4 0 50%, #f0b878 50% 100%); }
 .wr-load__frame { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max(100vw, 216.45vh); aspect-ratio: 2000 / 924; }
 .wr-load__img { display: block; width: 100%; height: 100%; }
-.wr-load__bar { position: absolute; width: 21%; height: 1.5%; translate: -50% 0; border-radius: 99px; overflow: hidden; background: rgba(8, 20, 60, .67); padding: 0; }
-.wr-load--a .wr-load__bar { left: 26.5%; top: 71.6%; }
-.wr-load--b .wr-load__bar { left: 50%; top: 91.8%; }
+.wr-load__bar { position: absolute; left: 50%; top: 94.6%; width: 21%; height: 1.5%; translate: -50% 0; border-radius: 99px; overflow: hidden; background: rgba(8, 20, 60, .67); padding: 0; }
 .wr-load__fill { position: absolute; inset: 2px; border-radius: 99px; background: rgba(255, 255, 255, .95); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
 @media (max-aspect-ratio: 2/1) {
   .wr-load__frame { width: 100vw; }
@@ -146,3 +143,7 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
 .iw-logo--xl .iw-logo__art { width: min(640px, 70vw); }
 .iw-logo--md .iw-logo__art { width: min(360px, 50vw); }
 .iw-logo--sm .iw-logo__art { width: min(300px, 34vw); }
+
+/* beach backdrop (game/beach.js): the dimming that made the arena recede is mostly lifted */
+.iw-results .iw-res__scrim { background: linear-gradient(180deg, rgba(10, 8, 18, 0) 0%, rgba(10, 8, 18, 0) 40%, rgba(10, 16, 34, .38) 56%, rgba(10, 16, 34, .55) 100%); }
+.iw-locker .iw-scrim-left { opacity: .22; }

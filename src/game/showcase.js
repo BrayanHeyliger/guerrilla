@@ -28,6 +28,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, damp, lerp, rng } from '../core/ctx.js';
 import { WEAPONS } from '../config.js';
+import { Beach } from './beach.js';
 
 // ================================================================================================ helpers
 const TAU = Math.PI * 2;
@@ -58,7 +59,8 @@ const SLOTS = [
 const CHAR_H = 1.62; // squidkid height incl. hair
 const LOAD_FOCUS_Y = 0.76; // camera aims here on the loadout character (feet at 0)
 const PEDESTAL = new Set(['loadout', 'locker', 'home']); // modes that stand one squidkid on the ink pedestal
-const OVERLAY = new Set(['loadout', 'locker', 'results']); // studio modes drawn over the live world
+const OVERLAY = new Set(['loadout', 'locker', 'home', 'results']); // studio modes drawn over the live world (or the beach)
+const BEACH = new Set(['home', 'locker', 'results']); // studio modes with the beach backdrop (beach.js) behind them
 // Online hub + room: staged in the LobbySet (src/game/lobbySet.js), drawn full-frame (see the lobby set section).
 // the two other stands a surfer can be on: planks and a blue light ring (main menu), a sand castle (locker).
 // The deck the feet rest on stays at y = 0, like the drum's.
@@ -103,6 +105,32 @@ const sameStyle = (a, b) => {
   for (const k in b) if (a[k] !== b[k]) return false;
   return true;
 };
+
+// two-bone reach: swing the upper arm and forearm so the hand lands on `to`, elbow towards `pole` (all in world space)
+const _hip = new THREE.Vector3(), _to = new THREE.Vector3(), _eW = new THREE.Vector3(), _pole = new THREE.Vector3();
+const _aW = new THREE.Vector3(), _bW = new THREE.Vector3(), _cW = new THREE.Vector3(), _dirT = new THREE.Vector3(), _elb = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion();
+function aimBone(bone, child, target) {
+  bone.getWorldPosition(_u); child.getWorldPosition(_w);
+  _w.sub(_u).normalize(); _u.subVectors(target, _u).normalize();
+  _qa.setFromUnitVectors(_w, _u);
+  bone.getWorldQuaternion(_qw); bone.parent.getWorldQuaternion(_qp);
+  bone.quaternion.copy(_qp.invert().multiply(_qa.multiply(_qw)));
+  bone.updateMatrixWorld(true);
+}
+function reach(A, B, E, to, pole) {
+  A.getWorldPosition(_aW); B.getWorldPosition(_bW); E.getWorldPosition(_cW);
+  const la = _bW.distanceTo(_aW), lb = _cW.distanceTo(_bW);
+  _dirT.subVectors(to, _aW);
+  const len = Math.min(_dirT.length(), (la + lb) * 0.998);
+  _dirT.normalize();
+  to.copy(_aW).addScaledVector(_dirT, len);
+  pole.addScaledVector(_dirT, -pole.dot(_dirT)).normalize();
+  const x = (la * la - lb * lb + len * len) / (2 * len), h = Math.sqrt(Math.max(0, la * la - x * x));
+  _elb.copy(_aW).addScaledVector(_dirT, x).addScaledVector(pole, h);
+  aimBone(A, B, _elb);
+  aimBone(B, E, to);
+}
 
 // ================================================================================================ geometry
 // Lathe outline strips of [r, y] → rows {r, y, nr, ny}: normals smooth inside a strip, hard between strips.
@@ -987,6 +1015,8 @@ export class Showcase {
     this.compCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     this.stageL = null; this.stageR = null; // built lazily (first show)
+    this.beach = typeof Image === 'function' && typeof document.createElementNS === 'function' ? new Beach() : null;
+    this.beachK = 0; this.beachMode = null; this._anchor = { x: 0, y: 0, k: 0 };
     // locker: current look, an in-flight look change (+ one queued behind it), camera framing blend between modes
     this.style = null; this.look = null; this.lookNext = null; this.emT0 = 0; this.danceBack = -1;
     this.shotFrom = null; this.shotT = 9; this._shotA = {}; this._shotB = {};
@@ -1117,6 +1147,7 @@ export class Showcase {
     for (const c of this.chars) { this.scene.remove(c.root); c.dispose?.(); }
     if (this._warmChar) { this.scene.remove(this._warmChar.root); this._warmChar.dispose?.(); this._warmChar = null; }
     this.chars = [];
+    this.beachK = 0; this.beachMode = null;
     this.fx.clear(); this.confetti.clear(); this.sparks.clear();
     for (let i = 0; i < 8; i++) this.contact.setMatrixAt(i, ZERO_M);
     this.contact.count = 0; this.contact.instanceMatrix.needsUpdate = true;
@@ -1177,7 +1208,7 @@ export class Showcase {
     }
     this.mode = mode;
     this._lastMode = mode;
-    for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode;
+    this._showStands();
     this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout');
     this._setColor(color);
     const c = this.chars[0];
@@ -1192,6 +1223,13 @@ export class Showcase {
       }
       if (style && !sameStyle(look, (this.look && this.look.style) || this.style)) this.setStyle(look, 'swap');
     }
+  }
+
+  // the 3D stand of this screen; on the beach the Locker's sand castle and the results towers are pictures instead
+  _showStands() {
+    const mode = this._lastMode, beach = !!this.beach?.ready(mode);
+    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && mode === 'locker');
+    if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
   /** Change the pedestal kid's look with a reaction. cause: 'hair' | 'eyes' | 'skin' | 'outfit' | 'preset' | 'random'. */
@@ -1304,6 +1342,10 @@ export class Showcase {
     if (!mode || !this.chars.length) return;
     this.t += dt;
     this.shotT += dt;
+    const beach = BEACH.has(mode) && !!this.beach?.ready(mode);
+    if (beach) this.beachMode = mode;
+    this.beachK = beach ? Math.min(1, this.beachK + dt / 0.25) : Math.max(0, this.beachK - dt / 0.25);
+    this._showStands();
     this.fadeIn = Math.min(1, this.fadeIn + dt / 0.25);
     if (PEDESTAL.has(mode)) this._updateLoadout(dt);
     else this._updateResults(dt);
@@ -1504,6 +1546,25 @@ export class Showcase {
     }
   }
 
+  // both arms up, water gun held high (two-bone reach on top of the victory dance)
+  _cheer(c, i, since) {
+    const B = c.bones;
+    if (!B || !B.hips) return;
+    const up = sstep(0.1, 0.5, since), bob = 0.05 * Math.sin(since * 7 + i * 1.9);
+    c.root.updateMatrixWorld(true);
+    B.hips.getWorldPosition(_hip);
+    for (const side of [-1, 1]) {
+      const A = side < 0 ? B.uArmR : B.uArmL, F = side < 0 ? B.fArmR : B.fArmL, E = side < 0 ? B.handR : B.handL;
+      if (!A || !F || !E) continue;
+      const high = (side < 0) === (i % 2 === 0) ? 0.82 : 0.74;
+      _to.set(side * 0.46, high + bob * side, 0.12).applyQuaternion(c.root.quaternion).add(_hip);
+      E.getWorldPosition(_eW);
+      _to.lerp(_eW, 1 - up);
+      _pole.set(side, -0.5, -0.3).applyQuaternion(c.root.quaternion);
+      reach(A, F, E, _to, _pole);
+    }
+  }
+
   _updateResults(dt) {
     const t = this.t, rnd = this.rand, won = this.won;
     const slots = this.slots;
@@ -1544,6 +1605,7 @@ export class Showcase {
       c.root.position.set(S.x, y, S.z);
       c.root.scale.set(sxz, sy, sxz);
       c.update(dt, a);
+      if (won && c._landed) this._cheer(c, i, t - c._land);
       const hgt = Math.max(0, y - dk.y);
       this._contactAt(i, S.x, dk.y + 0.004, S.z, 0.74 * (1 + hgt * 0.35), c.root.visible ? 0.78 * (1 - c01(hgt / 2.5) * 0.85) : 0);
     }
@@ -1607,6 +1669,12 @@ export class Showcase {
   /** True while the lobby set covers the whole frame: main.js may skip drawing (and simulating) the world. It is false
    *  during the set's cross-dissolves, which need the live world underneath (render() handles either case). */
   get fullFrame() {
+    if (BEACH.has(this.mode) && this.chars.length && this.fadeIn >= 1 && this.beachK >= 1) return true;
+    return this.lobbyCovers;
+  }
+
+  /** True while the online lobby's set covers the whole frame. */
+  get lobbyCovers() {
     const L = this.lob;
     return !!(L && L.ready && L.k >= 1 && SET_MODES.has(this.mode));
   }
@@ -2880,6 +2948,10 @@ export class Showcase {
     let yaw = -0.3 * (1 - e) + 0.02 * Math.sin(t * 0.33) * e;
     let pitch = pitch0 + 0.08 * (1 - e) + 0.007 * Math.sin(t * 0.21 + 1) * e;
     dist *= (1 + 0.32 * (1 - e)) * (1 - 0.045 * eInOut((t - 2.5) / 13));
+    if (this.beachMode === 'results') {
+      // the castle is a picture taken from one spot, so the camera holds still there
+      yaw = 0; pitch = -0.075; dist = H / (2 * k * tanH);
+    }
     this._place(this._tgt.set(0, fy, 0), yaw, pitch, dist, fov, sx0, sy, W, H);
   }
 
@@ -3103,6 +3175,19 @@ export class Showcase {
     return this._rt;
   }
 
+  // where on screen the sand castle picture hangs: the Locker's under the surfer's feet, the results' on the towers
+  _castleAnchor(mode, W, H) {
+    if (mode !== 'locker' && mode !== 'results') return null;
+    const cam = this.camera, v = this._pv, A = this._anchor;
+    cam.updateMatrixWorld();
+    if (mode === 'locker') { if (!this.chars[0] || !this.stageL) return null; v.set(0, this.stageL.group.position.y, 0); } else v.set(0, 1.27, 0);
+    const dist = v.distanceTo(cam.position);
+    v.project(cam);
+    A.x = (v.x + 1) * W / 2; A.y = (1 - v.y) * H / 2;
+    A.k = H / (2 * dist * Math.tan((cam.fov * Math.PI) / 360));
+    return A;
+  }
+
   // Two layers, each rendered into the MSAA HDR target and composited: the lobby set (its own scene + camera; opaque,
   // dissolving with whatever is under it — or, while it covers the frame, drawn over a cleared canvas because main.js
   // skipped the world), then the studio overlay (pedestal / podium, premultiplied over the frame).
@@ -3135,9 +3220,13 @@ export class Showcase {
     }
     if (ov) {
       if (PEDESTAL.has(om)) this._cameraPedestal(om, W, H); else this._cameraResults(W, H);
+      const opacity = OVERLAY.has(this.mode) ? eOut3(this.fadeIn) : c01(this._out / (this._outDur || 0.2));
+      if (this.beachMode && this.beachK > 0) {
+        r.setRenderTarget(prevRT);
+        this.beach.render(r, this.beachMode, W, H, this.t, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
+      }
       this.scene.environment = G.env?.envMap || null;
       this.scene.environmentIntensity = (this.mood || MOODS.loadout).env;
-      const opacity = OVERLAY.has(this.mode) ? eOut3(this.fadeIn) : c01(this._out / (this._outDur || 0.2));
       r.shadowMap.needsUpdate = true;
       r.setRenderTarget(target);
       r.setClearColor(0x000000, 0);
