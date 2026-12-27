@@ -1247,32 +1247,53 @@ const LOOKAHEAD = 0.16, TICK_MS = 25;
 const OVERTIME_RATE = 1.06;       // Zone Control overtime: recordings run ~1 semitone fast
 const MANIFEST_URL = 'songs/manifest.json';
 
-// One recording, streamed by an <audio> element through Web Audio (gain = loudness match from the manifest × fades).
+// One recording, decoded into a buffer and played through Web Audio (gain = loudness match from the manifest × fades).
+// A buffer, not an <audio> element: in the iPhone app (WKWebView, capacitor:// files) a media element routed into Web
+// Audio can come out silent.
+const DECODED = new Map();   // url → Promise<AudioBuffer>, so every match doesn't decode the song again
 class FileTrack {
   constructor(eng, id, entry) {
     this.eng = eng; this.id = id; this.entry = entry; this.stopped = false;
-    const el = (this.el = new Audio());
-    el.preload = 'auto';
-    el.src = entry.url;
-    this.src = eng.ctx.createMediaElementSource(el);
+    this.node = null; this.want = false; this.pos = 0; this.rate = 1; this.t0 = 0; this.buffer = null;
     this.gain = eng.ctx.createGain(); this.gain.gain.value = 0;
-    this.src.connect(this.gain); this.gain.connect(eng.fileOut);
+    this.gain.connect(eng.fileOut);
     this.level = Math.pow(10, (entry.gainDb || 0) / 20);
-    el.addEventListener('ended', () => eng._ended(this));
+    let p = DECODED.get(entry.url);
+    if (!p) {
+      p = fetch(entry.url).then((r) => r.arrayBuffer()).then((a) => eng.ctx.decodeAudioData(a));
+      DECODED.set(entry.url, p);
+      p.catch(() => DECODED.delete(entry.url));
+    }
+    this.ready = p.then((buf) => { this.buffer = buf; if (this.want) this._go(); })
+      .catch((e) => console.warn('[music] could not play', entry.title, e.message));
   }
+  _go() {
+    if (this.stopped || this.node || !this.buffer) return;
+    const ctx = this.eng.ctx, node = ctx.createBufferSource();
+    node.buffer = this.buffer; node.loop = !!this.entry.loop; node.playbackRate.value = this.rate;
+    node.onended = () => { if (this.node === node && !this.stopped) { this.node = null; this.eng._ended(this); } };
+    node.connect(this.gain);
+    this.t0 = ctx.currentTime - this.pos / this.rate;
+    node.start(0, this.pos % this.buffer.duration);
+    this.node = node;
+  }
+  _where() { return (this.eng.ctx.currentTime - this.t0) * this.rate; }
   start(now, fadeIn) {
     const g = this.gain.gain;
     g.cancelScheduledValues(now); g.setValueAtTime(0, now); g.linearRampToValueAtTime(this.level, now + Math.max(0.01, fadeIn));
     this.resume();
   }
-  pause() { this.el.pause(); }
-  // playback speed (Zone Control overtime); pitch rides with it, like a tape running fast
-  setRate(r) { this.el.preservesPitch = false; this.el.playbackRate = r; }
-  resume() {
-    if (this.stopped) return;
-    const p = this.el.play();
-    if (p && p.catch) p.catch((e) => { if (e.name !== 'AbortError') console.warn('[music] could not play', this.entry.title, e.message); });   // AbortError: we paused it ourselves (a quick track change)
+  pause() {
+    this.want = false;
+    const n = this.node; if (!n) return;
+    this.pos = this._where(); this.node = null; n.onended = null; n.stop(); n.disconnect();
   }
+  // playback speed (Zone Control overtime); pitch rides with it, like a tape running fast
+  setRate(r) {
+    if (this.node) { const at = this._where(); this.t0 = this.eng.ctx.currentTime - at / r; this.node.playbackRate.value = r; }
+    this.rate = r;
+  }
+  resume() { if (this.stopped) return; this.want = true; this._go(); }
   fadeOut(now, dur) {
     if (this.stopped) return;
     this.stopped = true;
@@ -1282,8 +1303,8 @@ class FileTrack {
   }
   dispose() {
     this.stopped = true;
-    this.el.pause(); this.el.removeAttribute('src'); this.el.load();
-    try { this.src.disconnect(); this.gain.disconnect(); } catch (e) { /* */ }
+    this.pause();
+    try { this.gain.disconnect(); } catch (e) { /* */ }
   }
 }
 

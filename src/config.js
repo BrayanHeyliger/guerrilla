@@ -95,9 +95,9 @@ export const WEAPONS = {
   shooter: {
     id: 'shooter', name: 'Spritzer', kind: 'shooter', class: 'Shooter',
     blurb: 'Rapid-fire all-rounder. Sprays a steady stream of water blobs.',
-    stats: { range: 0.5, damage: 0.45, rate: 0.85, mobility: 0.7, paint: 0.6 },
+    stats: { range: 0.65, damage: 0.45, rate: 0.85, mobility: 0.7, paint: 0.6 },
     fireInterval: 0.1, damage: 36, inkPerShot: 0.95,
-    projSpeed: 34, straightTime: 0.13, range: 12.5,
+    projSpeed: 42, straightTime: 0.24, range: 19,
     spreadGround: 5.5, spreadAir: 11,   // degrees
     impactRadius: 0.85, trailRadius: 0.44, trailEvery: 1.05,
     moveSpeedFiring: 4.6,
@@ -151,7 +151,7 @@ export const WEAPONS = {
     stats: { range: 0.88, damage: 0.55, rate: 1.0, mobility: 0.4, paint: 0.7 },
     chargeTime: 1.0, inkFull: 24, burstMin: 0.35, burstMax: 1.8, fireInterval: 0.05,
     damage: 22, speedMin: 25,   // (was 26: the fastest stream, 8 hits / 0.35 s at 160 hp)
-    speedMax: 40, straightMin: 0.09, straightMax: 0.24, rangeMin: 10, rangeMax: 21,
+    speedMax: 46, straightMin: 0.16, straightMax: 0.34, rangeMin: 15, rangeMax: 26,
     spreadGround: 2.8, spreadAir: 6, impactRadius: 0.72, trailRadius: 0.38, trailEvery: 1.25,
     moveSpeedCharging: 3.3, moveSpeedFiring: 3.0,
     special: 'crab', specialCost: 200, sub: 'curtain',
@@ -160,11 +160,11 @@ export const WEAPONS = {
     id: 'twins', name: 'Twinfire Pistols', kind: 'twins', class: 'Pistols', anim: 'shooter',
     blurb: 'Paired pistols. Jump while firing to dodge-roll; stand still after a roll for rapid, longer-range fire. Walking returns to dual mode.',
     stats: { range: 0.4, damage: 0.4, rate: 0.95, mobility: 0.9, paint: 0.55 },
-    fireInterval: 0.085, damage: 30, inkPerShot: 0.85, projSpeed: 31, straightTime: 0.11, range: 11,
+    fireInterval: 0.085, damage: 30, inkPerShot: 0.85, projSpeed: 39, straightTime: 0.21, range: 17,
     spreadGround: 6, spreadAir: 11, impactRadius: 0.78, trailRadius: 0.4, trailEvery: 1.1,
     moveSpeedFiring: 5.2,
     rollDist: 3.4, rollTime: 0.3, rollInk: 7, rollCharges: 2, rollLockout: 2.6, rollReset: 1.4,
-    turretInterval: 0.058, turretSpread: 1.6, turretProjSpeed: 36, turretStraight: 0.16, turretRange: 13.5,
+    turretInterval: 0.058, turretSpread: 1.6, turretProjSpeed: 43, turretStraight: 0.26, turretRange: 20,
     special: 'bubbler', specialCost: 180, sub: 'seeker',
   },
   brush: {
@@ -270,7 +270,7 @@ export const WEAPONS = {
     blurb: 'Twin pistols, alternating fire. Jump while firing to dodge-roll, then plant and unload.',
     stats: { range: 0.42, damage: 0.4, rate: 0.95, mobility: 0.95, paint: 0.55 },
     fireInterval: 0.083, damage: 30, inkPerShot: 0.85,        // hands alternate: 12 shots/s, 4 hits to soak
-    projSpeed: 32, straightTime: 0.11, range: 11,
+    projSpeed: 40, straightTime: 0.21, range: 17,
     spreadGround: 6.5, spreadAir: 12, spreadFirst: 0.5, bloomPerShot: 0.25, spreadLock: 2.2,
     impactRadius: 0.75, trailRadius: 0.38, trailEvery: 1.15,
     moveSpeedFiring: 5.0,
@@ -293,7 +293,7 @@ export const WEAPONS = {
     blurb: 'Hold to spin up, release for a long high-speed stream. The more charge, the longer it lasts.',
     stats: { range: 0.78, damage: 0.55, rate: 1.0, mobility: 0.38, paint: 0.7 },
     chargeTime: 0.85, burstMin: 0.3, burstMax: 1.7, fireInterval: 0.066, damage: 28, inkPerShot: 0.6,
-    projSpeed: 40, straightTime: 0.16, range: 15,
+    projSpeed: 44, straightTime: 0.27, range: 21,
     spreadGround: 3.2, spreadAir: 7, spreadFirst: 0.6, bloomPerShot: 0.05,
     impactRadius: 0.8, trailRadius: 0.42, trailEvery: 1.2,
     moveSpeedCharging: 2.4, moveSpeedFiring: 3.4,
@@ -314,7 +314,7 @@ for (const [id, name, blurb] of [
   ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
 ]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
 // pictures of the toy shooters for the menu cards
-for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
+for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
 export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
@@ -456,7 +456,7 @@ export const SPECIALS = {
     duration: 9, max: 3, inflate: 1.0, rMin: 0.9, rMax: 2.1, drift: 1.4, life: 9, popDamage: 55, blastMul: 1.9, damageMax: 180, damageMin: 45 },
   // jetpack: hover and fire blaster-like shots; super jump back to the take-off point when it runs out
   jetpack: { id: 'jetpack', name: 'Water Jet', blurb: 'Hover over the stage firing powerful blasts — jump for a boost. When it runs out you super jump back to where you took off (marked for everyone to see).',
-    duration: 7, height: 3.8, speed: 5.5, accel: 11, boost: 9, boostGap: 0.9, interval: 0.55, projSpeed: 30, range: 34, directDamage: 125, splashMax: 70, splashMin: 30, splashRadius: 2.4, paintRadius: 1.5 },
+    duration: 7, height: 6.5, speed: 5.5, accel: 11, boost: 9, boostGap: 0.9, interval: 0.55, projSpeed: 30, range: 34, directDamage: 125, splashMax: 70, splashMin: 30, splashRadius: 2.4, paintRadius: 1.5 },
   // giant stamp: slam repeatedly while advancing, jump attack, or throw it (ends the special)
   stamp: { id: 'stamp', name: 'Mega Stamp', blurb: 'Charge forward smashing with a giant stamp: each swing deflects attacks from the front and smashes bombs before they go off, but it turns slowly and is open from the sides and back. Swing mid-air for a flip that reaches further and hits behind you too. Throw it (sub) as a long-range blast — that ends the special.',
     duration: 7.5, interval: 0.42, reach: 1.6, radius: 1.55, damage: 200, lunge: 2.6, moveSpeed: 7.2, throwSpeed: 25, throwRadius: 3.2, throwDamageMax: 200, throwDamageMin: 60,
@@ -626,6 +626,7 @@ export const DEFAULT_SETTINGS = {
   touchControls: 'auto',    // on-screen controls: 'auto' (decide by device) | 'on' | 'off'
   touchSensitivity: 1.0,    // touch look multiplier 0.2..3
   touchAutoFire: true,      // touch only: shoot by itself while a rival is under the crosshair and in range
+  firstPerson: false,       // camera at the character's eyes with the blaster in view (V / the eye button)
   touchInvertY: false,      // kept separate from invertY: the natural touch mapping is usually the opposite of the mouse's
 };
 

@@ -579,8 +579,7 @@ export function richText(str) {
 // ------------------------------------------------------------------ logo
 /** The game's logo art. size: 'xl' | 'md' | 'sm' */
 export function logoMarkup(title = 'WATER RUMBLE', subtitle = '', size = 'xl') {
-  if (LOGO) return `<div class="iw-logo iw-logo--${size}"><div class="iw-logo__img">${dropLogoSVG(LOGO, title)}</div></div>`;
-  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__img" src="assets/brand/logo.webp" alt="${esc(title)}" draggable="false"></div>`;
+  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__art" src="assets/logo/water-rumble-logo.svg" alt="${title}" draggable="false"></div>`;
 }
 
 // ------------------------------------------------------------------ map thumbnails
@@ -666,7 +665,9 @@ export const RULE_ART = {
 };
 
 // ------------------------------------------------------------------ helpers
-export const weaponIcon = (idOrKind) => WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter;
+// every water toy has its picture; anything else keeps the flat glyph
+const TOY_PICS = new Set(['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']);
+export const weaponIcon = (idOrKind) => (TOY_PICS.has(idOrKind) ? `<img class="wr-ic" src="assets/weapons/${idOrKind}.png" alt="">` : WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter);
 // Bomb Barrage variants: three of the sub's own icon falling, under the barrage's motion streaks
 {
   const inner = (svgStr) => svgStr.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');

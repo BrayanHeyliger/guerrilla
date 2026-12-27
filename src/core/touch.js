@@ -32,6 +32,8 @@ const ICONS = {
   special: I(`<path fill="currentColor" d="M3 24c0-11 7-18 16-18 5 0 8 3 9 7-3-2.500-8-2-9 2-.8 4 3 7 10 7v4H3z"/>`),
   map: I(`<path ${ST} d="M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3zM12 5v19M20 8v19"/>`),
   cheer: I(`<path ${ST} d="M5 13v6h5l9 5V8l-9 5zM24 12a6 6 0 0 1 0 8"/>`),
+  view: I(`<path ${ST} d="M3 16c4-7 8-10 13-10s9 3 13 10c-4 7-8 10-13 10S7 23 3 16z"/><circle cx="16" cy="16" r="4" fill="currentColor"/>`),
+  aim: I(`<circle ${ST} cx="16" cy="16" r="10"/><path ${ST} d="M16 2v7M16 23v7M2 16h7M23 16h7"/>`),
   pause: I(`<path ${ST} d="M11 7v18M21 7v18"/>`),
 };
 
@@ -44,12 +46,14 @@ const LAYOUT = [
   { name: 'squid', x: 4.85, y: 3.95, r: 1.25, cls: 'is-surf' },
   { name: 'sub', x: 2.20, y: 5.50, r: 1.15 },
   { name: 'special', x: 5.00, y: 6.70, r: 1.20, cls: 'is-special' },
+  { name: 'aim', x: 7.55, y: 2.55, r: 1.15, cls: 'is-aim' },
 ];
 // Top-right row: not thumb-arc controls, so they sit on their own line. `top: true` anchors them to the top edge.
 const TOP_LAYOUT = [
   { name: 'pause', x: 0.95, y: 0.95, r: 0.95, cls: 'is-small', top: true },
   { name: 'map', x: 3.05, y: 0.95, r: 0.95, cls: 'is-small', top: true },
   { name: 'cheer', x: 5.15, y: 0.95, r: 0.95, cls: 'is-small', top: true },
+  { name: 'view', x: 7.25, y: 0.95, r: 0.95, cls: 'is-small', top: true },
 ];
 
 // Buttons whose press must also reach the game as a one-frame key edge (the controller reads those via wasPressed).
@@ -58,11 +62,11 @@ const TOP_LAYOUT = [
 // Buttons that carry their own gauge (a ring): water for fire, charge for surf and special, throw cost for the bomb.
 const GAUGED = new Set(['fire', 'squid', 'special', 'sub']);
 
-const EDGE_CODES = { cheer: 'KeyC' };
+const EDGE_CODES = { cheer: 'KeyC', view: 'KeyV' };
 
 // Controls that are NOT levels, so lifting the finger must not clear them: `map` is a latch (nobody has a thumb free
 // to hold a map button while dragging) and `pause` is a one-shot action. Every other button is hold-to-use.
-const NOT_LEVEL = new Set(['map', 'pause']);
+const NOT_LEVEL = new Set(['map', 'pause', 'aim']);   // aim is a latch: tap to raise the sight, tap to lower it
 
 // Is the PRIMARY pointer a finger? A touchscreen laptop reports maxTouchPoints > 0 but `pointer: fine`, and it wants
 // the mouse path — only a device whose main input is a thumb gets on-screen controls.
@@ -272,6 +276,7 @@ export class TouchControls {
     switch (name) {
       case 'fire': this.input.touchDown('fire'); break;
       case 'map': this.input.touchMapToggle(); this._syncMap(); break;
+      case 'aim': this.input.touch.aim = !this.input.touch.aim; this._syncMap(); break;
       case 'pause': this.input.onPause?.(); break;
       default:
         this.input.touchDown(name);
@@ -281,7 +286,7 @@ export class TouchControls {
   }
 
   _syncMap() {
-    for (const b of this.buttons) if (b.name === 'map') b.el.classList.toggle('is-on', !!this.input.touch.map);
+    for (const b of this.buttons) if (b.name === 'map' || b.name === 'aim') b.el.classList.toggle('is-on', !!this.input.touch[b.name]);
   }
 
   // Drop every gesture and every held control. Called whenever the layer is invalidated: menu opened, orientation
@@ -293,6 +298,8 @@ export class TouchControls {
     this.input.touch.mx = 0; this.input.touch.mz = 0;
     this.input.touch.fingers = 0;
     this.input.touch.fire = false;
+    this.input.touch.aim = false;
+    this._syncMap();
     this._hideStick();
   }
 

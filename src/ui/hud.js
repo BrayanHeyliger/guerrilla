@@ -71,8 +71,9 @@ const SJ_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="42" cy
 // splat-screen cause for the sea (fell / knocked off the stage): a curling wave over a swell line
 const SEA_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 45 C12 45 13 32 22 24 C31 16 46 16 52 27 C45 23 37 26 36 33 C35 40 42 44 48 42 C53 40.5 56 43 59 45 L59 51 L5 51 Z" fill="currentColor" stroke="${K}" stroke-width="4.2" stroke-linejoin="round"/><path d="M24 30 Q28 24 35 22.5" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="${K}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="16" r="4.2" fill="currentColor" stroke="${K}" stroke-width="3"/><circle cx="45" cy="9" r="2.8" fill="currentColor" stroke="${K}" stroke-width="2.6"/></svg>`;
 const ZONE_LABEL = { center: 'CENTRE', home: 'YOUR SIDE', away: 'ENEMY SIDE' };
+const picOf = (id) => WEAPONS[id]?.model || kindOf(id);
 // main-weapon icon for an id or kind (kit weapons register WEAPON_ICONS[kind] themselves; unknown → the shooter)
-const mainIcon = (id) => WEAPON_ICONS[id] || WEAPON_ICONS[(WEAPONS[id] || {}).kind] || weaponIcon(kindOf(id));
+const mainIcon = (id) => (WEAPONS[id] ? weaponIcon(picOf(id)) : null) || WEAPON_ICONS[id] || WEAPON_ICONS[(WEAPONS[id] || {}).kind] || weaponIcon(picOf(id));
 const ENV_CAUSES = { water: 'Fell in the sea', sea: 'Fell in the sea', fall: 'Fell off the stage', oob: 'Out of bounds', bounds: 'Out of bounds' };
 /**
  * What splatted you, for the splat screen: the 'splatted' event's cause (= the finishing hit's weaponId, or 'water') →
@@ -85,6 +86,7 @@ const ENV_CAUSES = { water: 'Fell in the sea', sea: 'Fell in the sea', fall: 'Fe
  */
 export function splatCause(cause, attacker) {
   const c = typeof cause === 'string' ? cause : null;
+  if (c === 'trap') return { kind: 'env', id: c, name: 'A beach trap', tag: '', icon: SEA_ICON };
   if (c && ENV_CAUSES[c]) return { kind: 'env', id: c, name: attacker ? 'Knocked into the sea' : ENV_CAUSES[c], tag: '', icon: SEA_ICON };
   if (c && SUB[c]) return { kind: 'sub', id: c, name: SUB[c].name || c, tag: 'SUB', icon: SUB_ICONS[SUB[c].kind] || SUB_ICONS[c] || SUB_ICONS.bomb };
   if (c && SPECIALS[c]) return { kind: 'special', id: c, name: SPECIALS[c].name || c, tag: 'SPECIAL', icon: specialIcon(c) };
@@ -148,6 +150,7 @@ export class HUD {
     colorVars(el, 'self', '#ff8a14');
     colorVars(el, 'enemy', '#2f5bff');
 
+    this.water = h('div', { class: 'iw-hud__water' });
     this.vig = h('div', { class: 'iw-hud__vig' });
     this.canvas = h('canvas', { class: 'iw-hud__smear' });
     this.ctx = this.canvas.getContext('2d');
@@ -310,7 +313,7 @@ export class HUD {
     this.callouts = h('div', { class: 'iw-callouts' });
     this.zcalls = h('div', { class: 'iw-zcalls' });
 
-    el.append(this.vig, this.canvas, this.dmLayer, this.markerLayer, this.cheerLayer, this.ddLayer, this.top, this.sp, this.subBadge, this.turfEl, this.feedEl, this.xh,
+    el.append(this.water, this.vig, this.canvas, this.dmLayer, this.markerLayer, this.cheerLayer, this.ddLayer, this.top, this.sp, this.subBadge, this.turfEl, this.feedEl, this.xh,
       this.kcards, this.callouts, this.zcalls, this.promptEl, this.mapDim, this.map, this.fpsEl, this.countLayer, this.bannerLayer, this.splatLayer, this.jnote, this.poisonVig, this.statusEl);
     this.root.appendChild(el);
 
@@ -729,7 +732,7 @@ export class HUD {
     const col = toHex(G.teamHex?.[victim.team], kind === 'assist' ? '#ffffff' : (this._L.cb || '#2f5bff'));
     const card = h('div', { class: `iw-kcard iw-kcard--${kind}` },
       h('span', { class: 'iw-kcard__splat', html: splatSVG({ seed: 30 + ((Math.random() * 40) | 0), cls: 'iw-fself', r: 56, arms: 9, drops: 4 }) }),
-      h('span', { class: 'iw-kcard__w', html: weaponIcon(kindOf(victim.weaponId)) }),
+      h('span', { class: 'iw-kcard__w', html: weaponIcon(picOf(victim.weaponId)) }),
       h('span', { class: 'iw-kcard__txt' },
         h('small', null, kind === 'assist' ? 'ASSIST' : 'SOAKED'),
         h('b', null, victim.name || 'Surfer')));
@@ -772,7 +775,7 @@ export class HUD {
       const wrap = h('div', { class: `iw-lu__team iw-lu__team--${t ? 'b' : 'a'}` },
         h('div', { class: 'iw-lu__name iw-display' }, (names[t] || TEAM_NAMES[t] || '').toUpperCase()),
         list.map((a, i) => h('div', { class: 'iw-lu__card' + (a.isLocal ? ' is-self' : ''), style: { '--i': i } },
-          h('span', { class: 'iw-lu__w', html: weaponIcon(kindOf(a.weaponId)) }),
+          h('span', { class: 'iw-lu__w', html: weaponIcon(picOf(a.weaponId)) }),
           h('span', { class: 'iw-lu__txt' }, h('b', null, a.name), h('small', null, (WEAPONS[a.weaponId] || {}).name || '')),
           a.isLocal ? h('em', null, 'YOU') : null)));
       colorVars(wrap, 't', col(t));
@@ -1224,7 +1227,7 @@ export class HUD {
         const prev = L[k];
         L[k] = key;
         el.classList.remove('is-empty');
-        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon(kindOf(w)); }
+        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon(picOf(w)); }
         const wasAlive = prev && prev !== 'none' ? prev[0] === '1' : true;
         const wasReady = prev && prev !== 'none' ? prev.split('|')[2] === '1' : false;
         el.classList.toggle('is-dead', !p.alive);
@@ -1857,7 +1860,7 @@ export class HUD {
       el.classList.toggle('is-hover', M.hover === i && b.ok && canJump);
       if (b.dev) el.querySelector('.iw-bcn__label b').textContent = b.name;
       else if (!b.home) {
-        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon(kindOf(b.weapon)); }
+        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon(picOf(b.weapon)); }
         el.querySelector('.iw-bcn__label b').textContent = b.ok ? b.name : `${b.name} · ${b.respawn || '…'}`;
       }
     }
@@ -1880,7 +1883,7 @@ export class HUD {
     row._key = key;
     row.classList.toggle('is-empty', !b);
     if (!b) return;
-    if (!b.home && !b.dev && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon(kindOf(b.weapon)); }
+    if (!b.home && !b.dev && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon(picOf(b.weapon)); }
     row.querySelector('.iw-lg__name').textContent = b.name;
     const st = !canJump ? '—' : b.ok ? 'READY' : b.respawn ? `${b.respawn}s` : 'BUSY';
     row.querySelector('.iw-lg__st').textContent = st;
@@ -1925,7 +1928,7 @@ export class HUD {
         el._name = m.name;
         el.querySelector('.iw-mk__tag b').textContent = m.name || '';
         const w = (ac && ac.weaponId) || m.weapon;
-        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon(kindOf(w)) : '';
+        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon(picOf(w)) : '';
       }
       const col = toHex(m.color, '#ffffff');
       if (el._col !== col) { el._col = col; colorVars(el, 'c', col); }

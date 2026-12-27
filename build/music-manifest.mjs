@@ -39,7 +39,8 @@ for (const [id, folder] of Object.entries(FOLDERS)) {
     const gainDb = m ? +Math.min(TARGET_LUFS - m.lufs, MAX_PEAK_DB - m.peak).toFixed(1) : 0;
     const title = f.replace(AUDIO, '').replace(/\s*-\s*Splash!.*$/i, '').trim();
     console.log(`[music] ${id.padEnd(12)} ${(gainDb >= 0 ? '+' : '') + gainDb} dB  ${f}`);
-    return { url: ['songs', folder, f].map(encodeURIComponent).join('/'), title, gainDb };
+    const loop = id === 'battle' && files.length === 1;   // a single match song plays round and round
+    return { url: ['songs', folder, f].map(encodeURIComponent).join('/'), title, gainDb, loop };
   });
 }
 fs.writeFileSync(path.join(SONGS, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

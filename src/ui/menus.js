@@ -4,6 +4,7 @@
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
 // Additive extras (optional for the engine): menus.setAccent(a, b), menus.setInputMode('kbm'|'pad'),
 // nav('tab_prev'|'tab_next') for LB/RB tab switching, menus.timeScale (debug slow-motion for JS-driven motion).
+import { cardLook, pickLook } from './tile-look.js';
 import {
   h, clamp, Spring, colorVars, toHex, splatSVG, fmtInt, fmtTime, pct, safeCall, restartAnim,
   prefersReducedMotion, easeOutCubic, easeInOutCubic, esc, blobPath,
@@ -28,16 +29,19 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
-import { installShop, shopTabFor } from './shop.js';
+import { installHome } from './home.js';
+import { TIDE } from '../game/tide.js';
+import { installBuy } from './buy.js';
+import { GARMENTS } from './garment.js';
 import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
 import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'shop']);
+const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
@@ -169,10 +173,9 @@ const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
   // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
-  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'outfit'] },
+  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
   { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
   { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
-  { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
@@ -188,12 +191,14 @@ const pctFmt = (v) => Math.round(v * 100) + '%';
 const TOUCH_UI = isTouchDevice();
 const SETTINGS_TABS = [
   { id: 'controls', label: 'Controls', icon: 'gamepad', rows: TOUCH_UI ? [
+    { key: 'firstPerson', label: 'First-person view', type: 'toggle', help: 'See through your character eyes. The sight button aims.' },
     { key: 'touchSensitivity', label: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'How far the camera turns when you drag your thumb.' },
     { key: 'touchAutoFire', label: 'Auto-fire', type: 'toggle', help: 'Shoots by itself when a rival is in your sights. You can still press the water button any time.' },
     { key: 'aimAssist', label: 'Aim assist', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Gently slows and steers your aim onto nearby rivals.' },
     { key: 'touchInvertY', label: 'Invert vertical look', type: 'toggle', help: 'Drag up to look down.' },
     { key: '_howto', label: 'How to play', type: 'link', help: 'Every button in one place.' },
   ] : [
+    { key: 'firstPerson', label: 'First-person view', type: 'toggle', help: 'Press V to swap views. Press X to aim.' },
     { key: 'sensitivity', label: 'Mouse sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'How far the camera turns for each bit of mouse movement.' },
     { key: 'padSensitivity', label: 'Controller sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'Camera turn speed with the right stick.' },
     { key: 'invertY', label: 'Invert vertical look', type: 'toggle', help: 'Push up to look down, like a flight stick.' },
@@ -219,7 +224,7 @@ const SETTINGS_TABS = [
   ] },
   { id: 'gameplay', label: 'Gameplay', icon: 'swords', rows: [
     { key: 'cameraShake', label: 'Camera shake', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Screen shake from explosions, slams and hits.' },
-    { key: 'rumble', label: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Controller rumble for hits, soaks, bombs and specials. Only while you play with a controller.' },
+    { key: 'rumble', label: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Vibration on your phone and controller rumble for hits and soaks. 0 turns it off.' },
     { key: 'colorblind', label: 'Colorblind-safe water', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team water.' },
     { key: 'minimap', label: 'Minimap', type: 'toggle', help: 'Show the ground minimap in the corner during matches.' },
     { key: 'difficulty', label: 'Default bot skill', type: 'seg', options: null, help: 'Starting difficulty for new matches.' },
@@ -239,6 +244,32 @@ const durLabel = (s) => (s < 120 ? `${s} SEC` : `${Math.round(s / 60)} MIN`);
 const fnv = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const tagTitle = (name) => { const x = fnv(String(name || '').toLowerCase()); return `${TITLE_ADJ[x % TITLE_ADJ.length]} ${TITLE_NOUN[(x >>> 8) % TITLE_NOUN.length]}`; };
 const tagNum = (name) => '#' + String(1000 + (fnv('#' + String(name || '')) % 9000));
+
+// pause screen artwork: our own drawings (water frame, drops, wave handle, card and stat icons)
+const PZ_DROP = (x, y, s, r) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0-10C4-4 6-1 6 3a6 6 0 1 1-12 0C-6-1-4-4 0-10Z"/>`;
+const PZ_FRAME = `<svg viewBox="0 0 926 428" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="pzw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c7fb8" stop-opacity=".75"/><stop offset=".5" stop-color="#0c4a7a" stop-opacity=".45"/><stop offset="1" stop-color="#2496c8" stop-opacity=".7"/></linearGradient></defs>
+<g fill="url(#pzw)" stroke="#8fe0ff" stroke-opacity=".5" stroke-width="1">
+<path d="M0 0H58C42 16 20 14 18 42C16 66 36 74 24 100C14 122 4 118 7 150C9 176 20 186 12 214C6 238 0 240 0 262Z"/>
+<path d="M0 262C14 278 6 298 16 320C28 346 12 366 26 388C40 408 70 402 96 428H0Z"/>
+<path d="M600 0C618 14 640 8 668 14C690 19 700 6 726 0Z"/>
+<path d="M926 0H838C858 22 894 14 898 44C901 68 876 80 892 106C906 130 922 120 916 154C912 182 892 196 904 226C914 250 926 252 926 270Z"/>
+<path d="M926 270C910 292 922 312 902 332C882 352 900 372 872 390C846 406 820 392 790 428H926Z"/>
+</g>
+<g fill="none" stroke="#c9f2ff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"><path d="M9 40C6 66 24 80 13 104"/><path d="M5 300C12 330 4 352 14 374"/><path d="M915 40C912 72 892 82 903 108"/><path d="M918 300C902 326 912 346 890 366"/><path d="M820 418C838 404 858 406 874 398"/></g>
+<g fill="#8fdcff" fill-opacity=".75">${PZ_DROP(34, 62, .7, 25)}${PZ_DROP(28, 236, .45, -20)}${PZ_DROP(44, 372, .6, 30)}${PZ_DROP(884, 66, .7, -30)}${PZ_DROP(876, 214, .5, 20)}${PZ_DROP(858, 368, .8, -25)}${PZ_DROP(646, 24, .4, 10)}</g></svg>`;
+const PZ_SPLASH = `<svg viewBox="-20 -20 40 40" fill="#6fd4ff">${PZ_DROP(3, -7, 1, 42)}${PZ_DROP(-6, 6, .8, 75)}${PZ_DROP(9, 8, .55, 100)}</svg>`;
+const PZ_WAVE = `<svg viewBox="0 0 52 36"><path d="M2 34C16 32 14 6 32 4c10-1 17 6 16 14-4-6-13-7-15 0-2 8 8 12 18 16Z" fill="#35b6f0" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 30c4-9 7-18 17-21" fill="none" stroke="#bdeeff" stroke-width="2.6" stroke-linecap="round"/><circle cx="45" cy="6" r="2.4" fill="#fff"/><circle cx="50" cy="13" r="1.5" fill="#fff"/></svg>`;
+const PZ_ICON = {
+  settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/><g fill="#22344f"><circle cx="15" cy="5" r="2.6"/><circle cx="8" cy="12" r="2.6"/><circle cx="14" cy="19" r="2.6"/></g></svg>`,
+  howto: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 9.5 0 0 1 0 19c-1.500 0-2.900-.300-4.100-.800L3 22l1.300-4.400A9.200 9.200 0 0 1 2 11.500 10 9.500 0 0 1 12 2Z"/><path fill="none" stroke="#22344f" stroke-width="2.4" stroke-linecap="round" d="M9.200 9a2.800 2.800 0 1 1 4 2.500c-.900.500-1.200 1-1.200 1.900"/><circle cx="12" cy="16.800" r="1.4" fill="#22344f"/></svg>`,
+  quit: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h9a2 2 0 0 1 2 2v4.500h-3v3H7.500v1H12v3h3V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M10 12h11m-3.500-3.500L21 12l-3.500 3.500"/></svg>`,
+  island: `<svg viewBox="0 0 16 16"><path fill="#e8c16a" d="M1 14c2-3 12-3 14 0Z"/><path fill="none" stroke="#a9764a" stroke-width="1.5" d="M8 12C8 9 8.500 7 9.500 5"/><path fill="#43c06a" d="M9.500 5C7 2.500 4 3.500 3 6c2-1 4-1 6.500-1C10 2 12.500 1 15 3c-2 0-4 .500-5.500 2 2 0 4 1 4.500 3-1.500-1.500-3-2.500-4.500-3Z"/></svg>`,
+  turf: `<svg viewBox="0 0 24 24"><path fill="#8a5a34" d="M2 11l10 5 10-5v4l-10 6-10-6Z"/><path fill="#5cc95a" d="M12 5l10 6-10 5-10-5Z"/><path stroke="#9be6ff" stroke-width="1.8" stroke-linecap="round" d="M8 5l-1-2m5 1V1m4 4l1-2"/></svg>`,
+  soaks: `<svg viewBox="0 0 24 24" fill="#45bff5"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="3.500" r="2.2"/><circle cx="20" cy="8" r="2"/><circle cx="19" cy="18" r="2.4"/><circle cx="10" cy="21" r="1.8"/><circle cx="3.500" cy="15" r="2.2"/><circle cx="5" cy="6" r="1.7"/></svg>`,
+  soaked: `<svg viewBox="0 0 24 24"><path stroke="#ff5d6c" stroke-width="2" stroke-linecap="round" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3m0-16-3 3M7 17l-3 3"/><path fill="#fff" d="M12 6.500C14.500 10 16 12 16 14a4 4 0 0 1-8 0c0-2 1.500-4 4-7.500Z"/></svg>`,
+  special: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#ffd36b" stroke-width="2.4"/><path fill="#ffd36b" d="M13.500 5 7 13.500h4L10.500 19 17 10.500h-4Z"/></svg>`,
+};
 
 export class Menus {
   constructor(rootEl, api = {}) {
@@ -401,7 +432,7 @@ export class Menus {
     const W = tag && this._weapons()[tag.weapon];
     const lead = tag
       ? h('span', { class: 'iw-stag iw-toast__tag' }, h('span', { class: 'iw-stag__art', html: tagArt(fnv(String(tag.name).toLowerCase())) }),
-        h('span', { class: 'iw-stag__w', html: weaponIcon((W && W.kind) || tag.weapon) }), h('span', { class: 'iw-stag__txt' }, h('span', { class: 'iw-stag__title' }, tagTitle(tag.name)), h('b', null, tag.name)))
+        h('span', { class: 'iw-stag__w', html: weaponIcon((W && (W.model || W.kind)) || tag.weapon) }), h('span', { class: 'iw-stag__txt' }, h('span', { class: 'iw-stag__title' }, tagTitle(tag.name)), h('b', null, tag.name)))
       : h('i', { class: 'iw-toast__icon', html: ico });
     const t = h('div', { class: `iw-toast is-${kind}` + (tag ? ' has-tag' : '') }, lead, h('span', { class: 'iw-toast__text' }, String(text)));
     if (color) colorVars(t, 'tc', color);
@@ -874,78 +905,6 @@ export class Menus {
     };
   }
 
-  // ================================================================ SCREEN: main
-  _scr_main() {
-    if (isAppLayout()) return this._appHome();
-    const prof = this._profile();
-    const lo = this._loadout();
-    const W = this._weapons()[lo.weapon];
-    const sp = this._special();
-    const sub = this._sub();
-    const items = [
-      { id: 'play', label: 'PLAY', sub: 'Soak · Zone · Tide · Boss', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('mode'), sound: 'ui_confirm' },
-      { id: 'online', label: 'ONLINE', sub: 'Play with friends · private rooms', icon: GLYPHS.online, cls: 'iw-btn--menu iw-btn--online', accept: () => this._go('online'), sound: 'ui_confirm',
-        badge: h('span', { class: 'iw-btn__live' }, h('i'), 'LIVE') },
-      { id: 'loadout', label: 'LOADOUT', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
-      { id: 'locker', label: 'LOCKER', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
-      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'credits', label: 'CREDITS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
-    ];
-    // ONLINE = Game Center (iPhone app). The inherited relay (net/transport.js) belongs to INKWAVE's author and stays off.
-    const on = items.findIndex((x) => x.id === 'online');
-    if (gameCenterAvailable()) items[on] = { ...items[on], sub: '90-second matches', accept: () => this._go('versus') };
-    else if (!globalThis.__ONLINE) items.splice(on, 1);
-    const tilts = [-2.2, 1.3, 1.4, -1.1, 1.6, -1.3, 1.1];
-    const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i % tilts.length] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
-    const descText = h('span', { class: 'iw-main__desctext' });
-    const desc = h('div', { class: 'iw-main__desc iw-in iw-in--left' }, h('i', { class: 'iw-main__descdot' }), descText);
-    const xpT = clamp(prof.xp / Math.max(1, prof.xpToNext));
-    const tier = rankTier(prof.level);
-    const rank = RANK_TIERS[tier];
-    const nextRank = RANK_TIERS[tier + 1];
-    const avatar = h('div', { class: 'iw-profile__avatar' }, h('span', { class: 'iw-profile__avblob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-profile__squid', html: SQUID }));
-    this._portraitInto(avatar, { kind: 'head', size: 160 });
-    this._preloadStages();
-    const profile = this._panel('iw-profile iw-in iw-in--right',
-      avatar,
-      h('div', { class: 'iw-profile__info' },
-        h('div', { class: 'iw-profile__name' }, prof.name),
-        h('div', { class: `iw-profile__rank ${rank.cls}` }, h('i', { class: 'iw-profile__emblem', html: rankEmblem(tier) }), h('span', null, rank.name))),
-      h('div', { class: 'iw-profile__xp' },
-        h('span', { class: 'iw-lvl' }, h('small', null, 'LV'), String(prof.level)),
-        h('span', { class: 'iw-xpbar iw-xpbar--shine', style: { '--t': xpT.toFixed(3) } }, h('i'), h('b', { class: 'iw-xpbar__glint' })),
-        h('span', { class: 'iw-profile__xpnum' }, `${fmtInt(prof.xp)} / ${fmtInt(prof.xpToNext)} XP`)),
-      h('div', { class: 'iw-profile__stats' },
-        h('div', null, h('b', null, fmtInt(prof.wins)), h('span', null, 'WINS')),
-        h('div', null, h('b', null, fmtInt(prof.played)), h('span', null, 'MATCHES')),
-        nextRank ? h('div', { class: 'iw-profile__next' }, h('span', null, 'NEXT RANK'), h('b', null, `LV ${nextRank.lv}`)) : null));
-    const kit = this._panel('iw-kitcard iw-in iw-in--right',
-      h('div', { class: 'iw-kitcard__label' }, 'CURRENT LOADOUT'),
-      h('div', { class: 'iw-kitcard__main' },
-        h('span', { class: 'iw-kitcard__icon', html: weaponIcon(W.kind || lo.weapon) }),
-        h('div', null, h('div', { class: 'iw-kitcard__name' }, W.name), h('div', { class: 'iw-kitcard__kind' }, W.class || KIND_LABEL[W.kind] || ''))),
-      h('div', { class: 'iw-kitcard__chips' },
-        h('span', { class: 'iw-chip' }, h('i', { html: SUB_ICONS[sub.id] || SUB_ICONS.bomb }), sub.name),
-        h('span', { class: 'iw-chip' }, h('i', { html: specialIcon(sp.id) }), sp.name)));
-    const el = h('div', { class: 'iw-screen iw-main' },
-      h('div', { class: 'iw-scrim-left' }),
-      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'sm') }),
-      h('nav', { class: 'iw-main__menu' }, btns),
-      desc,
-      h('div', { class: 'iw-main__side' }, profile, kit),
-      h('div', { class: 'iw-corner iw-corner--bl iw-in' }, `v${this._version()}`),
-      this._prompts([['Enter', 'A', 'Select'], ['Esc', 'B', 'Title']]));
-    return {
-      el, wrap: true, initial: btns[0],
-      onFocus: (f) => {
-        const t = MENU_DESC[f.dataset.id];
-        if (t && descText.textContent !== t) { descText.textContent = t; restartAnim(desc, 'is-swap'); }
-      },
-      onBack: () => { this._sfx('ui_back'); this.show('title', { back: true }); },
-    };
-  }
-
   // ================================================================ SCREEN: mode (offline Play: Turf War | Zone Control | Boss Battle)
   _scr_mode() {
     const s = this._settings();
@@ -1060,11 +1019,12 @@ export class Menus {
 
   _scr_setup() {
     const s = this._settings();
-    const maps = this._maps().filter((m) => !m.onlineOnly);   // (online-only stages live in the online lobby's picker)
     const diffs = this._diffs();
-    const byId = (id) => maps.find((m) => m.id === id);
     const st = this._setup || (this._setup = { times: {} });
     st.mode = modeOf(st.mode || s.lastMode);   // picked on the mode screen (Play › mode), else the last one played
+    // (online-only stages live in the online lobby's picker; Tide War only plays on the two-castle beach)
+    const maps = this._maps().filter((m) => (st.mode === 'tide' ? m.id === TIDE.mapId : !m.onlineOnly));
+    const byId = (id) => maps.find((m) => m.id === id);
     const boss = st.mode === 'boss';
     const durations = boss ? BOSS_DURATIONS : (MATCH.durations || [90, 180]);
     const diffText = (v) => (boss ? BOSS_DIFF_INFO[v] : DIFF_INFO[v]?.text) || '';
@@ -1252,7 +1212,7 @@ export class Menus {
     const lo = this._loadout();
     const W = this._weapons()[lo.weapon];
     const weaponChip = h('button', { class: 'iw-wchip iw-in' },
-      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.kind || lo.weapon) }),
+      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-wchip__text' }, h('small', null, 'WEAPON'), h('b', null, W.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.pencil })));
     this._fx(weaponChip);
@@ -1296,7 +1256,7 @@ export class Menus {
       const m = byId(st.mapId), i = maps.indexOf(m);
       nameEl.innerHTML = m.name.split(' ').map((w, wi) => `<span class="iw-ss__word">${[...w].map((ch, k) => `<span style="--i:${wi * 4 + k}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
       blurbEl.textContent = m.blurb || '';
-      counter.innerHTML = `STAGE <b>${String(i + 1).padStart(2, '0')}</b><em>/ ${String(maps.length).padStart(2, '0')}</em>`;
+      counter.textContent = (/^es/i.test(navigator.language || '') ? `MAPA ${i + 1} DE ${maps.length}` : `MAP ${i + 1} OF ${maps.length}`);
       layoutMap.innerHTML = m.thumb || mapThumb(m, i + 2);
       if (anim) { restartAnim(caption, 'is-in'); restartAnim(layoutEl, 'is-in'); restartAnim(counter, 'is-in'); }
       renderTime(false);
@@ -1345,7 +1305,7 @@ export class Menus {
     const MI = MODE_INFO[st.mode];
     const head = this._header(MI.label, { sub: boss ? `Pick a stage and the time of day · your squad of 8 vs ${BOSS_NAME}`
       : st.mode === 'zones' ? 'Pick a stage and the time of day · 4 v 4 against bots · 5:00 + overtime' : 'Pick a stage and the time of day · 4 v 4 against bots' });
-    const el = h('div', { class: 'iw-screen iw-setup iw-ss' + (boss ? ' is-boss' : '') },
+    const el = h('div', { class: 'iw-screen iw-setup iw-ss wr-mod' + (boss ? ' is-boss' : '') },
       bg, h('div', { class: 'iw-ss__scrim' }),
       head,
       h('div', { class: 'iw-ss__left' }, h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: GLYPHS.map }), 'STAGES'), listEl, matchPanel),
@@ -1383,7 +1343,7 @@ export class Menus {
       el, initial: selTicket(),
       onFocus: (f) => {
         if (f._mid && this._navFocus) select(f._mid, 'nav', f);
-        if (f._mid && listEl.classList.contains('is-many')) f.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        if (f._mid) f.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       },
       onNav: (dir) => {
         if (dir === 'tab_prev' || dir === 'tab_next') { setTime(st.mapId, dir === 'tab_prev' ? 'day' : 'dusk', 'tab'); return true; }
@@ -1431,12 +1391,12 @@ export class Menus {
 
   /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
-  _portraitInto(host, { kind = 'head', size = 128, style = null } = {}) {
+  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false } = {}) {
     const sc = G.game && G.game.showcase;
     if (!sc || !sc.portrait) return;
     const look = style || this._style();
     const [a] = this._accent();
-    safeCall(() => sc.portrait({ style: look, color: a, kind, size, weapon: this._loadout().weapon }, (cv) => {
+    safeCall(() => sc.portrait({ style: look, color: a, kind, size, smile, weapon: this._loadout().weapon }, (cv) => {
       if (!cv || !host.isConnected) return;
       const img = h('span', { class: 'iw-portrait' });
       img.appendChild(cv);
@@ -1476,12 +1436,12 @@ export class Menus {
       brows: { key: 'brows', title: 'BROWS', count: n(L.BROWS), names: L.BROW_NAMES, art: 'portrait', kind: 'face', cause: 'eyes' },
       skin: { key: 'skin', title: 'SKIN TONE', count: n(L.SKIN_TONES), names: L.SKIN_NAMES, art: 'skin', cause: 'skin' },
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
-      pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
       helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
       suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
-      top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
-      shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
+      shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       gun: { key: 'gun', title: 'WATER GUN', count: n(L.GUN_SKINS), names: L.GUN_SKIN_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
     };
   }
@@ -1576,22 +1536,23 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
       if (sec.art === 'hairc') return skinSwatch(LOOK.HAIR_COLORS[i]);
       if (sec.art === 'skin') return skinSwatch(LOOK.SKIN_TONES[i]);
       if (sec.art === 'iris') return irisSwatch(LOOK.IRIS[i]);
+      if (sec.art === 'garment') return GARMENTS[sec.key](i);
       if (sec.key === 'outfit') return outfitIcon(LOOK.OUTFITS[i]);
       return `<span class="iw-ltile__squid">${SQUID}</span>`;
     };
     const makeTile = (sec, i, n) => {
-      const t = h('button', { class: `iw-ltile iw-ltile--${sec.art === 'portrait' ? sec.kind : sec.art === 'hairc' ? 'skin' : sec.art} iw-rowin`, style: { '--i': n, '--tilt': `${[-1.4, 1, -0.6, 1.3, -1, 0.7][n % 6]}deg` } },
+      const t = h('button', { class: `iw-ltile iw-ltile--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : sec.art === 'hairc' ? 'skin' : sec.art} iw-rowin`, style: { '--i': n, '--tilt': `${[-1.4, 1, -0.6, 1.3, -1, 0.7][n % 6]}deg` } },
         h('span', { class: 'iw-ltile__blob', html: splatSVG({ seed: 90 + n * 7, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
         h('span', { class: 'iw-ltile__art', html: fallbackArt(sec, i) }),
-        sec.art === 'portrait' || sec.key === '_presets' ? h('span', { class: 'iw-ltile__name' }, optName(sec, i)) : null,
+        sec.art === 'portrait' || sec.art === 'garment' || sec.key === '_presets' ? h('span', { class: 'iw-ltile__name' }, optName(sec, i)) : null,
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
@@ -1601,15 +1562,16 @@ export class Menus {
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' || sec.art === 'garment' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
+      if (tiles.length) untry();
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
       gridWrap.innerHTML = '';
       tiles = [];
       const tab = tabs[tabIdx];
       for (const k of tab.sections) {
         const sec = k === '_presets' ? { key: '_presets', title: 'CHOOSE YOUR SURFER', count: presets.length, art: 'portrait', kind: 'bust', cause: 'preset' } : slots[k];
-        const grid = h('div', { class: `iw-lgrid iw-lgrid--${sec.art === 'portrait' ? sec.kind : 'swatch'}`, style: { '--cols': cols(sec) } });
+        const grid = h('div', { class: `iw-lgrid iw-lgrid--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : 'swatch'}`, style: { '--cols': cols(sec) } });
         for (let i = 0; i < sec.count; i++) { const t = makeTile(sec, i, tiles.length); tiles.push(t); grid.appendChild(t); }
         gridWrap.appendChild(h('section', { class: 'iw-lsec', style: { '--dir': dirSign } },
           h('div', { class: 'iw-lsec__title' }, h('span', null, sec.title), h('small', null, `${sec.count} ${sec.key === '_presets' ? 'LOOKS' : 'OPTIONS'}`)), grid));
@@ -1623,7 +1585,7 @@ export class Menus {
       renderSheet();
     };
     // live 3D portraits: every tile shows *your* kid wearing that option (presets show the preset look)
-    const requestPortraits = () => {
+    const requestPortraits = (retry = 0) => {
       if (!sc || !sc.portrait) return;
       const g = ++gen;
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
@@ -1643,6 +1605,11 @@ export class Menus {
         }));
         handles.push(hd);
       }
+      // a card still showing the droplet after a few seconds asks again (twice at most)
+      if (retry < 2) setTimeout(() => {
+        if (g !== gen || !tiles.some((t) => t.isConnected && t._sec.art === 'portrait' && !t.classList.contains('has-pic'))) return;
+        requestPortraits(retry + 1);
+      }, 6000);
     };
     const showInfo = (t) => {
       const sec = t._sec, i = t._i;
@@ -1666,9 +1633,15 @@ export class Menus {
     };
 
     // ---- actions
+    const wallet = this._coinsPill();
+    const bar = this._buyBar(wallet);
+    el.append(wallet, bar.el);
+    // back to what is really worn (after trying something on)
+    const untry = () => { if (!bar.item) return; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
     const apply = (next, cause, fromEl) => {
+      bar.hide();
       next = resolve(next);
-      if (same(next, style)) { this._sfx('ui_click'); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
+      if (same(next, style)) { this._sfx('ui_click'); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause)); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
       style = next;
       this._saveStyle(style);
       if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause));
@@ -1681,13 +1654,24 @@ export class Menus {
     };
     const wear = (t) => {
       if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
-      else if (!this._owns(t._sec.key, t._i)) { this._shopTab = shopTabFor(t._sec.key); this._sfx('ui_click'); this._go('shop'); }
-      else apply({ ...style, [t._sec.key]: t._i }, t._sec.cause, t);
+      else if (!this._owns(t._sec.key, t._i)) {
+        // try it on the big surfer; the BUY bar does the spending
+        const { key, cause } = t._sec, i = t._i;
+        this._sfx('ui_click'); restartAnim(t, 'is-pick');
+        if (sc && sc.setStyle) safeCall(() => sc.setStyle(pickLook(key, i, style), cause));
+        bar.show(key, i, optName(t._sec, i), () => {
+          apply(pickLook(key, i, style), cause, t);
+          t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove();
+        });
+      }
+      else apply(pickLook(t._sec.key, t._i, style), t._sec.cause, t);
     };
     const randomise = () => {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
       this._sfx('ui_toggle');
       restartAnim(shuffle, 'is-roll');
+      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // water-gun colours are not part of the Locker: keep them
+      if (style.guns) roll.guns = style.guns;
       // shuffle only ever puts on what you own
       const mine = (st) => wearable(G.game?.profile, st);
       if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
@@ -1738,6 +1722,7 @@ export class Menus {
         return false;
       },
       destroy: () => {
+        untry();
         gen++;
         for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
         const inp = nameRow._input;
@@ -1785,8 +1770,14 @@ export class Menus {
       if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
       this._fx(c, { tilt: 14 });
       this._bind(c, { id: 'w-' + id, accept: () => {
-        if (!this._owns('weapon', id)) { this._shopTab = 'weapon'; this._sfx('ui_click'); this._go('shop'); return; }
-        if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); return; }
+        if (!this._owns('weapon', id)) {
+          this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id);
+          safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style));
+          bar.show('weapon', id, Ws[id].name, () => { c.classList.remove('is-locked'); c.querySelector('.wr-price')?.remove(); c.click(); });
+          return;
+        }
+        bar.hide();
+        if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id); safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style)); return; }
         equipped = id;
         safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
         this._sfx('ui_confirm'); this._sfx('splat_small');
@@ -1854,8 +1845,43 @@ export class Menus {
       h('div', { class: 'iw-wd__head' }, h('div', null, kind, nm), h('div', { class: 'iw-wd__badges' }, cmpBadge, eqBadge)),
       blurb,
       h('div', { class: 'iw-wd__stats' }, statEls.map((s) => s.row)),
-      h('div', { class: 'iw-wd__kits' }, subChip, spChip));
+      );
+    const kitsEl = h('div', { class: 'iw-wd__kits' }, subChip, spChip);
 
+    // ---- colour of the weapon on show: every weapon remembers its own (style.guns)
+    const COLS = LOOK.GUN_SKINS, COL_NAMES = LOOK.GUN_SKIN_NAMES;
+    const swatchOf = (i) => (COLS[i] ? COLS[i].a : '#f3e7c9');
+    const colorOf = (id) => { const st = this._style(); return (st.guns?.[id] ?? st.gun) | 0; };
+    const paintSwatches = () => swatches.forEach((b, i) => b.classList.toggle('is-on', i === colorOf(shown)));
+    const toggleColors = (open) => {
+      detail.classList.toggle('is-coloring', open);
+      colorBtn.lastChild.textContent = open ? 'DONE' : 'COLOR';
+      if (open) paintSwatches();
+    };
+    const swatches = COLS.map((_, i) => {
+      const b = h('button', { class: 'iw-wsw' }, h('i', { style: { background: swatchOf(i) } }), h('span', null, COL_NAMES[i]));
+      this._bind(b, { id: 'col-' + i, accept: () => {
+        const st = this._style();
+        const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
+        this._saveStyle(next);
+        this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
+        paintSwatches(); paintHero();
+        safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
+      } });
+      return b;
+    });
+    const colorBtn = h('button', { class: 'iw-wcolor' }, h('span', { class: 'iw-wcolor__dots' }, [1, 2, 3, 4].map((i) => h('i', { style: { background: swatchOf(i) } }))), h('b', null, 'COLOR'));
+    this._bind(colorBtn, { id: 'colorbtn', accept: () => { this._sfx('ui_click'); toggleColors(!detail.classList.contains('is-coloring')); } });
+    detail.append(h('div', { class: 'iw-wswatches' }, swatches), colorBtn);
+
+    const wallet = this._coinsPill();
+    const bar = this._buyBar(wallet);
+    // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
+    const word = h('div', { class: 'wr-mod__word' });
+    const bigImg = h('img', { class: 'wr-mod__gun', alt: '', draggable: 'false' });
+    const heroEl = h('div', { class: 'wr-mod__hero' });
+    let heroFor = null;
+    const paintHero = () => { const k = `${equipped}|${colorOf(equipped)}`; if (k !== heroFor) { heroFor = k; this._portraitInto(heroEl, { kind: 'body', size: 512, smile: true }); } };
     let entered = false;
     const render = (id) => {
       const first = shown === id && !entered;
@@ -1863,6 +1889,10 @@ export class Menus {
       const w = Ws[id], eqW = Ws[equipped];
       kind.textContent = classOf(w).toUpperCase();
       nm.textContent = w.name;
+      word.textContent = w.name.split(' ')[0].toUpperCase();
+      const big = `assets/weapons/big/${id}.webp`;
+      if (bigImg.getAttribute('src') !== big) { bigImg.setAttribute('src', big); restartAnim(bigImg, 'is-in'); }
+      paintHero();
       blurb.textContent = w.blurb || '';
       detail.classList.toggle('is-equipped', id === equipped);
       detail.classList.toggle('is-compare', id !== equipped);
@@ -1884,6 +1914,8 @@ export class Menus {
       renderSub();
       spCost.textContent = w.specialCost ? `${Math.round(w.specialCost)}p` : '';
       spCost.title = 'Ground points to fill the special gauge';
+      colorBtn.hidden = !this._owns('weapon', id);
+      toggleColors(false);
       markSeen(id);
       if (!first) restartAnim(detail, 'is-swap');
     };
@@ -1920,16 +1952,17 @@ export class Menus {
       this._portraitInto(lookAv, { kind: 'head', size: 128 });
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
-    const el = h('div', { class: 'iw-screen iw-loadout' },
-      h('div', { class: 'iw-scrim-left' }),
+    const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, heroEl,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
-      practiceBtn,
+      practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },
         h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: WEAPON_ICONS.shooter }), 'WEAPON', h('span', { class: 'iw-seclabel__count' }, `${order.indexOf(equipped) + 1} / ${n}`)),
         grid,
         detail),
       lookChip ? h('div', { class: 'iw-loadout__look' }, lookChip) : null,
       this._prompts(opts.quick ? [['Enter', 'A', 'Equip'], ['Esc', 'B', 'Resume']] : [['Enter', 'A', 'Equip'], ['P', 'Y', inPractice ? 'Resume' : 'Practice'], ['Esc', 'B', 'Back']]));
+    el.append(wallet, bar.el);
     const countEl = el.querySelector('.iw-seclabel__count');
     let enterT = 0;
     return {
@@ -2268,8 +2301,21 @@ export class Menus {
       ['rotate', 'Zones rotate', 'Every 30–60 s the live zone swaps between the centre and a side zone: 1 point per 2 s on your half, per ½ s on theirs.'],
       ['penalty', 'Don’t lose it', 'If they take the zone from you, ¾ of what you counted since you took it becomes a penalty: your count won’t move until you count it off.'],
     ];
-    const card = ([art, title, text], i, zones) => h('div', { class: 'iw-rule iw-in iw-in--pop', style: { '--tilt': `${[-1.2, 1, 0.8, -1][i]}deg` } },
-      h('div', { class: 'iw-rule__art' + (zones ? ' is-zone' : ''), html: zones ? ZONE_RULE_ART[art] : RULE_ART[art] }),
+    const tideRules = [
+      ['tide', 'Push the wave', 'Shoot water into the giant wave from your side to push it toward their castle.'],
+      ['tide', 'Flood their castle', 'Get the wave all the way to the rival sand castle and you win right away.'],
+      ['tide', 'Three minutes', 'At time up, the team with the wave closer to the rival castle wins.'],
+      ['tide', 'Push together', 'The more water hits the wave, the harder it moves. Cover your teammates while they push.'],
+    ];
+    const bossRules = [
+      ['boss', 'Squad of 8', 'Your whole squad against HULLBREAKER, a giant crab in a rusty container.'],
+      ['boss', 'Hit the weak points', 'Its glowing eyes, and the belly once the shell cracks, take far more damage.'],
+      ['boss', 'Three phases', 'As it loses health it roars, gets nastier and sends crablets. Pop them fast.'],
+      ['boss', 'Beat the clock', 'Sink it before time runs out, or it gets away.'],
+    ];
+    const RULES = { turf: rules, zones: zoneRules, tide: tideRules, boss: bossRules };
+    const card = ([art, title, text], i, mode) => h('div', { class: 'iw-rule iw-in iw-in--pop', style: { '--tilt': `${[-1.2, 1, 0.8, -1][i]}deg` } },
+      h('div', { class: 'iw-rule__art' + (mode === 'zones' ? ' is-zone' : mode === 'turf' ? '' : ' is-glyph'), html: mode === 'zones' ? ZONE_RULE_ART[art] : mode === 'turf' ? RULE_ART[art] : MODE_INFO[mode].icon }),
       h('div', { class: 'iw-rule__num' }, String(i + 1)),
       h('div', { class: 'iw-rule__title' }, title),
       h('p', { class: 'iw-rule__text' }, text));
@@ -2277,18 +2323,18 @@ export class Menus {
       h('div', { class: 'iw-hnote' }, h('i', { html: GLYPHS.bolt }), h('span', null, h('b', null, 'Specials charge fast'), ' while the other team holds the zone — use them to break in.')),
       h('div', { class: 'iw-hnote' }, h('i', { html: GLYPHS.clock }), h('span', null, h('b', null, 'Overtime:'), ' at time up, the team behind plays on while it holds the zone.')));
     const m0 = G.match && !G.match.attract && !G.match.practice ? G.match.mode : this._settings().lastMode;
-    let rulesMode = m0 === 'zones' ? 'zones' : 'turf';   // (the rules cards cover the two battle modes)
+    let rulesMode = RULES[m0] ? m0 : 'turf';
     const rulesEl = h('div', { class: 'iw-howto__rules' });
     const notesSlot = h('div', { class: 'iw-howto__noteslot' });
     const renderRules = (anim) => {
       const zones = rulesMode === 'zones';
-      rulesEl.replaceChildren(...(zones ? zoneRules : rules).map((r, i) => card(r, i, zones)));
+      rulesEl.replaceChildren(...RULES[rulesMode].map((r, i) => card(r, i, rulesMode)));
       notesSlot.replaceChildren(...(zones ? [zoneNotes()] : []));
       if (headSub) headSub.textContent = `${MODE_INFO[rulesMode].name} in 30 seconds`;
       if (anim) restartAnim(rulesEl, 'is-swap');
     };
-    const rOpts = BATTLE_MODES.map((mi) => [mi.id, h('span', { class: 'iw-segico' }, h('i', { html: mi.icon }), mi.label)]);
-    const rSeg = this._seg(rOpts, rulesMode, (v) => { rulesMode = v === 'zones' ? 'zones' : 'turf'; renderRules(true); });
+    const rOpts = [...BATTLE_MODES, MODE_INFO.tide, MODE_INFO.boss].map((mi) => [mi.id, h('span', { class: 'iw-segico' }, h('i', { html: mi.icon }), mi.label)]);
+    const rSeg = this._seg(rOpts, rulesMode, (v) => { rulesMode = RULES[v] ? v : 'turf'; renderRules(true); });
     const rulesRow = h('div', { class: 'iw-ctl-switch iw-howto__modes iw-in' }, rSeg.el);
     this._bind(rulesRow, { id: 'rules', type: 'row', adjust: rSeg.adjust, accept: rSeg.cycle });
     let headSub = null;
@@ -2538,12 +2584,12 @@ export class Menus {
     setTag(prof.name);
     nameRow._onChange = (v) => { setTag(v); restartAnim(stag, 'is-pick'); };
     const stag = h('div', { class: 'iw-stag iw-stag--big' },
-      tagArtEl, h('span', { class: 'iw-stag__w', html: weaponIcon(W.kind || lo.weapon) }),
+      tagArtEl, h('span', { class: 'iw-stag__w', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-stag__txt' }, tagTitleEl, nameRow), tagNumEl,
       h('span', { class: 'iw-stag__lv' }, h('small', null, 'LV'), String(prof.level)));
     colorVars(stag, 'tc', this._accent()[0]);
     const wChip = h('button', { class: 'iw-wchip iw-hub__chip iw-in iw-in--right' },
-      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.kind || lo.weapon) }),
+      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-wchip__text' }, h('small', null, 'WEAPON'), h('b', null, W.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.pencil })));
     this._fx(wChip);
@@ -3219,7 +3265,7 @@ export class Menus {
         this._fx(c, { tilt: 12 });
         if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
         this._bind(c, { id: 'lw-' + id, accept: () => {
-          if (!this._owns('weapon', id)) { this._sfx('ui_error'); this.toast('Esa arma se compra en la Tienda'); return; }
+          if (!this._owns('weapon', id)) { this._sfx('ui_error'); this.toast('Buy this one in your Loadout'); return; }
           if (id !== equipped) {
             equipped = id;
             safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
@@ -3313,7 +3359,7 @@ export class Menus {
           P.el.classList.toggle('is-ready', !!p.ready || !!p.host);
           P.el.classList.toggle('is-hostready', !!p.host);
           const W = Ws[p.weapon];
-          P.w.innerHTML = weaponIcon((W && W.kind) || p.weapon);
+          P.w.innerHTML = weaponIcon((W && (W.model || W.kind)) || p.weapon);
           colorVars(P.el, 'tc', team && !bossMode() ? cb : ca);
           if (was && was[2] !== String(p.ready) && p.ready) restartAnim(P.ready, 'is-stamp');
           if (was && was[1] !== String(p.host) && p.host) restartAnim(P.crown, 'is-stamp');
@@ -3417,7 +3463,7 @@ export class Menus {
       const lo = this._loadout();
       const wid = (me && me.weapon) || lo.weapon;
       const W = Ws[wid] || Ws[lo.weapon];
-      if (wChip._wid !== wid) { wChip._wid = wid; wIcon.innerHTML = weaponIcon((W && W.kind) || wid); wName.textContent = W ? W.name : wid; if (wChip._init) restartAnim(wChip, 'is-pick'); wChip._init = true; }
+      if (wChip._wid !== wid) { wChip._wid = wid; wIcon.innerHTML = weaponIcon((W && (W.model || W.kind)) || wid); wName.textContent = W ? W.name : wid; if (wChip._init) restartAnim(wChip, 'is-pick'); wChip._init = true; }
       const host = isHost();
       el.classList.toggle('is-host', host);
       const ready = !!(me && me.ready);
@@ -3719,6 +3765,7 @@ export class Menus {
         }
         return {
           live: true, time: Math.max(0, +m.time || 0), duration: Math.max(1, +m.duration || 180), mode: modeOf(m.mode), zones,
+          tide: m.tide ? m.tide.share() : null,
           map: (game.mapDef && game.mapDef.name) || '', difficulty: m.opts && m.opts.difficulty,
           colors: [toHex(hex[0] || a), toHex(hex[1] || b)],
           names: (game.palette && game.palette.names) || this._accentNames(),
@@ -3752,10 +3799,10 @@ export class Menus {
     // online the match keeps running underneath this menu, and quitting leaves the room
     const online = !!(G.netm || (G.net && G.net.state === 'match'));
     const items = [
-      { id: 'resume', label: online ? 'BACK TO THE MATCH' : 'RESUME', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
-      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'quit', label: online ? 'LEAVE ROOM' : 'QUIT MATCH', icon: online ? GLYPHS.exit : GLYPHS.close, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
+      { id: 'resume', label: online ? 'Back to the match' : 'Keep playing', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
+      { id: 'settings', label: 'Settings', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
+      { id: 'howto', label: 'How to play', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
+      { id: 'quit', label: online ? 'Leave room' : 'Quit', icon: GLYPHS.exit, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
         title: online ? 'LEAVE ROOM?' : 'QUIT MATCH?', danger: true,
         text: online ? 'You’ll leave the match and the room — a bot takes over your surfer for the team.'
           : zoneMode ? 'You will leave this Zone Control match and head back to the lobby. It will not count.' : `You will leave this ${MODE_INFO[modeOf(snap.mode)].name} match and head back to the lobby. It will not count.`,
@@ -3769,127 +3816,70 @@ export class Menus {
         ],
       }) },
     ];
-    const tilts = [-1.8, 1.2, -1, 1.4];
-    const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
+    // console-style pause: what's happening on the left, your kid on the right, a row of cards underneath
+    const cards = items.map((it, i) => {
+      const card = h('button', { class: `iw-pz__card iw-pz__card--${it.id} iw-in iw-in--up` },
+        h('i', { class: 'iw-pz__ico', html: PZ_ICON[it.id] || it.icon }),
+        h('span', { class: 'iw-pz__lbl' }, h('b', null, it.label), i === 0 ? h('small', null, 'Return to the match') : null));
+      this._bind(card, { id: it.id, accept: (src) => { if (it.sound !== null) this._sfx('ui_click'); it.accept(src); } });
+      return card;
+    });
 
-    // ---- live match panel
     const selfP = snap.players.find((p) => p.isSelf) || snap.players[0] || { team: 0, name: 'You' };
     const diff = snap.difficulty && this._diffs()[snap.difficulty];
-    const clockNum = h('b', { class: 'iw-pclock__num' }, fmtTime(snap.time));
-    const clockArc = h('i', { class: 'iw-pclock__arc' });
-    const clockLbl = h('small', null, 'LEFT');
-    const clock = h('div', { class: 'iw-pclock' }, h('span', { class: 'iw-pclock__ring' }, clockArc), h('div', { class: 'iw-pclock__txt' }, clockNum, clockLbl));
-    // Zone Control: both teams' countdowns (+ penalty), who holds the live objective, overtime
-    let zoneStrip = null, zoneRefresh = null;
-    if (zoneMode) {
-      const side = (t) => {
-        const num = h('b', { class: 'iw-pzone__num' }), pen = h('span', { class: 'iw-pzone__pen' });
-        const el = h('div', { class: `iw-pzone__team iw-pzone__team--${t ? 'b' : 'a'}` },
-          h('span', { class: 'iw-pzone__name' }, h('i', { class: 'iw-roster__dot' }), snap.names[t] || TEAM_NAMES[t], h('i', { class: 'iw-pzone__crown', html: GLYPHS.crown })),
-          h('span', { class: 'iw-pzone__score' }, num, pen));
-        return { el, num, pen };
-      };
-      const za = side(0), zb = side(1);
-      const objName = h('b'), objState = h('span', { class: 'iw-pzone__state' });
-      const obj = h('div', { class: 'iw-pzone__obj' }, h('i', { class: 'iw-pzone__ico', html: ZONE_GLYPH }), objName, objState);
-      zoneStrip = h('div', { class: 'iw-pzone' }, za.el, obj, zb.el);
-      zoneRefresh = (z) => {
-        for (const [t, x] of [[0, za], [1, zb]]) {
-          x.num.textContent = String(z.count[t]);
-          x.pen.textContent = z.penalty[t] > 0 ? `+${z.penalty[t]}` : '';
-          x.el.classList.toggle('has-pen', z.penalty[t] > 0);
-          x.el.classList.toggle('is-ahead', z.count[t] < z.count[1 - t]);   // the count is the score (not + penalty)
-          x.el.classList.toggle('is-holding', z.owner === t);
-        }
-        const names = snap.names;
-        objName.textContent = z.active === 'center' ? 'CENTRE ZONE' : `${(names[z.active === 'sideA' ? 0 : 1] || TEAM_NAMES[z.active === 'sideA' ? 0 : 1]).toUpperCase()} SIDE`;
-        objState.textContent = z.owner >= 0 ? `HELD BY ${(names[z.owner] || TEAM_NAMES[z.owner]).toUpperCase()}` : 'NEUTRAL';
-        obj.dataset.owner = z.owner < 0 ? 'n' : z.owner ? 'b' : 'a';
-        zoneStrip.classList.toggle('is-ot', !!z.overtime);
-      };
-    }
-    const stat = (cls, icon, label) => {
-      const b = h('b');
-      const n = h('span', { class: `iw-pstat ${cls}` }, h('i', { html: icon }), b, h('small', null, label));
-      return { el: n, b };
-    };
-    const sTurf = stat('iw-pstat--turf', GLYPHS.drop, 'GROUND'), sSplat = stat('', SPLAT_ICON, 'SOAKS'), sDeath = stat('', DEATH_ICON, 'SOAKED'), sSp = stat('iw-pstat--sp', specialIcon((G.local && G.local.specialId) || (this._weapons()[selfP.weapon] || {}).special), 'SPECIAL');
-    const you = h('div', { class: 'iw-pyou' },
-      h('span', { class: 'iw-pyou__av', html: SQUID }),
-      h('div', { class: 'iw-pyou__id' }, h('small', null, 'YOUR MATCH'), h('b', null, selfP.name || 'You')),
-      h('div', { class: 'iw-pyou__stats' }, sTurf.el, sSplat.el, sDeath.el, sSp.el));
-    const rosterRows = [];
-    const roster = (team) => {
-      const list = snap.players.filter((p) => p.team === team);
-      return h('div', { class: `iw-roster iw-roster--${team ? 'b' : 'a'}` },
-        h('div', { class: 'iw-roster__head' }, h('i', { class: 'iw-roster__dot' }), h('span', null, snap.names[team] || TEAM_NAMES[team]), h('em', null, team === selfP.team ? 'YOUR TEAM' : 'RIVALS')),
-        list.map((p) => {
-          const st = h('span', { class: 'iw-rrow__st' });
-          const row = h('div', { class: 'iw-rrow' + (p.isSelf ? ' is-self' : '') },
-            h('span', { class: 'iw-rrow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
-            h('span', { class: 'iw-rrow__name' }, p.name, p.isSelf ? h('em', null, 'YOU') : null),
-            st);
-          rosterRows.push({ row, st, name: p.name, team: p.team, sig: '' });
-          return row;
-        }));
-    };
-    const teams = h('div', { class: 'iw-pteams' }, roster(0), roster(1));
-    const ctlWrap = h('div', { class: 'iw-pctl' }, h('div', { class: 'iw-seclabel' }, h('i', { html: GLYPHS.gamepad }), 'QUICK CONTROLS'), this._controlsList(this._input, true));
-    const matchPanel = this._panel('iw-pmatch iw-panel--flat iw-in iw-in--right',
-      h('div', { class: 'iw-pmatch__top' },
-        h('div', { class: 'iw-pmatch__info' },
-          h('div', { class: 'iw-pmatch__mode' }, h('span', { class: 'iw-pmatch__tag' }, MODE_INFO[modeOf(snap.mode)].label), diff ? h('span', { class: 'iw-pmatch__diff' }, h('i', { html: GLYPHS.bot }), `${diff.name} bots`) : null),
-          h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), snap.map || MODE_INFO[modeOf(snap.mode)].name)),
-        clock),
-      zoneStrip, you, teams, ctlWrap);
-    colorVars(matchPanel, 'ta', snap.colors[0]);
-    colorVars(matchPanel, 'tb', snap.colors[1]);
-    colorVars(matchPanel, 'self', snap.colors[selfP.team] || snap.colors[0]);
+    const clockNum = h('b', null, fmtTime(snap.time));
+    const clockLbl = h('small', null, 'remaining');
+
+    // the live score, only where the mode shows one (Soak War keeps it for the end)
+    const names = [0, 1].map((t) => snap.names[t] || TEAM_NAMES[t]);
+    const teamTag = (t) => { const num = h('em'); return { num, el: h('span', { class: `iw-pz__team iw-pz__team--${t ? 'b' : 'a'}` }, h('span', null, names[t]), num) }; };
+    const ta = teamTag(0), tb = teamTag(1);
+    const knob = h('i', { class: 'iw-pz__knob', html: PZ_WAVE });
+    const score = snap.tide != null || zoneMode
+      ? h('div', { class: 'iw-pz__score' + (snap.tide != null ? ' is-tide' : '') }, snap.tide != null ? h('div', { class: 'iw-pz__bar' }, knob) : null, h('div', { class: 'iw-pz__teams' }, ta.el, tb.el))
+      : null;
+
+    const stat = (kind, label) => { const b = h('b'); return { b, el: h('span', { class: `iw-pz__stat iw-pz__stat--${kind}` }, b, h('small', null, label), h('i', { html: PZ_ICON[kind] })) }; };
+    const sTurf = stat('turf', 'Ground'), sSplat = stat('soaks', 'Soaks'), sDeath = stat('soaked', 'Soaked you'), sSp = stat('special', 'Special');
+
+    const hero = h('div', { class: 'iw-pz__hero iw-in iw-in--right' });
+    this._portraitInto(hero, { kind: 'body', size: 512, smile: true });
 
     const refresh = (s) => {
-      const tLeft = s.time, frac = clamp(tLeft / s.duration);
       const ot = !!(zoneMode && s.zones && s.zones.overtime);
-      clockNum.textContent = ot ? 'OT' : fmtTime(tLeft);
-      clockLbl.textContent = ot ? 'OVERTIME' : 'LEFT';
-      clock.style.setProperty('--f', ot ? '1' : frac.toFixed(4));
-      clock.classList.toggle('is-low', tLeft <= 60 || ot);
-      clock.classList.toggle('is-ot', ot);
-      if (zoneRefresh && s.zones) zoneRefresh(s.zones);
+      clockNum.textContent = ot ? 'OT' : fmtTime(s.time);
+      clockLbl.textContent = ot ? 'overtime' : 'remaining';
+      if (s.tide != null) knob.style.left = `${(s.tide * 100).toFixed(1)}%`, knob.parentNode && knob.parentNode.style.setProperty('--f', `${(s.tide * 100).toFixed(1)}%`);
+      if (zoneMode && s.zones) { ta.num.textContent = String(s.zones.count[0]); tb.num.textContent = String(s.zones.count[1]); }
       const me = s.players.find((p) => p.isSelf) || selfP;
-      sTurf.b.innerHTML = `${fmtInt(me.turf || 0)}<small>p</small>`;
+      sTurf.b.textContent = fmtInt(me.turf || 0);
       sSplat.b.textContent = String(me.splats || 0);
       sDeath.b.textContent = String(me.deaths || 0);
       sSp.b.textContent = me.special ? 'READY' : `${Math.round(clamp(me.specialFrac || 0) * 100)}%`;
-      sSp.el.classList.toggle('is-ready', !!me.special);
-      sSp.el.style.setProperty('--sp', clamp(me.specialFrac || 0).toFixed(3));
-      for (const r of rosterRows) {
-        const p = s.players.find((x) => x.name === r.name && x.team === r.team);
-        if (!p) continue;
-        const sig = !p.alive ? `d${Math.ceil(p.respawn)}` : p.special ? 's' : 'a';
-        if (sig === r.sig) continue;
-        r.sig = sig;
-        r.row.classList.toggle('is-dead', !p.alive);
-        r.row.classList.toggle('is-sp', p.alive && p.special);
-        if (!p.alive) r.st.innerHTML = `<span class="iw-st iw-st--dead"><i>${DEATH_ICON}</i><b>${Math.max(1, Math.ceil(p.respawn))}s</b></span>`;
-        else if (p.special) r.st.innerHTML = `<span class="iw-st iw-st--sp"><i>${specialIcon((this._weapons()[p.weapon] || {}).special)}</i>READY</span>`;
-        else r.st.innerHTML = `<span class="iw-st iw-st--alive"><i>${SQUID}</i></span>`;
-      }
     };
-    refresh(snap);
 
-    const el = h('div', { class: 'iw-screen iw-pause' },
-      h('div', { class: 'iw-pause__dim' }),
-      h('div', { class: 'iw-pause__col' },
-        h('div', { class: 'iw-pause__title iw-in iw-in--down' }, h('span', { class: 'iw-pause__blob', html: splatSVG({ seed: 3, cls: 'iw-fa', r: 60, arms: 8, drops: 4 }) }), h('span', { class: 'iw-display' }, online ? 'MENU' : 'PAUSED'),
-          online ? h('span', { class: 'iw-pause__live' }, h('i'), 'MATCH STILL ON') : null),
-        h('nav', { class: 'iw-pause__menu' }, btns)),
-      matchPanel,
-      this._prompts([['Enter', 'A', 'Select'], ['Esc', 'Start', 'Resume']]));
+    const el = h('div', { class: 'iw-screen iw-pz' },
+      h('div', { class: 'iw-pz__dim' }),
+      h('div', { class: 'iw-pz__frame', html: PZ_FRAME }),
+      hero,
+      h('div', { class: 'iw-pz__info iw-in iw-in--left' },
+        h('div', { class: 'iw-pz__eyebrow' }, h('i'), h('span', null, online ? 'Match still on' : 'Paused')),
+        h('div', { class: 'iw-pz__title' }, h('i', { class: 'is-l', html: PZ_SPLASH }), h('h1', null, MODE_INFO[modeOf(snap.mode)].name), h('i', { class: 'is-r', html: PZ_SPLASH })),
+        h('div', { class: 'iw-pz__sub' },
+          snap.map ? h('span', null, h('i', { html: PZ_ICON.island }), h('span', null, snap.map)) : null,
+          diff ? h('span', null, h('i', { html: GLYPHS.bot }), h('span', null, `${diff.name} bots`)) : null),
+        h('div', { class: 'iw-pz__time' }, clockNum, clockLbl),
+        score,
+        h('div', { class: 'iw-pz__stats' }, sTurf.el, sSplat.el, sDeath.el, sSp.el)),
+      h('nav', { class: 'iw-pz__row' }, cards),
+      TOUCH_UI ? null : this._prompts([['Enter', 'A', 'Select'], ['Esc', 'Start', 'Resume']]));
+    colorVars(el, 'ta', snap.colors[0]);
+    colorVars(el, 'tb', snap.colors[1]);
+    refresh(snap);
     let acc = 0;
     return {
-      el, wrap: true, initial: btns[0],
+      el, wrap: true, initial: cards[0],
       onBack: () => { if (performance.now() - this._shownAt > 200) this._resume(); },
-      onInputMode: (mode) => { const old = ctlWrap.querySelector('.iw-ctl'); if (old) old.replaceWith(this._controlsList(mode, true)); },
       tick: (dt) => {
         acc += dt;
         if (acc < 0.25) return;
@@ -3904,7 +3894,7 @@ export class Menus {
     const info = safeCall(() => this.api.practiceInfo && this.api.practiceInfo()) || {};
     const items = [
       { id: 'resume', label: 'RESUME', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
-      { id: 'loadout', label: 'CHANGE LOADOUT', icon: weaponIcon((this._weapons()[info.weapon] || {}).kind || info.weapon || 'shooter'), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
+      { id: 'loadout', label: 'CHANGE LOADOUT', icon: weaponIcon((this._weapons()[info.weapon] || {}).model || (this._weapons()[info.weapon] || {}).kind || info.weapon || 'shooter'), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
       { id: 'reset', label: 'RESET STAGE', icon: GLYPHS.reset, cls: 'iw-btn--menu', accept: () => { safeCall(() => this.api.practiceReset && this.api.practiceReset()); this._resume(); } },
       { id: 'stage', label: 'NEW STAGE', icon: GLYPHS.map, cls: 'iw-btn--menu', accept: () => {
         if (this._starting) return;
@@ -3931,7 +3921,7 @@ export class Menus {
           h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), info.map || 'Practice'))),
       h('div', { class: 'iw-seclabel' }, h('i', { html: WEAPON_ICONS.shooter }), 'YOUR LOADOUT'),
       h('div', { class: 'iw-wd__kits' },
-        kit('WEAPON', weaponIcon(W.kind || info.weapon || 'shooter'), W.name, W.blurb),
+        kit('WEAPON', weaponIcon(W.model || W.kind || info.weapon || 'shooter'), W.name, W.blurb),
         kit('SUB', SUB_ICONS[S.id] || SUB_ICONS.bomb, S.name, S.blurb),
         kit('SPECIAL', specialIcon(sp.id || W.special), sp.name, sp.blurb)),
       h('p', { class: 'iw-ppractice__tip' }, h('b', null, 'L'), ' swaps your loadout any time · ', h('b', null, 'Reset stage'), ' wipes the water and refills your special'),
@@ -4083,7 +4073,7 @@ export class Menus {
           const badges = h('span', { class: 'iw-prow__aw' });
           const isMvp = p._aw.some((a) => a.id === 'mvp');
           const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
+            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
             h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
             h('span', { class: 'iw-prow__turf' }, turfBar, turfNum, h('small', null, 'p')),
             nSplat, nDeath);
@@ -4112,7 +4102,7 @@ export class Menus {
           const badges = h('span', { class: 'iw-prow__aw' });
           const isMvp = p._aw.some((a) => a.id === 'mvp');
           const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
+            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
             h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__rank' }, String(start + ri + 1)), h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
             h('span', { class: 'iw-prow__turf' }, dmgBar, dmgNum),
             nWeak, nSplat, nDeath, nTurf,
@@ -4379,7 +4369,8 @@ export class Menus {
 }
 
 installApp(Menus, { h, GLYPHS, fmtInt });
-installShop(Menus, { h, GLYPHS, weaponIcon });
+installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon });
+installBuy(Menus, { h });
 installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
 // iPhone fires resize while it is still turning, with the old width and height, so check again once it has settled.

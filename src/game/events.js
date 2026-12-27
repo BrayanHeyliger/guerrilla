@@ -1,5 +1,6 @@
 // Match surprises: a giant wave that sweeps the stage, and life rings that drop with a short power.
 // Offline matches only (turf / zones): online play is host-authoritative and these are not synced yet.
+import { buzz } from './juice.js';
 import * as THREE from 'three';
 import { G, on } from '../core/ctx.js';
 import { PLAYER } from '../config.js';
@@ -151,7 +152,7 @@ export function initEvents(game) {
     else a.buffs[k.id] = k.time;
     v.copy(r.g.position); v.y += 1;
     G.fx.burst(v, UP, new THREE.Color(k.color), { count: 30, speed: 6, size: 0.15, spread: 1, ring: true });
-    if (a.isLocal) { say(k.label, `for ${k.time} seconds`, k.color); G.audio?.play('swim_splash', { volume: 0.9 }); navigator.vibrate?.(40); }
+    if (a.isLocal) { say(k.label, `for ${k.time} seconds`, k.color); G.audio?.play('swim_splash', { volume: 0.9 }); buzz('MEDIUM', 40); }
   };
 
   let match = null, wave = null, waves = [], nextRing = 0, dir = 1, base = 0, ext = null;
@@ -228,7 +229,7 @@ export function initEvents(game) {
               if (a.isLocal) say('NICE RIDE!', 'Speed up for 5 seconds', '#2fd9b4');
             } else {
               a.vel.y = 3.5; a.grounded = false; a.buffs.push = 0.45; a.buffs.dir = dir;
-              if (a.isLocal) { say('WIPEOUT!', 'Jump next time', '#ff8a6a', 1.8); game.rig?.addShake(0.3); navigator.vibrate?.(80); }
+              if (a.isLocal) { say('WIPEOUT!', 'Jump next time', '#ff8a6a', 1.8); game.rig?.addShake(0.3); buzz('HEAVY', 80); }
             }
           }
           if (dir > 0 ? wave.x > ext.maxX + 8 : wave.x < ext.minX - 8) { G.scene.remove(waveGroup); wave = null; }

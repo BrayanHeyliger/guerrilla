@@ -28,6 +28,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, damp, lerp, rng } from '../core/ctx.js';
 import { WEAPONS } from '../config.js';
+import { Beach } from './beach.js';
 
 // ================================================================================================ helpers
 const TAU = Math.PI * 2;
@@ -57,9 +58,74 @@ const SLOTS = [
 ];
 const CHAR_H = 1.62; // squidkid height incl. hair
 const LOAD_FOCUS_Y = 0.76; // camera aims here on the loadout character (feet at 0)
-const PEDESTAL = new Set(['loadout', 'locker']); // modes that stand one squidkid on the ink pedestal
-const OVERLAY = new Set(['loadout', 'locker', 'results']); // studio modes drawn over the live world
+const PEDESTAL = new Set(['loadout', 'locker', 'home']); // modes that stand one squidkid on the ink pedestal
+const OVERLAY = new Set(['loadout', 'locker', 'home', 'results']); // studio modes drawn over the live world (or the beach)
+const BEACH = new Set(['home', 'locker', 'results']); // studio modes with the beach backdrop (beach.js) behind them
 // Online hub + room: staged in the LobbySet (src/game/lobbySet.js), drawn full-frame (see the lobby set section).
+// the two other stands a surfer can be on: planks and a blue light ring (main menu), a sand castle (locker).
+// The deck the feet rest on stays at y = 0, like the drum's.
+const flat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
+function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 40), mat);
+  m.position.set(x, (y0 + y1) / 2, z); m.receiveShadow = true; m.visible = false;
+  return m;
+}
+// Sand piled round the foot of the barrel: painted colours (it has to match the beach picture behind it, not the studio
+// lights), a shaded ring where the wood goes in, and a rim that fades into the picture.
+function sandMound(R) {
+  const rings = [[0.99, -0.34, 0.55, 1], [1.07, -0.355, 0.74, 1], [1.18, -0.385, 1.12, 1], [1.32, -0.43, 1.18, 1], [1.48, -0.475, 1.02, 1], [1.62, -0.495, 0.9, 0.6], [1.82, -0.5, 0.96, 0]];
+  const N = 96, pos = [], col = [], idx = [], c = new THREE.Color(), sand = new THREE.Color('#dcb570');
+  const rnd = (i, j) => Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+  rings.forEach(([r, y, shade, alpha], j) => {
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, lump = 0.55 * Math.sin(a * 3 + 1) + 0.3 * Math.sin(a * 7 + 2) + 0.15 * Math.sin(a * 13);
+      const rr = R * r * (1 + (j > 1 ? 0.07 * lump : 0.008 * lump)), yy = y + (j < 5 ? 0.028 * lump : 0.006 * lump);
+      pos.push(Math.sin(a) * rr, yy, Math.cos(a) * rr);
+      c.copy(sand).multiplyScalar(shade * (1 + (rnd(i, j) - 0.5) * 0.12 + 0.05 * Math.sin(a - 0.8)));
+      col.push(c.r, c.g, c.b, alpha);
+    }
+  });
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < N; i++) {
+    const a = j * N + i, b = j * N + ((i + 1) % N);
+    idx.push(a, a + N, b, b, a + N, b + N);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }));
+  m.visible = false;
+  return m;
+}
+function woodStand(R) {
+  const side = flat('#8a5a33'), top = flat('#c9955f'), dark = flat('#6b4122'), wave = flat('#2f9fd6'), foam = flat('#eafaff'), rope = flat('#d8b57a'), red = flat('#e8473f'), white = flat('#f6f2ea'), shell = flat('#f3dcc0');
+  // a barrel planted in the beach: all of it above y = -0.45, so it is whole on every screen
+  const out = [disc(R * 1.1, R * 1.1, -0.2, -0.05, side), disc(R * 1.01, R * 1.1, -0.5, -0.2, side), disc(R * 1.12, R * 1.12, -0.09, -0.04, top), disc(R * 0.98, R * 0.98, -0.05, PED.ink, top)];
+  const ringMesh = (r, tube, y, mat) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48), mat);
+    m.rotation.x = Math.PI / 2; m.position.y = y; m.visible = false; return m;
+  };
+  out.push(ringMesh(R * 0.64, 0.006, PED.ink, dark), ringMesh(R * 0.34, 0.006, PED.ink, dark), ringMesh(R * 1.11, 0.032, -0.14, wave), ringMesh(R * 1.115, 0.01, -0.108, foam), ringMesh(R * 1.11, 0.026, -0.23, rope), ringMesh(R * 1.09, 0.018, -0.285, dark));
+  out.push(sandMound(R));
+  for (const [a, r, s] of [[-0.95, 1.38, 0.04], [-0.35, 1.52, 0.026], [1.35, 1.36, 0.034], [-1.5, 1.3, 0.024]]) {   // shells
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 6), shell);
+    m.scale.set(1.3, 0.45, 1); m.position.set(Math.sin(a) * R * r, -0.45, Math.cos(a) * R * r); m.visible = false; out.push(m);
+  }
+  for (let k = 0; k < 4; k++) {   // the lifebuoy leans on the front, its foot in the sand
+    const q = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 10, 14, Math.PI / 2), k % 2 ? white : red);
+    q.rotation.set(-0.22, 0.55, k * Math.PI / 2 + 0.6, 'YXZ'); q.position.set(Math.sin(0.55) * R * 1.2, -0.23, Math.cos(0.55) * R * 1.24); q.visible = false; out.push(q);
+  }
+  return out;
+}
+function sandCastle(R) {
+  const sand = flat('#d9b574'), top = flat('#ecd095'), dark = flat('#8a6a3a');
+  const out = [disc(R * 1.22, R * 1.02, -1.3, -0.07, sand), disc(R * 1.08, R * 1.08, -0.07, PED.ink, top)];
+  for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; out.push(disc(0.07, 0.06, PED.ink, 0.1, top, Math.sin(a) * R * 0.98, Math.cos(a) * R * 0.98)); }
+  for (const x of [-R * 1.3, R * 1.3]) out.push(disc(0.24, 0.19, -1.3, -0.2, sand, x, 0.2), disc(0.23, 0.23, -0.2, -0.13, top, x, 0.2));
+  out.push(disc(0.16, 0.12, -0.62, -0.34, dark, 0, R * 1.02));
+  return out;
+}
+
 const SET_MODES = new Set(['hub', 'lobby']);
 const SET_FADE = 0.45;        // set ⇄ world / pedestal / podium cross-dissolve (s)
 const GLIDE = 1.7;            // hub ⇄ room camera glide (s)
@@ -78,10 +144,37 @@ const LOB_EMOTES = {
 };
 const sameStyle = (a, b) => {
   if (!a || !b) return false;
-  for (const k in a) if (a[k] !== b[k]) return false;
-  for (const k in b) if (a[k] !== b[k]) return false;
+  const same = (x, y) => x === y || (typeof x === 'object' && JSON.stringify(x) === JSON.stringify(y));   // `guns` is a map
+  for (const k in a) if (!same(a[k], b[k])) return false;
+  for (const k in b) if (!same(a[k], b[k])) return false;
   return true;
 };
+
+// two-bone reach: swing the upper arm and forearm so the hand lands on `to`, elbow towards `pole` (all in world space)
+const _hip = new THREE.Vector3(), _to = new THREE.Vector3(), _eW = new THREE.Vector3(), _pole = new THREE.Vector3();
+const _aW = new THREE.Vector3(), _bW = new THREE.Vector3(), _cW = new THREE.Vector3(), _dirT = new THREE.Vector3(), _elb = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion();
+function aimBone(bone, child, target) {
+  bone.getWorldPosition(_u); child.getWorldPosition(_w);
+  _w.sub(_u).normalize(); _u.subVectors(target, _u).normalize();
+  _qa.setFromUnitVectors(_w, _u);
+  bone.getWorldQuaternion(_qw); bone.parent.getWorldQuaternion(_qp);
+  bone.quaternion.copy(_qp.invert().multiply(_qa.multiply(_qw)));
+  bone.updateMatrixWorld(true);
+}
+function reach(A, B, E, to, pole) {
+  A.getWorldPosition(_aW); B.getWorldPosition(_bW); E.getWorldPosition(_cW);
+  const la = _bW.distanceTo(_aW), lb = _cW.distanceTo(_bW);
+  _dirT.subVectors(to, _aW);
+  const len = Math.min(_dirT.length(), (la + lb) * 0.998);
+  _dirT.normalize();
+  to.copy(_aW).addScaledVector(_dirT, len);
+  pole.addScaledVector(_dirT, -pole.dot(_dirT)).normalize();
+  const x = (la * la - lb * lb + len * len) / (2 * len), h = Math.sqrt(Math.max(0, la * la - x * x));
+  _elb.copy(_aW).addScaledVector(_dirT, x).addScaledVector(pole, h);
+  aimBone(A, B, _elb);
+  aimBone(B, E, to);
+}
 
 // ================================================================================================ geometry
 // Lathe outline strips of [r, y] → rows {r, y, nr, ny}: normals smooth inside a strip, hard between strips.
@@ -966,6 +1059,8 @@ export class Showcase {
     this.compCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     this.stageL = null; this.stageR = null; // built lazily (first show)
+    this.beach = typeof Image === 'function' && typeof document.createElementNS === 'function' ? new Beach() : null;
+    this.beachK = 0; this.beachMode = null; this._anchor = { x: 0, y: 0, k: 0 };
     // locker: current look, an in-flight look change (+ one queued behind it), camera framing blend between modes
     this.style = null; this.look = null; this.lookNext = null; this.emT0 = 0; this.danceBack = -1;
     this.shotFrom = null; this.shotT = 9; this._shotA = {}; this._shotB = {};
@@ -1050,9 +1145,12 @@ export class Showcase {
     const group = new THREE.Group();
     const parts = this._sunsetDrum(PED.R, PED);
     group.add(...parts);
+    for (const m of parts) m.visible = false;   // the old drum: the loadout now stands on the barrel
+    const stands = { loadout: woodStand(PED.R), home: woodStand(PED.R), locker: sandCastle(PED.R) };
+    group.add(...stands.loadout, ...stands.home, ...stands.locker);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts };
+    return { group, parts, stands };
   }
 
   _buildResultsStage() {
@@ -1094,6 +1192,7 @@ export class Showcase {
     for (const c of this.chars) { this.scene.remove(c.root); c.dispose?.(); }
     if (this._warmChar) { this.scene.remove(this._warmChar.root); this._warmChar.dispose?.(); this._warmChar = null; }
     this.chars = [];
+    this.beachK = 0; this.beachMode = null;
     this.fx.clear(); this.confetti.clear(); this.sparks.clear();
     for (let i = 0; i < 8; i++) this.contact.setMatrixAt(i, ZERO_M);
     this.contact.count = 0; this.contact.instanceMatrix.needsUpdate = true;
@@ -1115,6 +1214,8 @@ export class Showcase {
   }
 
   showLoadout(weapon, color, style) { this._showPedestal('loadout', weapon, color, style); }
+  /** Main menu (ui/home.js): your surfer on a wooden stand, right of the menu panel. */
+  showHome(style, color, weapon) { this._showPedestal('home', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
   showLocker(style, color, weapon) { this._showPedestal('locker', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
   /** Online hub (menus.js 'online'): your kid on the pedestal right of the create / join cards. */
   showHub(style, color, weapon) { this._showPedestal('hub', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
@@ -1136,7 +1237,7 @@ export class Showcase {
       this.chars.push(c);
       this.style = { ...look };
       this.look = null; this.lookNext = null; this.danceBack = -1;
-      this.t = 0; this.fadeIn = 0; this.emT0 = 0;
+      this.t = 0; this.fadeIn = 0; this.emT0 = 0; this._smileAt = 0;
       this.spin = 0; this.spinVel = 0; this.sinceDrag = 99;
       this.hopT = -99; this.hopWeapon = null;
       this.phase = 'emerge'; this.landT = -99; this.emerged = false;
@@ -1152,6 +1253,7 @@ export class Showcase {
     }
     this.mode = mode;
     this._lastMode = mode;
+    this._showStands();
     this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout');
     this._setColor(color);
     const c = this.chars[0];
@@ -1166,6 +1268,13 @@ export class Showcase {
       }
       if (style && !sameStyle(look, (this.look && this.look.style) || this.style)) this.setStyle(look, 'swap');
     }
+  }
+
+  // the 3D stand of this screen; on the beach the Locker's sand castle and the results towers are pictures instead
+  _showStands() {
+    const mode = this._lastMode, beach = !!this.beach?.ready(mode);
+    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && mode === 'locker');
+    if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
   /** Change the pedestal kid's look with a reaction. cause: 'hair' | 'eyes' | 'skin' | 'outfit' | 'preset' | 'random'. */
@@ -1278,6 +1387,10 @@ export class Showcase {
     if (!mode || !this.chars.length) return;
     this.t += dt;
     this.shotT += dt;
+    const beach = BEACH.has(mode) && !!this.beach?.ready(mode);
+    if (beach) this.beachMode = mode;
+    this.beachK = beach ? Math.min(1, this.beachK + dt / 0.25) : Math.max(0, this.beachK - dt / 0.25);
+    this._showStands();
     this.fadeIn = Math.min(1, this.fadeIn + dt / 0.25);
     if (PEDESTAL.has(mode)) this._updateLoadout(dt);
     else this._updateResults(dt);
@@ -1445,6 +1558,7 @@ export class Showcase {
     c.root.position.set(0, stageY + PED.ink * 0.5 + y, 0);
     c.root.scale.set(sxz, sy, sxz);
     c.root.rotation.y = -0.45 + yawStage + twirl;
+    if (this.mode === 'home' && !(this.t < this._smileAt)) { c.smile?.(); this._smileAt = this.t + 8; }
     c.update(dt, a);
     // contact shadow
     const hgt = Math.max(0, y);
@@ -1475,6 +1589,25 @@ export class Showcase {
       const ang = (i / n) * TAU + rnd() * 0.5, rr = 0.34 + rnd() * 0.28;
       const col = rnd() < 0.45 ? this._c.copy(this.color).lerp(_c1.setRGB(1, 1, 1), 0.35) : this._c.setRGB(1, 0.96, 0.84);
       this.sparks.spawn(Math.sin(ang) * rr, 0.35 + rnd() * 1.35, Math.cos(ang) * rr, 0.08 + rnd() * 0.08, col, 0.45 + rnd() * 0.4);
+    }
+  }
+
+  // both arms up, water gun held high (two-bone reach on top of the victory dance)
+  _cheer(c, i, since) {
+    const B = c.bones;
+    if (!B || !B.hips) return;
+    const up = sstep(0.1, 0.5, since), bob = 0.05 * Math.sin(since * 7 + i * 1.9);
+    c.root.updateMatrixWorld(true);
+    B.hips.getWorldPosition(_hip);
+    for (const side of [-1, 1]) {
+      const A = side < 0 ? B.uArmR : B.uArmL, F = side < 0 ? B.fArmR : B.fArmL, E = side < 0 ? B.handR : B.handL;
+      if (!A || !F || !E) continue;
+      const high = (side < 0) === (i % 2 === 0) ? 0.82 : 0.74;
+      _to.set(side * 0.46, high + bob * side, 0.12).applyQuaternion(c.root.quaternion).add(_hip);
+      E.getWorldPosition(_eW);
+      _to.lerp(_eW, 1 - up);
+      _pole.set(side, -0.5, -0.3).applyQuaternion(c.root.quaternion);
+      reach(A, F, E, _to, _pole);
     }
   }
 
@@ -1518,6 +1651,7 @@ export class Showcase {
       c.root.position.set(S.x, y, S.z);
       c.root.scale.set(sxz, sy, sxz);
       c.update(dt, a);
+      if (won && c._landed) this._cheer(c, i, t - c._land);
       const hgt = Math.max(0, y - dk.y);
       this._contactAt(i, S.x, dk.y + 0.004, S.z, 0.74 * (1 + hgt * 0.35), c.root.visible ? 0.78 * (1 - c01(hgt / 2.5) * 0.85) : 0);
     }
@@ -1581,6 +1715,12 @@ export class Showcase {
   /** True while the lobby set covers the whole frame: main.js may skip drawing (and simulating) the world. It is false
    *  during the set's cross-dissolves, which need the live world underneath (render() handles either case). */
   get fullFrame() {
+    if (BEACH.has(this.mode) && this.chars.length && this.fadeIn >= 1 && this.beachK >= 1) return true;
+    return this.lobbyCovers;
+  }
+
+  /** True while the online lobby's set covers the whole frame. */
+  get lobbyCovers() {
     const L = this.lob;
     return !!(L && L.ready && L.k >= 1 && SET_MODES.has(this.mode));
   }
@@ -2783,6 +2923,13 @@ export class Showcase {
   // area right of the panel. Locker: closer, a touch lower angle, the kid fills more of the frame (the look is the point).
   _pedestalShot(mode, W, H, U, o) {
     const t = this.t, locker = mode === 'locker', hub = mode === 'hub';
+    if (mode === 'home') {
+      // whole kid and stand, right of the menu panel, feet about four fifths down the screen
+      const hf = 25, k = (0.56 * H) / CHAR_H, e = eOut3(t / 1.45);
+      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.75 * H - LOAD_FOCUS_Y * k; o.roll = 0;
+      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.09;
+      return o;
+    }
     const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);
     const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
     const fy = locker ? 0.86 : LOAD_FOCUS_Y;
@@ -2847,6 +2994,10 @@ export class Showcase {
     let yaw = -0.3 * (1 - e) + 0.02 * Math.sin(t * 0.33) * e;
     let pitch = pitch0 + 0.08 * (1 - e) + 0.007 * Math.sin(t * 0.21 + 1) * e;
     dist *= (1 + 0.32 * (1 - e)) * (1 - 0.045 * eInOut((t - 2.5) / 13));
+    if (this.beachMode === 'results') {
+      // the castle is a picture taken from one spot, so the camera holds still there
+      yaw = 0; pitch = -0.075; dist = H / (2 * k * tanH);
+    }
     this._place(this._tgt.set(0, fy, 0), yaw, pitch, dist, fov, sx0, sy, W, H);
   }
 
@@ -2855,10 +3006,15 @@ export class Showcase {
   // compiled, and portraits match the pedestal look), rendered into a small MSAA HDR target, tone mapped + sRGB encoded
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
-    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '',
+    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '',
       ...Object.keys(req.style || {}).sort().map((k) => `${k}:${req.style[k]}`)].join('|');
     const hit = this._pcache.get(key);
-    if (hit) { cb(copyCanvas(hit)); return null; }
+    if (hit) {
+      // answer after the caller has put its card on screen: cards drop a picture that arrives while they are not attached
+      let live = true;
+      queueMicrotask(() => { if (live) cb(copyCanvas(hit)); });
+      return { cancel: () => { live = false; } };
+    }
     let q = this._pq.find((x) => x.key === key);
     if (q) q.cbs.push(cb); else this._pq.push((q = { key, req: { ...req, style: { ...(req.style || {}) } }, cbs: [cb] }));
     // handle: cancel() drops this request (a job nobody waits for any more is skipped, never rendered)
@@ -2882,7 +3038,11 @@ export class Showcase {
     };
     if (!read) { finish(null); return; }
     this._pflight = (this._pflight || 0) + 1;
-    read.then((cv) => { this._pflight--; finish(cv); }, (e) => { this._pflight--; console.error('[showcase] portrait read', e); finish(null); });
+    // a GPU read-back that never answers must not block every later portrait
+    let open = true;
+    const end = (cv) => { if (!open) return; open = false; clearTimeout(late); this._pflight--; finish(cv); };
+    const late = setTimeout(() => end(null), 4000);
+    read.then(end, (e) => { console.error('[showcase] portrait read', e); end(null); });
   }
 
   _renderPortrait(req) {
@@ -2943,7 +3103,8 @@ export class Showcase {
     if (idle) { this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout'); this._setColor(col); }
     const c = new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
     const a = this._anim();
-    c.setDance(kind === 'body' ? 'lobby_pose' : 'menu_idle');
+    c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
+    if (req.smile) c.smile?.();
     this.scene.add(c.root);
     for (let i = 0; i < 14; i++) { a.time = i / 30; c.update(1 / 30, a); }
     // framing
@@ -3036,6 +3197,7 @@ export class Showcase {
       };
       const p1 = r.compileAsync ? r.compileAsync(this.scene, this.camera) : Promise.resolve(r.compile(this.scene, this.camera));
       const p2 = r.compileAsync ? r.compileAsync(this._presScene, this.compCam) : Promise.resolve(r.compile(this._presScene, this.compCam));
+      setTimeout(() => { if (this._warmState === 'busy') done(); }, 5000);   // never leave the cards waiting on a stuck shader check
       Promise.all([p1, p2]).then(done, (e) => { console.warn('[showcase] warm-up', e); done(); });
     } catch (e) { console.warn('[showcase] warm-up', e); this._warmState = 'done'; }
   }
@@ -3058,6 +3220,19 @@ export class Showcase {
     if (!this._rt) this._rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: want ? 4 : 0 });
     else if (this._rt.width !== w || this._rt.height !== h) this._rt.setSize(w, h);
     return this._rt;
+  }
+
+  // where on screen the sand castle picture hangs: the Locker's under the surfer's feet, the results' on the towers
+  _castleAnchor(mode, W, H) {
+    if (mode !== 'locker' && mode !== 'results') return null;
+    const cam = this.camera, v = this._pv, A = this._anchor;
+    cam.updateMatrixWorld();
+    if (mode === 'locker') { if (!this.chars[0] || !this.stageL) return null; v.set(0, this.stageL.group.position.y, 0); } else v.set(0, 1.27, 0);
+    const dist = v.distanceTo(cam.position);
+    v.project(cam);
+    A.x = (v.x + 1) * W / 2; A.y = (1 - v.y) * H / 2;
+    A.k = H / (2 * dist * Math.tan((cam.fov * Math.PI) / 360));
+    return A;
   }
 
   // Two layers, each rendered into the MSAA HDR target and composited: the lobby set (its own scene + camera; opaque,
@@ -3092,9 +3267,13 @@ export class Showcase {
     }
     if (ov) {
       if (PEDESTAL.has(om)) this._cameraPedestal(om, W, H); else this._cameraResults(W, H);
+      const opacity = OVERLAY.has(this.mode) ? eOut3(this.fadeIn) : c01(this._out / (this._outDur || 0.2));
+      if (this.beachMode && this.beachK > 0) {
+        r.setRenderTarget(prevRT);
+        this.beach.render(r, this.beachMode, W, H, this.t, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
+      }
       this.scene.environment = G.env?.envMap || null;
       this.scene.environmentIntensity = (this.mood || MOODS.loadout).env;
-      const opacity = OVERLAY.has(this.mode) ? eOut3(this.fadeIn) : c01(this._out / (this._outDur || 0.2));
       r.shadowMap.needsUpdate = true;
       r.setRenderTarget(target);
       r.setClearColor(0x000000, 0);

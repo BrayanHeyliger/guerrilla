@@ -23,6 +23,7 @@
 // Hands: the squidkid fist is modelled around a Ø 2.8 cm handle whose axis passes through HAND.hole (character-geo).
 // A grip spec { pos, handZ, handY } says where that handle axis passes (pos), which way it runs toward the thumb
 // (handZ) and which way the wrist lies (handY). Handles held by a hand are ≤ 1.5 cm in radius around that axis.
+import { TOY_MESHES } from './toy-meshes.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { superEllipsoid, lathe, smoothProfile, sweep, finalize, torus as torusG, HAND } from './character-geo.js';
@@ -1454,13 +1455,90 @@ const BUILDERS = {
   bucket: buildBucket, spinner: buildSpinner, twins: buildTwins, brush: buildBrush,
   sp_zooka: buildZooka, sp_blower: buildBlower, sp_jetgun: buildJetgun, sp_stamp: buildStamp,
 };
+// ---------------------------------------------------------------------------------------------- remodelled beach toys
+// The older weapons wear the Blender remodels (toy-meshes.js). Each keeps its old def (grips, rules); only the shape
+// changes. k: model units → metres, o: [y, z] of the model origin (or of `pivot`), tilt: levels a long handle.
+const TOY_FIT = {
+  shooter: { k: 0.08, o: [0.072, 0.042], muzzle: [0.069, 0.194] },
+  twins: { k: 0.08, o: [0.058, 0.03], muzzle: [0.058, 0.124] },
+  blaster: { k: 0.1, o: [0.08, 0.05], muzzle: [0.08, 0.197], gripL: 0.11 },
+  spinner: { k: 0.09, o: [0.072, 0.045], muzzle: [0.072, 0.17], gripL: 0.095 },
+  charger: { k: 0.11, o: [0.07, 0.06], muzzle: [0.072, 0.3], gripL: 0.126 },
+  bucket: { k: 0.09, o: [0.065, 0.03], muzzle: [0.117, 0.07], gripL: 0.065 },
+  roller: { k: 0.27, o: [-0.022, 0.7], pivot: [0.75, -0.75], tilt: 0.744, muzzle: [-0.022, 0.7] },
+  brush: { k: 0.27, o: [0, 0.63], pivot: [0.75, -0.5], tilt: 0.719, muzzle: [-0.1, 0.78] },
+};
+const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+function toyPart(kind, name, fit, atOrigin) {
+  const P = new Parts(), { k, pivot = [0, 0], tilt = 0 } = fit, [oy, oz] = atOrigin ? [0, 0] : fit.o;
+  const cs = Math.cos(tilt), sn = Math.sin(tilt);
+  for (const [part, col, p64, n64, i64] of TOY_MESHES[kind]) {
+    if (part !== name) continue;
+    const p = new Int16Array(bytes(p64)), n = new Int8Array(bytes(n64));
+    const pos = new Float32Array(p.length), nor = new Float32Array(p.length);
+    for (let i = 0; i < p.length; i += 3) {
+      // model (+X forward, +Y side, +Z up) → weapon (+Z forward, +X side, +Y up)
+      const x = p[i] / 1000 - pivot[0], y = p[i + 1] / 1000, z = p[i + 2] / 1000 - pivot[1];
+      pos[i] = y * k; pos[i + 1] = (x * sn + z * cs) * k + oy; pos[i + 2] = (x * cs - z * sn) * k + oz;
+      const nx = n[i] / 127, ny = n[i + 1] / 127, nz = n[i + 2] / 127;
+      nor[i] = ny; nor[i + 1] = nx * sn + nz * cs; nor[i + 2] = nx * cs - nz * sn;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(i64)), 1));
+    P.add(g, col, M.gloss);
+  }
+  return P;
+}
+function toyDef(kind, old) {
+  const fit = TOY_FIT[kind], d = old();
+  const body = toyPart(kind, 'body', fit), ink = toyPart(kind, 'ink', fit), T = new Parts();
+  const long = kind === 'roller' || kind === 'brush';
+  if (!long) pistolGrip(body, { T });
+  d.body = body.build();
+  d.ink = ink.list.length ? ink.build() : toyPart(kind, 'body', { ...fit, k: fit.k * 0.01 }).build();   // (an ink mesh is always expected)
+  d.parts = long ? {} : { trigger: part(T, TRIGGER_PIVOT) };
+  d.muzzle = new V3(0, fit.muzzle[0], fit.muzzle[1]);
+  if (fit.gripL) d.gripL = { pos: new V3(0, 0.012, fit.gripL), handZ: new V3(0, 0, 1), handY: new V3(0.8, -0.55, -0.1) };
+  delete d.glow;
+  if (kind === 'roller') Object.assign(d, { drum: toyPart(kind, 'drum', fit, true).build(), drumCaps: toyPart(kind, 'caps', fit, true).build(), drumAt: new V3(0, -0.022, 0.7), drumR: 0.124 });
+  if (kind === 'spinner') Object.assign(d, { spin: toyPart(kind, 'spin', fit, true).build(), spinAt: new V3(0, fit.o[0], fit.o[1]) });
+  return d;
+}
+for (const kind of Object.keys(TOY_FIT)) { const old = BUILDERS[kind]; BUILDERS[kind] = () => toyDef(kind, old); }
+
 /** Main (selectable) weapons; the special-only held models are `SPECIAL_WEAPON_KINDS` (prefixed sp_). */
 export const WEAPON_KINDS = Object.keys(BUILDERS).filter((k) => !k.startsWith('sp_'));
 export const SPECIAL_WEAPON_KINDS = Object.keys(BUILDERS).filter((k) => k.startsWith('sp_'));
 // Kit weapons (src/game/kits/*.js) bring their own model + part animation: build() returns the same shape as the
 // builders above ({ kind, body, ink, parts?, gripR, gripL, … }); animate(w, st) runs after the built-in part animation.
 const KIT_ANIM = {};
+// (the four with moving parts keep their build and take the remodel's colour and a pair of eyes)
+const KIT_TOY = {
+  brolly: { col: '#ff7fb0', eyes: [0.016, 0.088, 0.1, 0.014] },
+  bow: { col: '#31507f', eyes: [0.02, 0.03, 0.028, 0.012] },
+  blade: { col: '#6f9fbd', eyes: [0.016, 0.03, 0.09, 0.012] },
+  mitts: { col: '#ef4a3c', eyes: [0.022, 0.082, -0.03, 0.016] },
+};
+function toyKit(kind, build) {
+  const t = KIT_TOY[kind];
+  return () => {
+    const d = build(), c = new THREE.Color(t.col), [x, y, z, r] = t.eyes;
+    const col = d.body.attributes.color;
+    // light plastic and metal take the toy's colour; the dark rubber stays
+    for (let i = 0; i < col.count; i++) if (col.getX(i) * 0.3 + col.getY(i) * 0.6 + col.getZ(i) * 0.1 > 0.12) col.setXYZ(i, c.r, c.g, c.b);
+    const E = new Parts();
+    for (const s of [-1, 1]) {
+      E.add(at(new THREE.SphereGeometry(r, 10, 8), s * x, y, z), '#fbf8f0', M.gloss);
+      E.add(at(new THREE.SphereGeometry(r * 0.5, 8, 6), s * (x + r * 0.7), y, z + r * 0.5), '#1e2442', M.gloss);
+    }
+    d.body = mergeGeometries([d.body, E.build()], false);
+    return d;
+  };
+}
 export function registerWeaponModel(kind, build, animate) {
+  if (KIT_TOY[kind]) build = toyKit(kind, build);
   BUILDERS[kind] = build; if (animate) KIT_ANIM[kind] = animate; _cache.delete(kind);
   if (!kind.startsWith('sp_') && !WEAPON_KINDS.includes(kind)) WEAPON_KINDS.push(kind);
 }
@@ -1531,7 +1609,7 @@ export function animateWeapon(w, st) {
     w.drum.rotation.x = w.drumA;
   }
   const u = st.sinceShoot ?? 99;
-  if (kind === 'blaster') {   // pump stroke — computed at every distance (the body's left hand rides it)
+  if (kind === 'blaster' && P.pump) {   // pump stroke — computed at every distance (the body's left hand rides it)
     let pk = 0;
     if (u < 0.6) pk = u < 0.14 ? 0 : u < 0.29 ? mjE((u - 0.14) / 0.15) : u < 0.33 ? 1 : u < 0.46 ? 1 - mjE((u - 0.33) / 0.13) : -0.1 * Math.sin(Math.PI * Math.min(1, (u - 0.46) / 0.12));
     w.pump = pk;
@@ -1550,7 +1628,7 @@ export function animateWeapon(w, st) {
     w.trig = dampE(w.trig, want, want > w.trig ? 45 : 22, dt);
     P.trigger.rotation.x = 0.42 * w.trig;
   }
-  if (kind === 'shooter') {
+  if (kind === 'shooter' && P.bolt) {
     P.bolt.position.z = P.bolt.userData.rest.z - 0.0095 * shotK;
     const ck = pulseE(ts, 0.01, 18);
     P.can.scale.set(1 + 0.07 * ck, 1 + 0.07 * ck, 1 - 0.035 * ck);
@@ -1561,7 +1639,7 @@ export function animateWeapon(w, st) {
     P.slide.position.z = P.slide.userData.rest.z - 0.013 * k;
     P.slideInk.position.z = P.slideInk.userData.rest.z - 0.013 * k;
     ledShot(P.led, st, k, t);
-  } else if (kind === 'blaster') {
+  } else if (kind === 'blaster' && P.pump) {
     P.pump.position.z = P.pump.userData.rest.z - 0.036 * w.pump;
     const dep = u < 0.36;
     const needle = sprE(ps, 0, dep ? -1.95 : 1.3, dep ? 9 : 4.2, dep ? 0.55 : 0.28, dt);
@@ -1570,7 +1648,7 @@ export function animateWeapon(w, st) {
     if (u >= 0.33 && u - dt < 0.33) ps[3] += 4.5;
     const bq = Math.max(-0.3, Math.min(0.3, sprE(ps, 2, 0, 7, 0.22, dt)));
     P.bulb.scale.set(1 - 0.35 * bq, 1 - 0.35 * bq, 1 + 0.9 * bq);
-  } else if (kind === 'charger') {
+  } else if (kind === 'charger' && P.bolt) {
     const ch = st.charge || 0, full = st.full ? 1 : 0;
     const btg = -0.03 * Math.min(1, Math.max(0, ch));
     const bolt = sprE(ps, 4, btg, btg < ps[4] ? 5 : 16, 0.32, dt);
@@ -1585,7 +1663,7 @@ export function animateWeapon(w, st) {
     w.heat *= Math.exp(-dt * 3.2);
     const pm = P.ports.userData.mesh.material;
     pm.emissive.copy(col).lerp(_aw, 0.5 * w.heat); pm.emissiveIntensity = 6 * w.heat * w.heat;
-  } else if (kind === 'roller') {
+  } else if (kind === 'roller' && P.led) {
     const m = P.led.userData.mesh.material;
     m.emissiveIntensity = (st.rolling || 0) > 0.3 ? 0.5 + 2.6 * (Math.sin(t * Math.PI * 8) > 0 ? 1 : 0.15) : 0.45;
   } else if (kind === 'slosher') {

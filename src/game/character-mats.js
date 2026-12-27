@@ -1875,12 +1875,14 @@ export const WMAT = { satin: 0, gloss: 1, rubber: 2, metal: 3, lens: 4, led: 5, 
  *  All skins share one shader program (only two uniforms differ); no skin = the original material, untouched. */
 export function getPlasticMaterial(skin = null) {
   if (skin && skin.a) {
-    const key = skin.a + skin.b;
+    // skin.key: the weapon's own main colour (toy-animal guns); only that hue is repainted, eyes and bellies stay
+    const key = skin.a + skin.b + (skin.key ? skin.key.join(',') : '');
     if (!_skinned.has(key)) {
       const base = getPlasticMaterial();
       const m = base.clone(); m.name = 'iw-plastic-skin';
       const uA = { value: new THREE.Color(skin.a) }, uB = { value: new THREE.Color(skin.b) };
-      m.onBeforeCompile = (shader) => { shader.uniforms.uSkinA = uA; shader.uniforms.uSkinB = uB; base._iwCompile(shader, true); };
+      const uK = { value: new THREE.Vector4(...(skin.key ? [...skin.key, 1] : [0, 0, 0, 0])) };
+      m.onBeforeCompile = (shader) => { shader.uniforms.uSkinA = uA; shader.uniforms.uSkinB = uB; shader.uniforms.uSkinKey = uK; base._iwCompile(shader, true); };
       m.customProgramCacheKey = () => 'iw-plastic3-skin';
       _skinned.set(key, m);
     }
@@ -1892,13 +1894,22 @@ export function getPlasticMaterial(skin = null) {
       inject(shader, {
         vPars: 'attribute float aMat; varying float vMat; varying vec3 vWPos;',
         vBegin: 'vMat = aMat; vWPos = position;',
-        fPars: 'varying float vMat; varying vec3 vWPos;' + (skinned ? 'uniform vec3 uSkinA; uniform vec3 uSkinB;' : '') + NOISE + BUMP,
+        fPars: 'varying float vMat; varying vec3 vWPos;' + (skinned ? 'uniform vec3 uSkinA; uniform vec3 uSkinB; uniform vec4 uSkinKey;' : '') + NOISE + BUMP,
         fColor: (skinned ? /* glsl */`
           {
             float sm = floor(vMat + 0.5);
             vec3 c0 = diffuseColor.rgb;
             float sat = max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b));
-            if ((sm == 0.0 || sm == 1.0 || sm == 6.0) && sat < 0.25) {
+            if (uSkinKey.w > 0.5) {
+              if (sm == 0.0 || sm == 1.0 || sm == 6.0) {
+                float hi = max(c0.r, max(c0.g, c0.b));
+                vec3 ch = c0 - vec3(dot(c0, vec3(0.3333))), kc = uSkinKey.rgb - vec3(dot(uSkinKey.rgb, vec3(0.3333)));
+                if (sat > 0.45 * hi && sat > 0.02 && dot(normalize(ch), normalize(kc)) > 0.9) {
+                  float rel = dot(c0, vec3(0.2126, 0.7152, 0.0722)) / max(dot(uSkinKey.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.02);
+                  diffuseColor.rgb = uSkinA * clamp(rel, 0.35, 1.2);
+                }
+              }
+            } else if ((sm == 0.0 || sm == 1.0 || sm == 6.0) && sat < 0.25) {
               float L = dot(c0, vec3(0.2126, 0.7152, 0.0722));
               float k = smoothstep(0.06, 0.45, L);
               diffuseColor.rgb = mix(uSkinB * clamp(L / 0.025, 0.7, 1.5), uSkinA * clamp(L / 0.78, 0.8, 1.08), k);

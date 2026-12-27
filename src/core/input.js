@@ -28,7 +28,7 @@ export class Input {
     // Touch device state, owned by src/core/touch.js. `active` is DEVICE-level (the touch layer is in charge) and stays
     // put for the session; `fingers` counts live contacts, so the map cursor does not blink off between taps.
     // Levels live here; sub-frame taps are preserved by `_latched` (see touchDown).
-    this.touch = { active: false, fingers: 0, mx: 0, mz: 0, fire: false, sub: false, squid: false, jump: false, special: false, cheer: false, map: false };
+    this.touch = { active: false, fingers: 0, mx: 0, mz: 0, fire: false, sub: false, squid: false, jump: false, special: false, cheer: false, map: false, aim: false };
     this._latched = Object.create(null);   // buttons asserted at any point since the last endFrame()
     this._touchPrev = { left: false, right: false };
     this.onKey = null;              // (e) => bool consumed  (menus)

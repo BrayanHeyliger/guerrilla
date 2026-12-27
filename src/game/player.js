@@ -40,7 +40,7 @@ export class PlayerController {
     const it = a.intent;
     if (!this.enabled) {
       it.move.set(0, 0, 0); it.fire = it.jump = it.squid = it.sub = it.special = false;
-      this.assist.has = false;
+      this.assist.has = false; rig.aiming = false;
       // splatted in a live round: the TAB map still opens, to plan the Super Jump you'll take on respawn
       const m = G.match;
       const planning = !!(m && !a.alive && m.state === 'playing' && !m.paused);
@@ -49,6 +49,10 @@ export class PlayerController {
       else if (!m || m.state !== 'playing') this.jumpQueue = null;
       return;
     }
+    // view: V (or the eye button) swaps first / third person; X, L1 or the sight button aims in first person
+    if (inp.wasPressed('KeyV')) G.game?._setSettings?.({ firstPerson: !s.firstPerson });
+    rig.aiming = !!G.settings.firstPerson && (inp.down('KeyX') || inp.padButton(4) || !!inp.touch.aim);
+    const aimSlow = rig.aiming && rig.fpK > 0.5 ? 0.6 : 1;
     const usingPad = !!inp.pad && inp.lastDevice === 'pad';
     const touch = inp.touch;
     // Touch takes the full-strength assist (the pad's tier), not the mouse's gentler opt-in: a thumb on glass is far
@@ -87,16 +91,16 @@ export class PlayerController {
       // A touch drag is bounded by the screen, so it carries its own gain (a full-width swipe has to be able to turn
       // you around) and always gets the aim-assist friction. Pointer-lock counts are unbounded and keep the 1:1 feel,
       // with friction only if aimAssistMouse opts in.
-      const sens = touch.active
+      const sens = aimSlow * (touch.active
         ? TOUCH.lookSens * (s.touchSensitivity ?? 1) * friction
-        : 0.0021 * (s.sensitivity ?? 1) * (s.aimAssistMouse ? friction : 1);
+        : 0.0021 * (s.sensitivity ?? 1) * (s.aimAssistMouse ? friction : 1));
       rig.yaw -= ldx * sens;
       rig.pitch -= ldy * sens * (touch.active ? tInv : inv);
       lookActive = true;
     }
     if (inp.pad && !mapUp) {
       inp.padStick(2, 3, _stick, 0.11, 0.96);
-      const ps = s.padSensitivity ?? 1;
+      const ps = (s.padSensitivity ?? 1) * aimSlow;
       // edge boost: holding the stick at the rim speeds yaw up (quick 180s) after a short delay
       if (_stick.mag > 0.93) this.edgeT = Math.min(0.5, this.edgeT + dt); else this.edgeT = Math.max(0, this.edgeT - dt * 3);
       const boost = 1 + 0.55 * clamp((this.edgeT - 0.16) / 0.3, 0, 1);

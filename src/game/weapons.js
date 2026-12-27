@@ -949,6 +949,9 @@ export class Projectiles {
   _muzzle(a, out) {
     const ch = a.character;
     ch.getMuzzle(out);
+    if (ch.dodge?.kind) {   // mid-acrobatics the gun is all over the place: shots still leave straight from the chest
+      out.copy(a.pos); out.y += 1.05; return out.addScaledVector(a.aimDir, 0.5);
+    }
     const w = ch.aimReady?.() ?? 1;
     if (w < 0.98 && ch.getAimMuzzle?.(_v2, a.aimPitch)) out.lerp(_v2, 1 - w);
     _v3.copy(a.pos); _v3.y += a.form === 'squid' ? 0.4 : 1.05;

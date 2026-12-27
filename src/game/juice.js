@@ -7,7 +7,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const v = new THREE.Vector3(), d = new THREE.Vector3(), s = new THREE.Vector3();
 
 // phones: Capacitor Haptics in the app (when the plugin is installed), the Vibration API elsewhere
-function buzz(style, ms) {
+export function buzz(style, ms) {
+  if (G.game?.settings?.rumble === 0) return;   // Settings → Vibration at 0 turns the phone off too
   const h = window.Capacitor?.Plugins?.Haptics;
   if (h) h.impact({ style }).catch?.(() => {});
   else navigator.vibrate?.(ms);

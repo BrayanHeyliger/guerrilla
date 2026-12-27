@@ -1,5 +1,8 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { initJuice } from './game/juice.js';
+import { installSpanish } from './ui/i18n.js';
+
+installSpanish();   // Spanish phones: every UI text, including the loading screen and the in-match HUD
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
 import { initShop, earn, owns, buy } from './game/shop.js';
@@ -30,6 +33,7 @@ import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
 import { dressingFor } from './world/dressing.js';
 import { inMode, layoutFor, variantKey } from './world/variants.js';
+import { Guide } from './ui/guide.js';
 import './game/kits/index.js';   // kit weapons + subs register themselves (game/kits/registry.js)
 import { Physics, Hit } from './game/physics.js';
 import { NavGraph } from './game/nav.js';
@@ -37,6 +41,7 @@ import { Projectiles } from './game/weapons.js';
 import { SubSystem } from './game/subs.js';
 import { SpecialSystem } from './game/specials.js';
 import { CameraRig } from './game/cameraRig.js';
+import { ViewModel } from './game/viewmodel.js';
 import { Match } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
@@ -655,6 +660,7 @@ class Game {
       startMatch: (o) => self.startMatch(o),
       // practice: solo on a random stage (no enemies, no clock); the loadout can be changed mid-session
       startPractice: (o) => self.startPractice(o),
+      startGuide: () => self.startGuide(),
       isPractice: () => self._inPractice(),
       practiceInfo: () => (self._inPractice() ? { map: self.mapDef.name, weapon: self.match.local?.weaponId, sub: self.match.local?.subId, special: self.match.local?.specialId } : null),
       practiceReset: () => self.practiceReset(),
@@ -676,6 +682,22 @@ class Game {
   _subFor(weapon) { return (SUBS[this.profile.sub] && this.profile.sub) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).sub || 'bomb'; }
   // the loadout's special: the one picked in the loadout, else the weapon's own
   _specialFor(weapon) { return (SPECIALS[this.profile.special] && this.profile.special) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).special || 'slam'; }
+
+  // first person: show the held blaster in front of the lens and hide the local body while the view is at its eyes
+  _firstPerson(dt, m) {
+    const loc = m && !m.attract ? m.local : null;
+    if (!this.viewModel) { if (!loc || !this.rig.firstPerson) return; this.viewModel = new ViewModel(); }
+    if (this.viewModel.root.parent !== G.scene) G.scene.add(this.viewModel.root);
+    const k = loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.05 ? this.rig.fpK : 0;
+    this.viewModel.update(dt, loc, G.camera, k, this.rig.aiming);
+    const body = loc?.character?.model;
+    if (body) body.visible = k < 0.5;
+    if (this._fpBody && this._fpBody !== body) this._fpBody.visible = true;
+    this._fpBody = body || null;
+    this.hud?.el?.classList.toggle('is-fp', k >= 0.5);
+    this.hud?.el?.classList.toggle('is-ads', k >= 0.5 && this.rig.aiming);
+    this.touch?.el?.classList.toggle('is-fp', !!this.rig.firstPerson);
+  }
 
   _setSettings(partial) {
     Object.assign(this.settings, partial);
@@ -793,7 +815,7 @@ class Game {
         G.audio?.play('splatted_self');
         G.audio?.duck?.(0.45, 2.2);
         // the card shows what did it (hud.js splatCause): the attacker's main weapon, or the sub / special / the sea
-        const by = attacker ? attacker.name : cause === 'water' ? null : 'enemy water';
+        const by = attacker ? attacker.name : cause === 'water' ? null : cause === 'trap' ? 'a beach trap' : 'enemy water';
         this.hud?.showSplatted({ by, byColor: attacker ? G.teamHex[attacker.team] : '#6fd0ff', respawn: PLAYER.respawnTime, attacker: attacker || null, cause });
         this.rig.mode = 'spectate';
         this.rig.spectate = { actor: attacker && attacker.alive ? attacker : null, pos: victim.pos.clone(), from: victim.pos.clone() };
@@ -948,7 +970,18 @@ class Game {
     for (const m of [this.levelMat, this.grateMat]) setLevelLamps(m, G.level, k);
   }
 
+  // "How to play": a solo match on the beach with a coach on top (ui/guide.js)
+  async startGuide() {
+    if (this._guideStarting) return;
+    this._guideStarting = true;
+    try {
+      await this.startMatch({ mapId: 'playa', practice: true });
+      if (this.match?.practice) this.guide = new Guide(this, { touch: this.touchMode });
+    } finally { this._guideStarting = false; }
+  }
+
   async startMatch(o = {}) {
+    this.guide?.dispose();
     const practice = !!o.practice;
     const opts = {
       mapId: o.mapId === 'sunset' ? 'tidewater' : (o.mapId || this.mapDef.id),
@@ -1156,8 +1189,9 @@ class Game {
     // sweep from high over the enemy base down behind the player (a stage can open on its own hero shot instead)
     const I = L.layout?.intro;
     const from = I ? new THREE.Vector3(I.from[0] * sgn, I.from[1], I.from[2] * sgn) : new THREE.Vector3(18 * sgn, 26, 30 * sgn);
-    const to = new THREE.Vector3(pad.x, pad.y + 2.6, pad.z - (I?.toBack ?? 5.2) * sgn);
-    const lookFrom = I ? new THREE.Vector3(I.lookFrom[0] * sgn, I.lookFrom[1], I.lookFrom[2] * sgn) : new THREE.Vector3(0, 0, 10 * sgn), lookTo = new THREE.Vector3(pad.x, pad.y + 1.6, pad.z + 6 * sgn);
+    const py = L.slide ? L.slide.top : pad.y;   // the squad waits up on the start tower
+    const to = new THREE.Vector3(pad.x, py + 2.6, pad.z - (I?.toBack ?? 5.2) * sgn);
+    const lookFrom = I ? new THREE.Vector3(I.lookFrom[0] * sgn, I.lookFrom[1], I.lookFrom[2] * sgn) : new THREE.Vector3(0, 0, 10 * sgn), lookTo = new THREE.Vector3(pad.x, py + 1.6, pad.z + 6 * sgn);
     this.rig.cinematic(from, to, lookFrom, lookTo, 3.6, () => {});
     this.rig.yaw = team === 0 ? 0 : Math.PI; this.rig.pitch = -0.12;
     this.rig.dioFlip = team === 1;
@@ -1193,6 +1227,7 @@ class Game {
     G.music?.resume?.();
   }
   async quitToMenu(screen = 'main') {
+    this.guide?.dispose();
     clearTimeout(this._netEndT);
     if (G.net && G.net.state !== 'offline' && G.net.state !== 'error') G.net.leave();
     this.input.exitLock();
@@ -1257,7 +1292,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
-    this.menus?.toast(`+${earn(p, won)} monedas`);
+    this.menus?.toast(`+${earn(p, won)} coins`);
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1315,7 +1350,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
-    this.menus?.toast(`+${earn(p, won)} monedas`);
+    this.menus?.toast(`+${earn(p, won)} coins`);
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1453,7 +1488,9 @@ class Game {
     // aiming a Vortex Strike (that uses the flat stage map)
     const strikeAiming = !!(m?.local?.specialActive && m.local.specialActive.id === 'strike' && m.local.specialActive.aiming);
     this.rig.setMap?.(!!(m && !m.attract && !m.paused && m.state === 'playing' && m.controller?.mapHeld && !this.menus?.current && !strikeAiming));
+    this.rig.firstPerson = !!this.settings.firstPerson;
     this.rig.update(dt);
+    this._firstPerson(dt, m);
     this._dioFog();
     this.diorama?.update(dt, this.rig.mapK);
     // local player camera-dependent aim must use this frame's camera
@@ -1469,7 +1506,7 @@ class Game {
     // see-through window toward the local player
     {
       const lu = this.levelMat.userData.uniforms;
-      const on = !!(m && !m.attract && loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.3);
+      const on = !!(m && !m.attract && loc && loc.alive && this.rig.fpK < 0.5 && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.3);
       lu.uSeeOn.value = damp(lu.uSeeOn.value, on ? 1 : 0, 10, dt);
       lu.uSeeA.value.copy(G.camera.position);
       if (loc) lu.uSeeB.value.set(loc.pos.x, loc.pos.y + (loc.form === 'squid' ? 0.4 : 1.0), loc.pos.z);
@@ -1608,7 +1645,7 @@ class Game {
     if (!this._audioOn || !G.audio?.loop) return;
     if (!this._amb) this._amb = G.audio.loop('harbor_ambience', { volume: 0.55 });
     // in the lobby's alley the harbour is only a distant wash (and no gulls overhead)
-    const inSet = !!this.showcase?.fullFrame;
+    const inSet = !!this.showcase?.lobbyCovers;
     this._ambV = damp(this._ambV ?? 0.55, inSet ? 0.12 : 0.55, 2, dt);
     this._amb.set?.({ volume: this._ambV });
     if (inSet) return;
@@ -1737,7 +1774,7 @@ class Game {
       else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low water! Hold SHIFT in your water to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
       else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your water and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : 'Soak the ground — most ground wins!';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : m.mode === 'boss' ? 'Spray HULLBREAKER before time runs out!' : m.mode === 'tide' ? 'Shoot the wave to flood their castle!' : 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }

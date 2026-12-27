@@ -14,6 +14,7 @@
 //                   hit, jump, land, spawn, specials) · facial animation · dances
 //   application   → kid squash/stretch → pelvis reach solve → torso FK → stabilised head look → two-bone IK legs/arms
 //                   → face → hair spring chains → tank slosh → weapon extras
+import { makeSharkFin } from './shark-fin.js';
 import { buildToon } from './toonkid.js';
 // Every surfer is an Inkwave-grade kid now (snacks wear a costume hood); ?doodle brings back the doodle bodies for comparison
 const INK_ON = (() => { try { const q = new URLSearchParams(location.search); return !q.has('doodle') && !q.has('snackdoodle'); } catch (e) { return true; } })();
@@ -399,6 +400,7 @@ const X_SOFTSMILE = [-0.05, 0.18, -0.06, 0.45, 0.1, 0.06, 0, 0.22];    // at the
 const X_HUP = [-0.3, 0.3, 0.06, 0.1, 0.06, 0.3, 0, 0.1];               // jump: "hup!"
 const X_EFFORTP = [-0.5, -0.2, -0.12, -0.3, 0.2, 0.2, 0, 0.4];         // heave / release: clenched effort
 const X_SIGH = [0.3, 0.1, -0.35, -0.2, -0.1, 0.22, 0, 0];              // deep breath out
+const X_BEAM = [0.05, 0.4, -0.08, 1.15, 0.2, 0.5, 0, 0.2];         // portraits: a big open smile
 const E_GLOAT = [0.55, 0, 0.2], E_HMM = [0, 0.45, 0], E_BLUSH = [0, 0, 0.45];   // extras: [sneer, pucker, blush]
 const XCH = [BROW, BROWY, EYE, MCURVE, MWIDTH, MOPEN, MTILT, SQUINT];
 // attention kinds (menus): the viewer (camera), a neighbour kid, an idle glance
@@ -444,6 +446,34 @@ const K_DV_KT = [0, 0.03, 0.07, 0.095], K_DV_KY = [1, 0.82, 0.34, 0.16], K_DV_KX
 const K_DV_ST = [0.045, 0.08, 0.13, 0.2, 0.28, 0.38], K_DV_SY = [0.3, 0.72, 1.3, 0.9, 1.045, 1], K_DV_SX = [1.5, 1.2, 0.83, 1.07, 0.98, 1];
 const _dAxis = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dC = new THREE.Vector3(), _fwdZ = new THREE.Vector3(0, 0, 1);
 // weapons animated with another kind's pose family (this.animKind); every other kind is its own family
+/** The dominant saturated colour of a weapon's shell (linear rgb), or null when the shell is mostly cream / grey. */
+function weaponKeyColor(d) {
+  if (d._keyColor !== undefined) return d._keyColor;
+  const col = d.body.getAttribute('color'), mat = d.body.getAttribute('aMat');
+  const bins = new Map(); let grey = 0;
+  if (col && mat) {
+    // weigh by painted AREA: little rings and nozzles have many vertices but are not "the colour" of the gun
+    const pos = d.body.getAttribute('position'), idx = d.body.getIndex();
+    const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+    const n = idx ? idx.count : pos.count;
+    for (let t = 0; t < n; t += 3) {
+      const i = idx ? idx.getX(t) : t, j = idx ? idx.getX(t + 1) : t + 1, k2 = idx ? idx.getX(t + 2) : t + 2;
+      const m = Math.round(mat.getX(i));
+      if (m !== 0 && m !== 1 && m !== 6) continue;
+      const area = B.fromBufferAttribute(pos, j).sub(A.fromBufferAttribute(pos, i)).cross(C.fromBufferAttribute(pos, k2).sub(A)).length();
+      const r = col.getX(i), g = col.getY(i), b = col.getZ(i), hi = Math.max(r, g, b), sat = hi - Math.min(r, g, b);
+      if (sat <= 0.45 * hi || hi < 0.06) { if (hi >= 0.2) grey += area; continue; }
+      const h6 = hi === r ? (g - b) / sat : hi === g ? 2 + (b - r) / sat : 4 + (r - g) / sat;
+      const k = Math.floor(((h6 + 6.5) % 6) * 2);   // twelve hue families, so light and dark shades count together
+      const e = bins.get(k) || [0, 0, 0, 0];
+      e[0] += area; e[1] += r * area; e[2] += g * area; e[3] += b * area; bins.set(k, e);
+    }
+  }
+  let best = null;
+  for (const e of bins.values()) if (!best || e[0] > best[0]) best = e;
+  return (d._keyColor = best && best[0] > grey * 0.3 ? [best[1] / best[0], best[2] / best[0], best[3] / best[0]] : null);
+}
+
 const ANIM_OF = { tiburon: 'shooter', rana: 'shooter', coco: 'shooter', estrella: 'shooter', pez: 'shooter', caracola: 'shooter', pinza: 'shooter', twins: 'shooter', brush: 'roller', sp_blower: 'shooter', sp_jetgun: 'blaster', sp_stamp: 'roller' };
 // families too heavy / long for the idle and dance weapon twirls
 const NO_TWIRL = { roller: true, charger: true, spinner: true, bucket: true, sp_zooka: true, sp_stamp: true };
@@ -603,7 +633,7 @@ export class Character {
 
     this._buildRig();
     this.toon = this.toonOn ? buildToon(this, this.style.toon, this.style) : null;
-    this._gunSkin = STYLE.GUN_SKINS?.[this.style.gun | 0] || null;   // vestidor water-gun skin (null = classic)
+    this._gunSkin = null;   // water-gun skin, picked per weapon (_getWeapon)
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -856,12 +886,16 @@ export class Character {
     const eyes = new THREE.Mesh(sh.eyes, this.mats.eye);
     pivot.add(body, ghost, dark, eyes);
     this.squid = { pivot, body, ghost, dark, eyes };
+    this.shark = makeSharkFin(this.color); this.squidRoot.add(this.shark.group);
     this.squidRoot.visible = false;
   }
 
   _getWeapon(kind) {
     if (this.weapons[kind]) return this.weapons[kind];
     const d = getWeaponDef(kind);
+    // colour of THIS weapon (Loadout → COLOR); looks saved before keep their single old `gun` colour
+    const skin = STYLE.GUN_SKINS?.[(this.style.guns?.[kind] ?? this.style.gun) | 0] || null;
+    this._gunSkin = skin && { ...skin, key: weaponKeyColor(d) };
     const w = this._weaponInstance(d, false);
     // dual wield: a second instance of the same weapon in the LEFT fist (docs: character-weapons.js getWeaponDef)
     if (d.dual && d.inHandL) w.left = this._weaponInstance(d, true);
@@ -934,7 +968,17 @@ export class Character {
     if (!this.dodge) return;
     const R = this.dodge; R.t += dt;
     const u = R.t / (R.dur || 0.3);
-    if (u >= 1) { this.dodge = null; m.quaternion.identity(); m.position.set(0, 0, 0); return; }
+    if (u >= 1 || (R.kind && this.form !== 'kid')) { this.dodge = null; m.quaternion.identity(); m.position.set(0, 0, 0); return; }
+    if (R.kind) {   // acrobatics (see trigger): one full turn about the body centre, in the kid's own axes
+      const e = u * u * (3 - 2 * u);
+      if (R.kind === 'spin') _dAxis.set(0, 1, 0);
+      else if (R.kind === 'flip') _dAxis.set(-1, 0, 0);
+      else _dAxis.set(0, 0, R.side);                     // barrel roll toward the side you are moving
+      _dQ.setFromAxisAngle(_dAxis, TAU * e);
+      m.quaternion.copy(_dQ);
+      _dC.set(0, 0.62, 0); m.position.copy(_dC).sub(_dC.clone().applyQuaternion(_dQ)); m.position.y += Math.sin(Math.PI * u) * 0.3;
+      return;
+    }
     // roll direction into root space (the engine sets root.rotation.y to the facing)
     const ry = this.root.rotation.y, c = Math.cos(-ry), s = Math.sin(-ry);
     const lx = R.dir.x * c + R.dir.z * s, lz = -R.dir.x * s + R.dir.z * c;
@@ -1169,6 +1213,7 @@ export class Character {
     this.u.uTeam.value.copy(this.color);
     this.toon?.setColor(this.color);
     this.mats.fill.color.copy(this.color);
+    if (this.shark) { this.shark.mat.color.copy(this.color); this.shark.mat.emissive.copy(this.color); }
     this.mats.glow.emissive.copy(this.color);
     this.mats.glow.color.copy(this.color).multiplyScalar(0.3);
     if (this.bomb) { this.bomb.ink.material = getInkMaterial(this.color); if (this.bomb.spinInk) this.bomb.spinInk.material = getInkMaterial(this.color); }
@@ -1204,6 +1249,14 @@ export class Character {
 
   trigger(name, arg) {
     const tr = this.tr, sp = this.sp;
+    // anime acrobatics: a jump while shooting turns into a side roll (moving sideways), a backflip (backing away) or a
+    // spin jump. Picture only: physics and aim are unchanged, and it works for bots and online players alike.
+    if (name === 'jump' && this.kidForm !== false && !this.dual && !this.weaponHidden && !this.dodge && (this.firingNow || this.lastShot < 0.25)) {
+      const m = this.moveNow, x = m ? m.x : 0, z = m ? m.z : 0;
+      const kind = z < -0.45 && -z >= Math.abs(x) ? 'flip' : Math.abs(x) > 0.45 ? 'side' : 'spin';
+      this.dodge = { t: 0, kind, side: x < 0 ? -1 : 1, dur: kind === 'spin' ? 0.55 : 0.6 };
+      this._hairKick(0, 1.6, 0);
+    }
     switch (name) {
       case 'shoot': {
         if (this.animKind === 'roller') { tr[T_FLICK] = 0; break; }
@@ -1403,6 +1456,7 @@ export class Character {
 
     // ---- inputs ----
     const form = s.form || 'kid';
+    this.firingNow = !!s.firing; this.moveNow = s.localMove;
     this.grounded = s.grounded ?? true;
     if (form !== this.form) {
       const k0 = this.form === 'kid', k1 = form === 'kid';
@@ -3019,6 +3073,8 @@ export class Character {
     for (const m of this.mx) { const r = m.t > m.a + m.h + m.d ? -1 : m.w * m.w; if (r < bw) { bw = r; best = m; } }
     best.X = X; best.w = w; best.t = 0; best.a = a; best.h = h; best.d = d; best.bras = bras; best.E = E;
   }
+  /** Hold a big smile for a few seconds (menu portraits). */
+  smile() { this._mxPlay(X_BEAM, 1, 0.05, 9, 1, 0, E_BLUSH); }
   _mxTick(P, dt) {
     for (const m of this.mx) {
       if (!m.X) continue;
@@ -4136,10 +4192,26 @@ export class Character {
     // blinks (squash the eyes about their centre)
     const bk = this.blinkK;
     sq.eyes.scale.set(1, Math.max(0.08, 1 - 0.92 * bk), 1); sq.eyes.position.y = 0.09 * (1 - sq.eyes.scale.y);
-    const ghost = local && this.isLocal;
+    // under the water only a shark fin shows: standing still it sinks low, moving it rides high with its foam wake
+    const diving = local && (form === 'swim' || form === 'climb');
+    const shark = this.shark;
+    shark.group.visible = diving;
+    sq.body.visible = !diving;
+    if (diving) {
+      const sv = Math.min(1, v / 7);
+      if (form === 'climb') { shark.group.position.copy(sq.pivot.position); shark.group.quaternion.copy(sq.pivot.quaternion); shark.group.rotateX(-Math.PI / 2); shark.group.scale.setScalar(1.3); }
+      else {
+        shark.group.position.set(0, 0.012 * Math.sin(t * 6), 0);
+        shark.group.rotation.set(0, this.sqYaw + 0.07 * Math.sin(t * lerp(3, 11, sv)) * sv, this.sqRoll * 0.6, 'YXZ');
+        shark.group.scale.set(1.3, 1.3 * lerp(0.6, 1, sv), 1.3);
+      }
+      shark.foam.visible = form === 'swim' && sv > 0.15;
+      shark.foam.scale.set(lerp(0.6, 1.15, sv), 1, lerp(0.6, 1.15, sv));
+    }
+    const ghost = local && this.isLocal && !diving;
     sq.ghost.visible = ghost;
     this.mats.squid.transparent = false;
-    sq.eyes.visible = !(local && !this.isLocal);
+    sq.eyes.visible = !(local && !this.isLocal) && !diving;
     sq.dark.visible = sq.eyes.visible;
     if (!this.kidForm) this._squidBlink(dt);
   }
