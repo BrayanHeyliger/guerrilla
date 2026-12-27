@@ -3,7 +3,7 @@
 # Antes del primer build (una sola vez):
 #   1. App en App Store Connect con el bundle id com.heyligermedia.guerrilla (Game Center activado).
 #   2. En Codemagic › Code signing identities: el perfil App Store "guerrilla_appstore", hecho con el
-#      certificado guardado "morelater_distribucion_3".
+#      certificado "guerrilla_distribucion".
 workflows:
   water-rumble-testflight:
     name: Water Rumble a TestFlight
@@ -14,7 +14,7 @@ workflows:
     environment:
       ios_signing:
         certificates:
-          - morelater_distribucion_3
+          - guerrilla_distribucion
         provisioning_profiles:
           - guerrilla_appstore
       vars:
