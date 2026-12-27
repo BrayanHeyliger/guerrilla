@@ -2,6 +2,8 @@
 import { initJuice } from './game/juice.js';
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
+import { initShop, earn, owns, buy } from './game/shop.js';
+import { resolveStyle } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -51,6 +53,8 @@ const REFRESH_RATES = [30, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]; // comm
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
+// same hash the locker uses, so a player who already opened it keeps the look they saw there
+const nameSeed = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
 
 // Modules that may fall back to a stub when their file is missing. Written as literal import() calls on purpose: a
@@ -123,7 +127,9 @@ class Game {
       // was skipped and settings.shadows kept its desktop default of true. Choosing a quality is not choosing
       // shadows, and the phone that had ever opened the quality row would quietly be the slow one.
       let changed = false;
-      if (storedRaw?.qualityChosen !== true && this.settings.quality !== 'low') { this.settings.quality = 'low'; changed = true; }
+      // The iPhone app looks like the web version (medium: glow, full shadows); phone browsers stay on low.
+      const phoneTier = globalThis.Capacitor?.isNativePlatform?.() ? 'medium' : 'low';
+      if (storedRaw?.qualityChosen !== true && this.settings.quality !== phoneTier) { this.settings.quality = phoneTier; changed = true; }
       // Shadows on phones come back in "static" form (main._frame): the sun's shadow map is drawn once per stage for
       // the world alone, so a match pays only for reading it, never for redrawing it. Kids get contact shadows instead.
       // Moved once (gfxV1) for phones that had the old "off" default stored; a player's own choice always stays.
@@ -148,6 +154,11 @@ class Game {
     const qOverride = params.get('quality');
     if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
+    if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
+    // one surfer everywhere: fill in the whole look once. A half-filled look was completed from the name of each
+    // model (home, locker, match), so the same player showed up with different faces and clothes.
+    const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
+    if (JSON.stringify(look) !== JSON.stringify(this.profile.style)) { this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
@@ -277,7 +288,9 @@ class Game {
       // orientation.lock needs in order to hold landscape (so a phone that does not rotate with the hand still
       // plays, and the portrait gate stays a hint rather than a requirement). ?nofullscreen opts out for a device
       // test that needs the URL bar visible.
-      if (!params.has('nofullscreen')) {
+      // Never inside the iOS app: it is already full screen and landscape, and WKWebView's element fullscreen throws a
+      // native view-hierarchy exception under Capacitor, which closes the app on the first tap.
+      if (!params.has('nofullscreen') && !globalThis.Capacitor?.isNativePlatform?.()) {
         const enterFs = () => {
           const el = document.documentElement;
           if (document.fullscreenElement || !el.requestFullscreen) return;
@@ -625,11 +638,12 @@ class Game {
       },
       setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('inkwave.profile', self.profile); },
       // locker look ({ hair, skin, outfit, eyes, hat, brows, … } — indices into character-style.js tables)
+      buyItem: (slot, i) => { const r = buy(self.profile, slot, i); if (r.ok) saveJSON('inkwave.profile', self.profile); return r; },
       setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('inkwave.profile', self.profile); },
       getLoadout: () => ({ weapon: self.profile.weapon || 'shooter', sub: self._subFor(self.profile.weapon), special: self._specialFor(self.profile.weapon) }),
       setLoadout: ({ weapon, sub, special }) => {
         if (weapon !== undefined) {
-          if (!WEAPONS[weapon]) return;
+          if (!WEAPONS[weapon] || !owns(self.profile, 'weapon', weapon)) return;
           self.profile.weapon = weapon;
         }
         if (sub !== undefined) self.profile.sub = SUBS[sub] ? sub : null;
@@ -1243,6 +1257,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1300,6 +1315,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
+    this.menus?.toast(`+${earn(p, won)} monedas`);
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1500,7 +1516,8 @@ class Game {
     // Static shadow mode (phones on the low preset): the shadow map holds the stage only and is redrawn just when the
     // stage or the sun changes, so the per-frame shadow pass (every caster drawn again) is gone. Kids, which move,
     // are left out of it and get contact shadows (fx/contactShadows.js).
-    const staticSh = this.touchMode && this.settings.quality === 'low' && !STATIC_SH_OFF;
+    // (the iPhone app runs medium for the web look, but keeps the cheap drawn-once stage shadows)
+    const staticSh = this.touchMode && (this.settings.quality === 'low' || (this.settings.quality === 'medium' && !!globalThis.Capacitor?.isNativePlatform?.())) && !STATIC_SH_OFF;
     this._bakeStaticShadow(sm, staticSh, !setUp && !this._skipRender);
     if (staticSh) { /* shadow map redrawn only on change (above) */ }
     else if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;

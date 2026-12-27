@@ -1,0 +1,46 @@
+# Water Rumble en Codemagic: compila, firma y sube a TestFlight. Solo arranca a mano ("Start new build").
+# No manda nada a revisión de Apple y no borra certificados.
+# Antes del primer build (una sola vez):
+#   1. App en App Store Connect con el bundle id com.heyligermedia.guerrilla (Game Center activado).
+#   2. En Codemagic › Code signing identities: el perfil App Store "guerrilla_appstore", hecho con el
+#      certificado "guerrilla_distribucion".
+workflows:
+  water-rumble-testflight:
+    name: Water Rumble a TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: AryVault-API
+    environment:
+      ios_signing:
+        certificates:
+          - guerrilla_distribucion
+        provisioning_profiles:
+          - guerrilla_appstore
+      vars:
+        BUNDLE_ID: "com.heyligermedia.guerrilla"
+      node: 24
+      xcode: latest
+    scripts:
+      - name: Dependencias y juego
+        script: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run check && python3 tools/build-dist.py && npx cap sync ios
+      - name: Preparar la firma
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: Número de compilación
+        script: sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" ios/App/App.xcodeproj/project.pbxproj
+      - name: Compilar IPA
+        script: |
+          xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App || {
+            grep -hE "error:|Provisioning profile|No signing certificate" /tmp/xcodebuild_logs/*.log | sort -u | head -60
+            exit 1
+          }
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

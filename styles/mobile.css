@@ -157,7 +157,7 @@
   .is-touchui .iw-ss__match { padding: 5px 6px; margin: 0; gap: 3px; }
   .is-touchui .iw-ss__match .iw-setrow__label { font-size: 9px; }
   .is-touchui .iw-ss__match .iw-seg__opt { padding: 6px 2px; font-size: 10.5px; }
-  .is-touchui .iw-ss__hero { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 46px; height: calc(calc(100 * var(--vh, 1vh)) - 112px); }
+  .is-touchui .iw-ss__hero { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 46px; height: auto; bottom: calc(60px + env(safe-area-inset-bottom)); }
   .is-touchui .iw-ss__blurb, .is-touchui .iw-ss__layout, .is-touchui .iw-ss__timetext, .is-touchui .iw-ss__splat, .is-touchui .iw-ss__drips { display: none; }
   .is-touchui .iw-ss__name { font-size: 24px; }
   .is-touchui .iw-ss__foot { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); gap: 8px; }

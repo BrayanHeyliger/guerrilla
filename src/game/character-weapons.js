@@ -260,6 +260,170 @@ function buildShooter() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------- pinza
+// The crab blaster (a shooter in the hands and in the rules): shell body, two pincers round the nozzle, eyes on stalks,
+// team water in a ringed tank on its back.
+function buildPinza() {
+  const P = new Parts(), I = new Parts(), T = new Parts();
+  pistolGrip(P, { T });
+  const coral = '#f0563e', belly = '#ffe8c8', gold = '#ffcc32', navy = '#1e2442', UP = new V3(0, 1, 0);
+  const ball = (p, s, col, mat = M.gloss) => { const g = new THREE.SphereGeometry(1, 16, 10); g.scale(...s); P.add(at(g, ...p), col, mat); };
+  const rod = (a, b, r0, r1, col, mat = M.gloss) => {
+    const A = new V3(...a), d = new V3(...b).sub(A), len = d.length();
+    const g = new THREE.CylinderGeometry(r1, r0, len, 10); g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); P.add(at(g, A.x, A.y, A.z), col, mat);
+  };
+  const ringZ = (p, R, r, col) => { const g = new THREE.TorusGeometry(R, r, 8, 20); P.add(at(g, ...p), col, M.gloss); };
+  ball([0, 0.072, 0.042], [0.045, 0.043, 0.098], coral);
+  ball([0, 0.058, 0.046], [0.041, 0.033, 0.088], belly, M.satin);
+  for (const z of [-0.002, 0.024, 0.05]) ball([0, 0.113, z], [0.006, 0.004, 0.006], gold);
+  // foregrip for the left hand
+  rod([0, 0.04, 0.071], [0, -0.008, 0.074], 0.012, 0.012, navy, M.rubber);
+  // nozzle
+  rod([0, 0.072, 0.12], [0, 0.072, 0.19], 0.017, 0.017, navy);
+  ringZ([0, 0.072, 0.146], 0.019, 0.0045, gold);
+  rod([0, 0.072, 0.186], [0, 0.072, 0.214], 0.0135, 0.009, gold);
+  ringZ([0, 0.072, 0.214], 0.0075, 0.0028, navy);
+  for (const sx of [-1, 1]) {
+    // pincer: arm, palm, two fingers
+    rod([sx * 0.037, 0.066, 0.092], [sx * 0.05, 0.072, 0.135], 0.009, 0.009, coral);
+    ball([sx * 0.048, 0.073, 0.152], [0.017, 0.022, 0.03], coral);
+    rod([sx * 0.048, 0.085, 0.164], [sx * 0.03, 0.09, 0.212], 0.012, 0.001, coral);
+    rod([sx * 0.048, 0.064, 0.168], [sx * 0.032, 0.056, 0.206], 0.008, 0.001, coral);
+    // eyes
+    rod([sx * 0.018, 0.102, 0.104], [sx * 0.022, 0.146, 0.116], 0.0045, 0.0045, coral);
+    ball([sx * 0.023, 0.153, 0.117], [0.0145, 0.0145, 0.0145], '#faf8f0');
+    ball([sx * 0.025, 0.154, 0.129], [0.0065, 0.0065, 0.0065], navy);
+  }
+  // tank: team water between two gold rings
+  const can = new THREE.CylinderGeometry(0.029, 0.029, 0.098, 20); can.rotateX(Math.PI / 2); I.add(at(can, 0, 0.142, 0.012));
+  for (const z of [-0.04, 0.064]) ringZ([0, 0.142, z], 0.029, 0.0065, gold);
+  rod([0, 0.168, 0.01], [0, 0.183, 0.01], 0.01, 0.01, navy);
+  return {
+    kind: 'pinza', body: P.build(), ink: I.build(),
+    parts: { trigger: part(T, TRIGGER_PIVOT) },
+    muzzle: new V3(0, 0.072, 0.222),
+    gripR: GRIP_PISTOL,
+    gripL: { pos: new V3(0, 0.02, 0.0705), handZ: new V3(0, 1, -0.12), handY: new V3(0.45, -0.05, -1) },
+    twirl: new V3(0, 0.03, 0.03),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------- beach toys
+// Six shooters in the hands and in the rules. Shapes are written as on the drawing board (+X forward, +Y side, +Z up)
+// and scaled onto the pistol grip; the team water rides in each toy's tank or belly port.
+function beachToy(kind, o, shape) {
+  const P = new Parts(), I = new Parts(), T = new Parts();
+  pistolGrip(P, { T });
+  const K = 0.08, UP = new V3(0, 1, 0);
+  const W = ([x, y, z]) => new V3(y * K, z * K + 0.072, x * K + 0.042);
+  const ball = (p, s, col, mat = M.gloss) => { const tiny = Math.max(...s) < 0.14, g = new THREE.SphereGeometry(1, tiny ? 8 : 16, tiny ? 6 : 10); g.scale(s[1] * K, s[2] * K, s[0] * K); const q = W(p); P.add(at(g, q.x, q.y, q.z), col, mat); };
+  const rod = (a, b, r0, col, r1 = r0, mat = M.gloss) => {
+    const A = W(a), d = W(b).sub(A), len = d.length();
+    const g = new THREE.CylinderGeometry(r1 * K, r0 * K, len, 10); g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); P.add(at(g, A.x, A.y, A.z), col, mat);
+  };
+  // ring round the barrel axis
+  const ring = (p, R, r, col) => { const q = W(p); P.add(at(new THREE.TorusGeometry(R * K, r * K, 8, 20), q.x, q.y, q.z), col, M.gloss); };
+  const nozzle = (x, z, grip, trim) => {
+    rod([x, 0, z], [x + 0.45, 0, z], 0.17, grip); ring([x + 0.15, 0, z], 0.19, 0.045, trim);
+    rod([x + 0.42, 0, z], [x + 0.7, 0, z], 0.14, trim, 0.09); ring([x + 0.7, 0, z], 0.075, 0.028, grip);
+  };
+  const tank = (a, b, z, r, trim, cap) => {
+    const can = new THREE.CylinderGeometry(r * K, r * K, (b - a) * K, 20); can.rotateX(Math.PI / 2); const q = W([(a + b) / 2, 0, z]); I.add(at(can, q.x, q.y, q.z));
+    for (const x of [a + 0.02, b - 0.02]) ring([x, 0, z], r * 0.93, r * 0.19, trim);
+    rod([(a + b) / 2, 0, z + r * 0.9], [(a + b) / 2, 0, z + r + 0.14], 0.11, cap);
+  };
+  const eye = (x, y, z, r, white, dark, look) => {
+    ball([x, y, z], [r, r, r], white); const d = new V3(...look).normalize().multiplyScalar(r * 0.82);
+    ball([x + d.x, y + d.y, z + d.z], [r * 0.45, r * 0.45, r * 0.45], dark);
+  };
+  const muzzleX = shape({ ball, rod, ring, nozzle, tank, eye, I, W, K });
+  return {
+    kind, body: P.build(), ink: I.build(),
+    parts: { trigger: part(T, TRIGGER_PIVOT) },
+    muzzle: W([muzzleX + 0.08, 0, o.mz || 0]),
+    gripR: GRIP_PISTOL,
+    gripL: { pos: new V3(0, 0.02, 0.0705), handZ: new V3(0, 1, -0.12), handY: new V3(0.45, -0.05, -1) },
+    twirl: new V3(0, 0.03, 0.03),
+  };
+}
+const NAVY = '#1e2442', WHITE = '#f6f4ec';
+// left-hand post, shared by all six
+const foregrip = ({ rod }, col) => rod([0.4, 0, -0.35], [0.45, 0, -1.0], 0.15, col);
+
+const buildTiburon = () => beachToy('tiburon', {}, (t) => {
+  const { ball, rod, nozzle, tank, eye } = t, b = '#3d86b8', y = '#ffcc32';
+  ball([0.1, 0, 0], [1.2, 0.52, 0.52], b); ball([0.2, 0, -0.17], [1.05, 0.47, 0.4], WHITE);
+  rod([-0.25, 0, 0.35], [-0.62, 0, 1.15], 0.34, b, 0.03); rod([-0.95, 0, 0], [-1.55, 0, 0.55], 0.2, b, 0.03); rod([-0.95, 0, 0], [-1.45, 0, -0.42], 0.16, b, 0.03);
+  for (const s of [-1, 1]) {
+    rod([0.15, s * 0.4, -0.1], [-0.35, s * 0.95, -0.35], 0.2, b, 0.02); eye(0.85, s * 0.37, 0.2, 0.13, WHITE, NAVY, [0.5, s * 0.9, 0]);
+    for (let i = 0; i < 5; i++) rod([0.72 + i * 0.11, s * (0.43 - i * 0.05), -0.07], [0.72 + i * 0.11, s * (0.45 - i * 0.05), -0.21], 0.04, WHITE, 0.003);
+  }
+  foregrip(t, NAVY); nozzle(1.15, 0, NAVY, y); tank(-0.25, 0.55, 0.66, 0.24, y, NAVY);
+  return 1.85;
+});
+const buildCoco = () => beachToy('coco', { mz: 0.05 }, (t) => {
+  const { ball, rod, nozzle, I, W, K } = t, br = '#8a5530', g = '#35a853', pk = '#ff5c8a';
+  ball([0, 0, 0.05], [0.8, 0.68, 0.68], br, M.satin);
+  for (let i = 0; i < 22; i++) { const a = i * 2.4; ball([0.558 * Math.cos(a), 0.6 * Math.sin(a * 1.7), 0.05 + 0.45 * Math.sin(a)], [0.07, 0.07, 0.07], '#6b3f22', M.satin); }
+  rod([0.6, 0, 0.05], [0.95, 0, 0.05], 0.5, '#fff1d8', 0.42);
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; rod([-0.3, 0, 0.65], [-0.3 + 0.85 * Math.cos(a), 0.75 * Math.sin(a), 0.95], 0.14, g, 0.01); }
+  rod([-0.25, 0, 0.6], [-0.55, 0, 1.35], 0.07, pk); rod([-0.55, 0, 1.35], [-0.2, 0, 1.5], 0.07, pk);
+  // team water seen through two portholes
+  for (const s of [-1, 1]) { const port = new THREE.SphereGeometry(1, 12, 8); port.scale(0.08 * K, 0.24 * K, 0.24 * K); const q = W([0, s * 0.66, 0.05]); I.add(at(port, q.x, q.y, q.z)); }
+  foregrip(t, NAVY); nozzle(0.95, 0.05, NAVY, g);
+  return 1.65;
+});
+const buildPez = () => beachToy('pez', { mz: -0.03 }, (t) => {
+  const { ball, rod, ring, nozzle, tank, eye } = t, b = '#ffb52e', y = '#ff7a45';
+  ball([0.05, 0, 0.08], [0.82, 0.74, 0.74], b); ball([0.15, 0, -0.12], [0.7, 0.66, 0.55], '#fff6e0');
+  for (let i = 0; i < 70; i += 2) {
+    const u = 1 - (2 * (i + 0.5)) / 70, a = i * 2.39996, q = Math.sqrt(1 - u * u), d = [Math.cos(a) * q, Math.sin(a) * q, u];
+    if (d[0] > 0.72 || d[2] < -0.55) continue;
+    const p = [0.05 + d[0] * 0.8, d[1] * 0.72, 0.08 + d[2] * 0.72];
+    rod(p, [p[0] + d[0] * 0.2, p[1] + d[1] * 0.2, p[2] + d[2] * 0.2], 0.06, '#ffdc70', 0.004);
+  }
+  for (const s of [-1, 1]) { eye(0.55, s * 0.45, 0.38, 0.2, WHITE, NAVY, [0.8, s * 0.55, 0]); ball([-0.1, s * 0.82, -0.02], [0.28, 0.06, 0.2], y); }
+  rod([-0.7, 0, 0.08], [-1.2, 0, 0.5], 0.22, y, 0.02); rod([-0.7, 0, 0.08], [-1.2, 0, -0.3], 0.2, y, 0.02);
+  ring([0.85, 0, -0.03], 0.2, 0.09, y); foregrip(t, NAVY); nozzle(0.82, -0.03, NAVY, y); tank(-0.4, 0.25, 0.95, 0.22, y, NAVY);
+  return 1.52;
+});
+const buildRana = () => beachToy('rana', { mz: -0.02 }, (t) => {
+  const { ball, rod, ring, nozzle, tank, eye } = t, g = '#5cc248', y = '#ffcc32';
+  ball([0.05, 0, 0], [1.0, 0.6, 0.46], g); ball([0.15, 0, -0.14], [0.88, 0.54, 0.34], '#d9f59b');
+  for (const s of [-1, 1]) {
+    ball([0.52, s * 0.3, 0.42], [0.27, 0.25, 0.25], g); eye(0.62, s * 0.33, 0.55, 0.18, WHITE, NAVY, [0.9, s * 0.4, 0.1]);
+    ball([0.82, s * 0.5, 0.03], [0.09, 0.09, 0.06], '#ff8fa8');
+    rod([-0.5, s * 0.45, -0.05], [-1.15, s * 0.72, 0.22], 0.14, g); rod([-1.15, s * 0.72, 0.22], [-0.55, s * 0.72, -0.32], 0.11, g); ball([-0.45, s * 0.72, -0.36], [0.22, 0.17, 0.07], y);
+  }
+  ring([0.98, 0, -0.02], 0.2, 0.06, '#e8495a'); foregrip(t, NAVY); nozzle(0.95, -0.02, NAVY, y); tank(-0.75, 0.15, 0.66, 0.3, y, NAVY);
+  return 1.65;
+});
+const buildCaracola = () => beachToy('caracola', { mz: 0.08 }, (t) => {
+  const { ball, rod, ring, nozzle, tank } = t, a = '#f7a8c4', b = '#fff0dc', c = '#e86fa0', tq = '#2ec4c0';
+  let x = -1.05, r = 0.14;
+  for (let i = 0; i < 7; i++) { ball([x, 0, 0.12], [r * 0.85, r, r], i % 2 ? a : b); ring([x + r * 0.55, 0, 0.12], r * 0.82, r * 0.11, c); x += r * 0.78; r *= 1.27; }
+  ring([x - 0.02, 0, 0.08], 0.34, 0.09, b);
+  for (let i = 0; i < 6; i++) { const q = (i / 6) * Math.PI * 2; rod([-0.1, 0.45 * Math.cos(q), 0.12 + 0.45 * Math.sin(q)], [-0.3, 0.78 * Math.cos(q), 0.12 + 0.78 * Math.sin(q)], 0.09, b, 0.01); }
+  foregrip(t, NAVY); nozzle(x - 0.05, 0.08, NAVY, tq); tank(-0.45, 0.25, 1.0, 0.2, tq, NAVY);
+  return x + 0.65;
+});
+const buildEstrella = () => beachToy('estrella', { mz: 0.02 }, (t) => {
+  const { ball, rod, nozzle, eye, I, W, K } = t, o = '#ff7a2f', y = '#ffd23f';
+  ball([-0.05, 0, 0.08], [0.62, 0.34, 0.62], o);
+  for (let i = 0; i < 5; i++) {
+    const q = Math.PI / 2 + (i * Math.PI * 2) / 5, dx = Math.cos(q), dz = Math.sin(q), P = (k) => [-0.05 + dx * k, 0, 0.08 + dz * k];
+    rod(P(0.35), P(1.12), 0.3, o, 0.09); ball(P(1.12), [0.1, 0.1, 0.1], o);
+    for (const k of [0.55, 0.8, 1.0]) for (const s of [-1, 1]) { const p = P(k); ball([p[0], s * (0.27 - (k - 0.55) * 0.35), p[2]], [0.055, 0.055, 0.055], y); }
+  }
+  for (const s of [-1, 1]) for (const x of [-0.2, 0.18]) eye(x, s * 0.33, 0.18, 0.13, WHITE, NAVY, [0.3, s, 0]);
+  // team water bulb on the back
+  const bulb = new THREE.SphereGeometry(0.28 * K, 16, 10); const q = W([-0.62, 0, 0.1]); I.add(at(bulb, q.x, q.y, q.z));
+  rod([0.3, 0, 0.02], [1.0, 0, 0.02], 0.22, '#2ec4c0'); foregrip(t, NAVY); nozzle(0.95, 0.02, NAVY, y);
+  return 1.65;
+});
+
 // ---------------------------------------------------------------------------------------------- roller
 function buildRoller() {
   const P = new Parts(), I = new Parts(), LED = new Parts();
@@ -1284,7 +1448,8 @@ function buildStamp() {
 
 const _cache = new Map();
 const BUILDERS = {
-  shooter: buildShooter, roller: buildRoller, charger: buildCharger, blaster: buildBlaster,
+  shooter: buildShooter, pinza: buildPinza,
+  tiburon: buildTiburon, coco: buildCoco, pez: buildPez, rana: buildRana, caracola: buildCaracola, estrella: buildEstrella, roller: buildRoller, charger: buildCharger, blaster: buildBlaster,
   dualies: buildDualies, slosher: buildSlosher, splatling: buildSplatling,
   bucket: buildBucket, spinner: buildSpinner, twins: buildTwins, brush: buildBrush,
   sp_zooka: buildZooka, sp_blower: buildBlower, sp_jetgun: buildJetgun, sp_stamp: buildStamp,

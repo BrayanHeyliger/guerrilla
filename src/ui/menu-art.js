@@ -920,17 +920,14 @@ function curveThrough(pts) {
   }
   return d;
 }
-/** Seeded wavy, drippy leading edge: [[dx (fraction of W), y (0..1)]…] with a few ink tongues pushing ahead. */
+/** Seeded gently wavy leading edge of a water sweep: [[dx (fraction of W), y (0..1)]…]. */
 export function sweepEdge(seed = 1, rows = 26) {
   const R = rng(seed * 7919 + 13);
-  const ph = [R() * TAU, R() * TAU, R() * TAU];
-  const tongues = Array.from({ length: 3 + ((R() * 3) | 0) }, () => ({ y: 0.08 + R() * 0.84, w: 0.03 + R() * 0.045, L: 0.05 + R() * 0.08 }));
+  const ph = [R() * TAU, R() * TAU];
   const pts = [];
   for (let i = 0; i <= rows; i++) {
     const y = -0.04 + (i / rows) * 1.08;
-    let x = 0.024 * Math.sin(y * 6.3 + ph[0]) + 0.014 * Math.sin(y * 14.1 + ph[1]) + 0.007 * Math.sin(y * 29 + ph[2]);
-    for (const t of tongues) { const d = (y - t.y) / t.w; x += t.L * Math.exp(-d * d * 1.5); }
-    pts.push([x, y]);
+    pts.push([0.03 * Math.sin(y * 6.3 + ph[0]) + 0.012 * Math.sin(y * 14.1 + ph[1]), y]);
   }
   return pts;
 }
@@ -942,9 +939,15 @@ export function sweepClip(edge, W, H, f, dir = 1) {
   const bx = dir > 0 ? -far : W + far;
   return `path('M${f1(bx)} ${f1(-0.04 * H - 20)}${curveThrough(pts)}L${f1(bx)} ${f1(1.04 * H + 20)}Z')`;
 }
-/** clip-path for an ink splat of radius r centred on (x, y) (arms reach ≈ 1.5 r, valleys ≈ 0.8 r). */
+/** clip-path for a water ripple of radius r centred on (x, y): a circle with a softly waving rim. */
 export function splatClip(x, y, r, seed = 3) {
-  return `path('${splatShape(x, y, Math.max(0.01, r), { seed, arms: 9, armLen: 0.5, drops: 0 }).core}')`;
+  const n = 72, ph = seed * 1.7;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU, q = Math.max(0.01, r) * (1 + 0.025 * Math.sin(9 * a + ph));
+    d += `${i ? 'L' : 'M'}${f1(x + Math.cos(a) * q)} ${f1(y + Math.sin(a) * q)}`;
+  }
+  return `path('${d}Z')`;
 }
 /** Radius a splat centred on (x, y) needs before its valleys clear every corner of a W×H box. */
 export function splatCover(x, y, W, H) {
