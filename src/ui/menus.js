@@ -1256,7 +1256,7 @@ export class Menus {
       const m = byId(st.mapId), i = maps.indexOf(m);
       nameEl.innerHTML = m.name.split(' ').map((w, wi) => `<span class="iw-ss__word">${[...w].map((ch, k) => `<span style="--i:${wi * 4 + k}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
       blurbEl.textContent = m.blurb || '';
-      counter.innerHTML = `STAGE <b>${String(i + 1).padStart(2, '0')}</b><em>/ ${String(maps.length).padStart(2, '0')}</em>`;
+      counter.textContent = (/^es/i.test(navigator.language || '') ? `MAPA ${i + 1} DE ${maps.length}` : `MAP ${i + 1} OF ${maps.length}`);
       layoutMap.innerHTML = m.thumb || mapThumb(m, i + 2);
       if (anim) { restartAnim(caption, 'is-in'); restartAnim(layoutEl, 'is-in'); restartAnim(counter, 'is-in'); }
       renderTime(false);
@@ -1305,7 +1305,7 @@ export class Menus {
     const MI = MODE_INFO[st.mode];
     const head = this._header(MI.label, { sub: boss ? `Pick a stage and the time of day · your squad of 8 vs ${BOSS_NAME}`
       : st.mode === 'zones' ? 'Pick a stage and the time of day · 4 v 4 against bots · 5:00 + overtime' : 'Pick a stage and the time of day · 4 v 4 against bots' });
-    const el = h('div', { class: 'iw-screen iw-setup iw-ss' + (boss ? ' is-boss' : '') },
+    const el = h('div', { class: 'iw-screen iw-setup iw-ss wr-mod' + (boss ? ' is-boss' : '') },
       bg, h('div', { class: 'iw-ss__scrim' }),
       head,
       h('div', { class: 'iw-ss__left' }, h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: GLYPHS.map }), 'STAGES'), listEl, matchPanel),
@@ -1343,7 +1343,7 @@ export class Menus {
       el, initial: selTicket(),
       onFocus: (f) => {
         if (f._mid && this._navFocus) select(f._mid, 'nav', f);
-        if (f._mid && listEl.classList.contains('is-many')) f.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        if (f._mid) f.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       },
       onNav: (dir) => {
         if (dir === 'tab_prev' || dir === 'tab_next') { setTime(st.mapId, dir === 'tab_prev' ? 'day' : 'dusk', 'tab'); return true; }
@@ -1845,7 +1845,8 @@ export class Menus {
       h('div', { class: 'iw-wd__head' }, h('div', null, kind, nm), h('div', { class: 'iw-wd__badges' }, cmpBadge, eqBadge)),
       blurb,
       h('div', { class: 'iw-wd__stats' }, statEls.map((s) => s.row)),
-      h('div', { class: 'iw-wd__kits' }, subChip, spChip));
+      );
+    const kitsEl = h('div', { class: 'iw-wd__kits' }, subChip, spChip);
 
     // ---- colour of the weapon on show: every weapon remembers its own (style.guns)
     const COLS = LOOK.GUN_SKINS, COL_NAMES = LOOK.GUN_SKIN_NAMES;
@@ -1864,7 +1865,7 @@ export class Menus {
         const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
         this._saveStyle(next);
         this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
-        paintSwatches();
+        paintSwatches(); paintHero();
         safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
       } });
       return b;
@@ -1875,6 +1876,12 @@ export class Menus {
 
     const wallet = this._coinsPill();
     const bar = this._buyBar(wallet);
+    // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
+    const word = h('div', { class: 'wr-mod__word' });
+    const bigImg = h('img', { class: 'wr-mod__gun', alt: '', draggable: 'false' });
+    const heroEl = h('div', { class: 'wr-mod__hero' });
+    let heroFor = null;
+    const paintHero = () => { const k = `${equipped}|${colorOf(equipped)}`; if (k !== heroFor) { heroFor = k; this._portraitInto(heroEl, { kind: 'body', size: 512, smile: true }); } };
     let entered = false;
     const render = (id) => {
       const first = shown === id && !entered;
@@ -1882,6 +1889,10 @@ export class Menus {
       const w = Ws[id], eqW = Ws[equipped];
       kind.textContent = classOf(w).toUpperCase();
       nm.textContent = w.name;
+      word.textContent = w.name.split(' ')[0].toUpperCase();
+      const big = `assets/weapons/big/${id}.webp`;
+      if (bigImg.getAttribute('src') !== big) { bigImg.setAttribute('src', big); restartAnim(bigImg, 'is-in'); }
+      paintHero();
       blurb.textContent = w.blurb || '';
       detail.classList.toggle('is-equipped', id === equipped);
       detail.classList.toggle('is-compare', id !== equipped);
@@ -1941,10 +1952,10 @@ export class Menus {
       this._portraitInto(lookAv, { kind: 'head', size: 128 });
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
-    const el = h('div', { class: 'iw-screen iw-loadout' },
-      h('div', { class: 'iw-scrim-left' }),
+    const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, heroEl,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
-      practiceBtn,
+      practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },
         h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: WEAPON_ICONS.shooter }), 'WEAPON', h('span', { class: 'iw-seclabel__count' }, `${order.indexOf(equipped) + 1} / ${n}`)),
         grid,
