@@ -6,6 +6,7 @@ import { isAppLayout } from './app.js';
 export const LOGO_URL = 'assets/logo/water-rumble-logo.svg';
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
+const GUN = '<svg viewBox="0 0 64 64"><path fill="currentColor" d="M6 24h34v-6h10v6h8v10H44l-3 6h-9l-4 16H16l4-18H6z"/><path fill="#22446a" d="M10 27h22v3H10z"/><path fill="currentColor" d="M22 10h14a4 4 0 0 1 4 4v8H20v-9a3 3 0 0 1 2-3z"/></svg>';
 
 export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
   Menus.prototype._scr_main = function () {
@@ -22,16 +23,16 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
 
     const play = btn('play', 'wr-hplay', 'mode', h('i', { class: 'wr-hplay__tri' }),
       h('span', null, h('b', null, T('PLAY', 'JUGAR')),
-        h('span', { class: 'wr-hplay__modes' }, ['Soak War', 'Zone Control', 'Tide War', 'Boss Battle'].map((m) => h('small', null, m)))));
+        h('span', { class: 'wr-hplay__modes' }, h('small', null, T('Soak War · Zone · Tide · Boss', 'Guerra de agua · Zona · Marea · Jefe final')))));
     const panel = h('nav', { class: 'wr-panel wr-glass' }, play,
-      tile('loadout', T('LOADOUT', 'ARMAS'), weaponIcon(W.model || W.kind || lo.weapon), 'loadout', 'sky'),
-      tile('locker', T('LOCKER', 'VESTIDOR'), GLYPHS.hanger, 'locker', 'aqua'),
-      tile('howto', T('HOW TO PLAY', 'CÓMO JUGAR'), GLYPHS.question, 'howto', 'sun'),
-      tile('settings', T('SETTINGS', 'AJUSTES'), GLYPHS.gear, 'settings', 'mint'),
-      app ? tile('rooms', T('ONLINE', 'ONLINE'), GLYPHS.users, 'rooms', 'coral') : null,
-      app ? tile('ranking', 'RANKING', GLYPHS.crown, 'ranking', 'sand') : null,
-      tile('credits', T('CREDITS', 'CRÉDITOS'), GLYPHS.star, 'credits', 'violet' + (app ? '' : ' wr-tile--wide')),
-      app ? tile('privacy', T('PRIVACY', 'PRIVACIDAD'), GLYPHS.check, 'privacy', 'violet') : null);
+      tile('loadout', T('Loadout', 'Armas'), GUN, 'loadout', 'sky'),
+      tile('locker', T('Locker', 'Vestidor'), GLYPHS.hanger, 'locker', 'aqua'),
+      tile('howto', T('How to play', 'Cómo jugar'), GLYPHS.question, 'howto', 'sun'),
+      tile('settings', T('Settings', 'Ajustes'), GLYPHS.gear, 'settings', 'mint'),
+      app ? tile('rooms', T('Online', 'Online'), GLYPHS.users, 'rooms', 'coral') : null,
+      app ? tile('ranking', 'Ranking', GLYPHS.crown, 'ranking', 'sand') : null,
+      tile('credits', T('Credits', 'Créditos'), GLYPHS.star, 'credits', 'violet' + (app ? '' : ' wr-tile--wide')),
+      app ? tile('privacy', T('Privacy', 'Privacidad'), GLYPHS.check, 'privacy', 'violet') : null);
 
     const avatar = h('span', { class: 'wr-pill__av' });
     this._portraitInto(avatar, { kind: 'head', size: 160 });
