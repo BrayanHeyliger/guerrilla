@@ -14,6 +14,7 @@
 //                   hit, jump, land, spawn, specials) · facial animation · dances
 //   application   → kid squash/stretch → pelvis reach solve → torso FK → stabilised head look → two-bone IK legs/arms
 //                   → face → hair spring chains → tank slosh → weapon extras
+import { makeSharkFin } from './shark-fin.js';
 import { buildToon } from './toonkid.js';
 // Every surfer is an Inkwave-grade kid now (snacks wear a costume hood); ?doodle brings back the doodle bodies for comparison
 const INK_ON = (() => { try { const q = new URLSearchParams(location.search); return !q.has('doodle') && !q.has('snackdoodle'); } catch (e) { return true; } })();
@@ -856,6 +857,7 @@ export class Character {
     const eyes = new THREE.Mesh(sh.eyes, this.mats.eye);
     pivot.add(body, ghost, dark, eyes);
     this.squid = { pivot, body, ghost, dark, eyes };
+    this.shark = makeSharkFin(this.color); this.squidRoot.add(this.shark.group);
     this.squidRoot.visible = false;
   }
 
@@ -1169,6 +1171,7 @@ export class Character {
     this.u.uTeam.value.copy(this.color);
     this.toon?.setColor(this.color);
     this.mats.fill.color.copy(this.color);
+    if (this.shark) { this.shark.mat.color.copy(this.color); this.shark.mat.emissive.copy(this.color); }
     this.mats.glow.emissive.copy(this.color);
     this.mats.glow.color.copy(this.color).multiplyScalar(0.3);
     if (this.bomb) { this.bomb.ink.material = getInkMaterial(this.color); if (this.bomb.spinInk) this.bomb.spinInk.material = getInkMaterial(this.color); }
@@ -4136,10 +4139,26 @@ export class Character {
     // blinks (squash the eyes about their centre)
     const bk = this.blinkK;
     sq.eyes.scale.set(1, Math.max(0.08, 1 - 0.92 * bk), 1); sq.eyes.position.y = 0.09 * (1 - sq.eyes.scale.y);
-    const ghost = local && this.isLocal;
+    // under the water only a shark fin shows: standing still it sinks low, moving it rides high with its foam wake
+    const diving = local && (form === 'swim' || form === 'climb');
+    const shark = this.shark;
+    shark.group.visible = diving;
+    sq.body.visible = !diving;
+    if (diving) {
+      const sv = Math.min(1, v / 7);
+      if (form === 'climb') { shark.group.position.copy(sq.pivot.position); shark.group.quaternion.copy(sq.pivot.quaternion); shark.group.rotateX(-Math.PI / 2); shark.group.scale.setScalar(1.3); }
+      else {
+        shark.group.position.set(0, 0.012 * Math.sin(t * 6), 0);
+        shark.group.rotation.set(0, this.sqYaw + 0.07 * Math.sin(t * lerp(3, 11, sv)) * sv, this.sqRoll * 0.6, 'YXZ');
+        shark.group.scale.set(1.3, 1.3 * lerp(0.6, 1, sv), 1.3);
+      }
+      shark.foam.visible = form === 'swim' && sv > 0.15;
+      shark.foam.scale.set(lerp(0.6, 1.15, sv), 1, lerp(0.6, 1.15, sv));
+    }
+    const ghost = local && this.isLocal && !diving;
     sq.ghost.visible = ghost;
     this.mats.squid.transparent = false;
-    sq.eyes.visible = !(local && !this.isLocal);
+    sq.eyes.visible = !(local && !this.isLocal) && !diving;
     sq.dark.visible = sq.eyes.visible;
     if (!this.kidForm) this._squidBlink(dt);
   }
