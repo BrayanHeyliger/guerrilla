@@ -1391,12 +1391,12 @@ export class Menus {
 
   /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
-  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false } = {}) {
+  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false, weapon = null } = {}) {
     const sc = G.game && G.game.showcase;
     if (!sc || !sc.portrait) return;
     const look = style || this._style();
     const [a] = this._accent();
-    safeCall(() => sc.portrait({ style: look, color: a, kind, size, smile, weapon: this._loadout().weapon }, (cv) => {
+    safeCall(() => sc.portrait({ style: look, color: a, kind, size, smile, weapon: weapon || this._loadout().weapon }, (cv) => {
       if (!cv || !host.isConnected) return;
       const img = h('span', { class: 'iw-portrait' });
       img.appendChild(cv);
@@ -1865,7 +1865,7 @@ export class Menus {
         const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
         this._saveStyle(next);
         this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
-        paintSwatches(); paintHero();
+        paintSwatches(); paintGun(shown);
         safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
       } });
       return b;
@@ -1880,8 +1880,19 @@ export class Menus {
     const word = h('div', { class: 'wr-mod__word' });
     const bigImg = h('img', { class: 'wr-mod__gun', alt: '', draggable: 'false' });
     const heroEl = h('div', { class: 'wr-mod__hero' });
-    let heroFor = null;
-    const paintHero = () => { const k = `${equipped}|${colorOf(equipped)}`; if (k !== heroFor) { heroFor = k; this._portraitInto(heroEl, { kind: 'body', size: 512, smile: true }); } };
+    // the surfer in that column is the live 3D one (showcase). The big gun: the studio render, or for a picked colour
+    // a picture taken in-engine with that colour
+    const gunTint = h('div', { class: 'wr-mod__gun wr-mod__gun--tint' });
+    let tintFor = null;
+    const paintGun = (id) => {
+      const skin = colorOf(id), key = `${id}|${skin}`;
+      if (key === tintFor) return;
+      tintFor = key;
+      bigImg.style.visibility = skin ? 'hidden' : '';
+      gunTint.replaceChildren();
+      gunTint.hidden = !skin;
+      if (skin) this._portraitInto(gunTint, { kind: 'gun', size: 512, weapon: id });
+    };
     let entered = false;
     const render = (id) => {
       const first = shown === id && !entered;
@@ -1892,7 +1903,7 @@ export class Menus {
       word.textContent = w.name.split(' ')[0].toUpperCase();
       const big = `assets/weapons/big/${id}.webp`;
       if (bigImg.getAttribute('src') !== big) { bigImg.setAttribute('src', big); restartAnim(bigImg, 'is-in'); }
-      paintHero();
+      paintGun(id);
       blurb.textContent = w.blurb || '';
       detail.classList.toggle('is-equipped', id === equipped);
       detail.classList.toggle('is-compare', id !== equipped);
@@ -1953,7 +1964,7 @@ export class Menus {
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
     const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, heroEl,
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, gunTint, heroEl,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
       practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },
