@@ -243,6 +243,32 @@ const fnv = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) 
 const tagTitle = (name) => { const x = fnv(String(name || '').toLowerCase()); return `${TITLE_ADJ[x % TITLE_ADJ.length]} ${TITLE_NOUN[(x >>> 8) % TITLE_NOUN.length]}`; };
 const tagNum = (name) => '#' + String(1000 + (fnv('#' + String(name || '')) % 9000));
 
+// pause screen artwork: our own drawings (water frame, drops, wave handle, card and stat icons)
+const PZ_DROP = (x, y, s, r) => `<path transform="translate(${x} ${y}) rotate(${r}) scale(${s})" d="M0-10C4-4 6-1 6 3a6 6 0 1 1-12 0C-6-1-4-4 0-10Z"/>`;
+const PZ_FRAME = `<svg viewBox="0 0 926 428" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="pzw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1c7fb8" stop-opacity=".75"/><stop offset=".5" stop-color="#0c4a7a" stop-opacity=".45"/><stop offset="1" stop-color="#2496c8" stop-opacity=".7"/></linearGradient></defs>
+<g fill="url(#pzw)" stroke="#8fe0ff" stroke-opacity=".5" stroke-width="1">
+<path d="M0 0H58C42 16 20 14 18 42C16 66 36 74 24 100C14 122 4 118 7 150C9 176 20 186 12 214C6 238 0 240 0 262Z"/>
+<path d="M0 262C14 278 6 298 16 320C28 346 12 366 26 388C40 408 70 402 96 428H0Z"/>
+<path d="M600 0C618 14 640 8 668 14C690 19 700 6 726 0Z"/>
+<path d="M926 0H838C858 22 894 14 898 44C901 68 876 80 892 106C906 130 922 120 916 154C912 182 892 196 904 226C914 250 926 252 926 270Z"/>
+<path d="M926 270C910 292 922 312 902 332C882 352 900 372 872 390C846 406 820 392 790 428H926Z"/>
+</g>
+<g fill="none" stroke="#c9f2ff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"><path d="M9 40C6 66 24 80 13 104"/><path d="M5 300C12 330 4 352 14 374"/><path d="M915 40C912 72 892 82 903 108"/><path d="M918 300C902 326 912 346 890 366"/><path d="M820 418C838 404 858 406 874 398"/></g>
+<g fill="#8fdcff" fill-opacity=".75">${PZ_DROP(34, 62, .7, 25)}${PZ_DROP(28, 236, .45, -20)}${PZ_DROP(44, 372, .6, 30)}${PZ_DROP(884, 66, .7, -30)}${PZ_DROP(876, 214, .5, 20)}${PZ_DROP(858, 368, .8, -25)}${PZ_DROP(646, 24, .4, 10)}</g></svg>`;
+const PZ_SPLASH = `<svg viewBox="-20 -20 40 40" fill="#6fd4ff">${PZ_DROP(3, -7, 1, 42)}${PZ_DROP(-6, 6, .8, 75)}${PZ_DROP(9, 8, .55, 100)}</svg>`;
+const PZ_WAVE = `<svg viewBox="0 0 52 36"><path d="M2 34C16 32 14 6 32 4c10-1 17 6 16 14-4-6-13-7-15 0-2 8 8 12 18 16Z" fill="#35b6f0" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 30c4-9 7-18 17-21" fill="none" stroke="#bdeeff" stroke-width="2.6" stroke-linecap="round"/><circle cx="45" cy="6" r="2.4" fill="#fff"/><circle cx="50" cy="13" r="1.5" fill="#fff"/></svg>`;
+const PZ_ICON = {
+  settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 5h18M3 12h18M3 19h18"/><g fill="#22344f"><circle cx="15" cy="5" r="2.6"/><circle cx="8" cy="12" r="2.6"/><circle cx="14" cy="19" r="2.6"/></g></svg>`,
+  howto: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 9.5 0 0 1 0 19c-1.500 0-2.900-.300-4.100-.800L3 22l1.300-4.400A9.200 9.200 0 0 1 2 11.500 10 9.500 0 0 1 12 2Z"/><path fill="none" stroke="#22344f" stroke-width="2.4" stroke-linecap="round" d="M9.200 9a2.800 2.800 0 1 1 4 2.500c-.900.500-1.200 1-1.200 1.900"/><circle cx="12" cy="16.800" r="1.4" fill="#22344f"/></svg>`,
+  quit: `<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 2h9a2 2 0 0 1 2 2v4.500h-3v3H7.500v1H12v3h3V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M10 12h11m-3.500-3.500L21 12l-3.500 3.500"/></svg>`,
+  island: `<svg viewBox="0 0 16 16"><path fill="#e8c16a" d="M1 14c2-3 12-3 14 0Z"/><path fill="none" stroke="#a9764a" stroke-width="1.5" d="M8 12C8 9 8.500 7 9.500 5"/><path fill="#43c06a" d="M9.500 5C7 2.500 4 3.500 3 6c2-1 4-1 6.500-1C10 2 12.500 1 15 3c-2 0-4 .500-5.500 2 2 0 4 1 4.500 3-1.500-1.500-3-2.500-4.500-3Z"/></svg>`,
+  turf: `<svg viewBox="0 0 24 24"><path fill="#8a5a34" d="M2 11l10 5 10-5v4l-10 6-10-6Z"/><path fill="#5cc95a" d="M12 5l10 6-10 5-10-5Z"/><path stroke="#9be6ff" stroke-width="1.8" stroke-linecap="round" d="M8 5l-1-2m5 1V1m4 4l1-2"/></svg>`,
+  soaks: `<svg viewBox="0 0 24 24" fill="#45bff5"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="3.500" r="2.2"/><circle cx="20" cy="8" r="2"/><circle cx="19" cy="18" r="2.4"/><circle cx="10" cy="21" r="1.8"/><circle cx="3.500" cy="15" r="2.2"/><circle cx="5" cy="6" r="1.7"/></svg>`,
+  soaked: `<svg viewBox="0 0 24 24"><path stroke="#ff5d6c" stroke-width="2" stroke-linecap="round" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3m0-16-3 3M7 17l-3 3"/><path fill="#fff" d="M12 6.500C14.500 10 16 12 16 14a4 4 0 0 1-8 0c0-2 1.500-4 4-7.500Z"/></svg>`,
+  special: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#ffd36b" stroke-width="2.4"/><path fill="#ffd36b" d="M13.500 5 7 13.500h4L10.500 19 17 10.500h-4Z"/></svg>`,
+};
+
 export class Menus {
   constructor(rootEl, api = {}) {
     this.root = rootEl || document.body;
@@ -1363,12 +1389,12 @@ export class Menus {
 
   /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
-  _portraitInto(host, { kind = 'head', size = 128, style = null } = {}) {
+  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false } = {}) {
     const sc = G.game && G.game.showcase;
     if (!sc || !sc.portrait) return;
     const look = style || this._style();
     const [a] = this._accent();
-    safeCall(() => sc.portrait({ style: look, color: a, kind, size, weapon: this._loadout().weapon }, (cv) => {
+    safeCall(() => sc.portrait({ style: look, color: a, kind, size, smile, weapon: this._loadout().weapon }, (cv) => {
       if (!cv || !host.isConnected) return;
       const img = h('span', { class: 'iw-portrait' });
       img.appendChild(cv);
@@ -3780,8 +3806,8 @@ export class Menus {
     // console-style pause: what's happening on the left, your kid on the right, a row of cards underneath
     const cards = items.map((it, i) => {
       const card = h('button', { class: `iw-pz__card iw-pz__card--${it.id} iw-in iw-in--up` },
-        h('i', { class: 'iw-pz__ico', html: it.icon }),
-        h('span', { class: 'iw-pz__lbl' }, h('b', null, it.label), i === 0 ? h('small', null, 'Back to the action') : null));
+        h('i', { class: 'iw-pz__ico', html: PZ_ICON[it.id] || it.icon }),
+        h('span', { class: 'iw-pz__lbl' }, h('b', null, it.label), i === 0 ? h('small', null, 'Return to the match') : null));
       this._bind(card, { id: it.id, accept: (src) => { if (it.sound !== null) this._sfx('ui_click'); it.accept(src); } });
       return card;
     });
@@ -3795,16 +3821,16 @@ export class Menus {
     const names = [0, 1].map((t) => snap.names[t] || TEAM_NAMES[t]);
     const teamTag = (t) => { const num = h('em'); return { num, el: h('span', { class: `iw-pz__team iw-pz__team--${t ? 'b' : 'a'}` }, h('span', null, names[t]), num) }; };
     const ta = teamTag(0), tb = teamTag(1);
-    const knob = h('i', { class: 'iw-pz__knob' });
+    const knob = h('i', { class: 'iw-pz__knob', html: PZ_WAVE });
     const score = snap.tide != null || zoneMode
       ? h('div', { class: 'iw-pz__score' + (snap.tide != null ? ' is-tide' : '') }, snap.tide != null ? h('div', { class: 'iw-pz__bar' }, knob) : null, h('div', { class: 'iw-pz__teams' }, ta.el, tb.el))
       : null;
 
-    const stat = (label) => { const b = h('b'); return { b, el: h('span', { class: 'iw-pz__stat' }, b, h('small', null, label)) }; };
-    const sTurf = stat('Ground'), sSplat = stat('Soaks'), sDeath = stat('Soaked you'), sSp = stat('Special');
+    const stat = (kind, label) => { const b = h('b'); return { b, el: h('span', { class: `iw-pz__stat iw-pz__stat--${kind}` }, b, h('small', null, label), h('i', { html: PZ_ICON[kind] })) }; };
+    const sTurf = stat('turf', 'Ground'), sSplat = stat('soaks', 'Soaks'), sDeath = stat('soaked', 'Soaked you'), sSp = stat('special', 'Special');
 
     const hero = h('div', { class: 'iw-pz__hero iw-in iw-in--right' });
-    this._portraitInto(hero, { kind: 'body', size: 512 });
+    this._portraitInto(hero, { kind: 'body', size: 512, smile: true });
 
     const refresh = (s) => {
       const ot = !!(zoneMode && s.zones && s.zones.overtime);
@@ -3821,11 +3847,14 @@ export class Menus {
 
     const el = h('div', { class: 'iw-screen iw-pz' },
       h('div', { class: 'iw-pz__dim' }),
+      h('div', { class: 'iw-pz__frame', html: PZ_FRAME }),
       hero,
       h('div', { class: 'iw-pz__info iw-in iw-in--left' },
-        h('div', { class: 'iw-pz__eyebrow' }, online ? 'Match still on' : 'Paused'),
-        h('h1', null, MODE_INFO[modeOf(snap.mode)].name),
-        h('div', { class: 'iw-pz__sub' }, [snap.map, diff && `${diff.name} bots`].filter(Boolean).join(' · ')),
+        h('div', { class: 'iw-pz__eyebrow' }, h('i'), h('span', null, online ? 'Match still on' : 'Paused')),
+        h('div', { class: 'iw-pz__title' }, h('i', { class: 'is-l', html: PZ_SPLASH }), h('h1', null, MODE_INFO[modeOf(snap.mode)].name), h('i', { class: 'is-r', html: PZ_SPLASH })),
+        h('div', { class: 'iw-pz__sub' },
+          snap.map ? h('span', null, h('i', { html: PZ_ICON.island }), h('span', null, snap.map)) : null,
+          diff ? h('span', null, h('i', { html: GLYPHS.bot }), h('span', null, `${diff.name} bots`)) : null),
         h('div', { class: 'iw-pz__time' }, clockNum, clockLbl),
         score,
         h('div', { class: 'iw-pz__stats' }, sTurf.el, sSplat.el, sDeath.el, sSp.el)),

@@ -400,6 +400,7 @@ const X_SOFTSMILE = [-0.05, 0.18, -0.06, 0.45, 0.1, 0.06, 0, 0.22];    // at the
 const X_HUP = [-0.3, 0.3, 0.06, 0.1, 0.06, 0.3, 0, 0.1];               // jump: "hup!"
 const X_EFFORTP = [-0.5, -0.2, -0.12, -0.3, 0.2, 0.2, 0, 0.4];         // heave / release: clenched effort
 const X_SIGH = [0.3, 0.1, -0.35, -0.2, -0.1, 0.22, 0, 0];              // deep breath out
+const X_BEAM = [0.05, 0.4, -0.08, 1.15, 0.2, 0.5, 0, 0.2];         // portraits: a big open smile
 const E_GLOAT = [0.55, 0, 0.2], E_HMM = [0, 0.45, 0], E_BLUSH = [0, 0, 0.45];   // extras: [sneer, pucker, blush]
 const XCH = [BROW, BROWY, EYE, MCURVE, MWIDTH, MOPEN, MTILT, SQUINT];
 // attention kinds (menus): the viewer (camera), a neighbour kid, an idle glance
@@ -3072,6 +3073,8 @@ export class Character {
     for (const m of this.mx) { const r = m.t > m.a + m.h + m.d ? -1 : m.w * m.w; if (r < bw) { bw = r; best = m; } }
     best.X = X; best.w = w; best.t = 0; best.a = a; best.h = h; best.d = d; best.bras = bras; best.E = E;
   }
+  /** Hold a big smile for a few seconds (menu portraits). */
+  smile() { this._mxPlay(X_BEAM, 1, 0.05, 9, 1, 0, E_BLUSH); }
   _mxTick(P, dt) {
     for (const m of this.mx) {
       if (!m.X) continue;

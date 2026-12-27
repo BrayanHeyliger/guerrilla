@@ -2961,7 +2961,7 @@ export class Showcase {
   // compiled, and portraits match the pedestal look), rendered into a small MSAA HDR target, tone mapped + sRGB encoded
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
-    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '',
+    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '',
       ...Object.keys(req.style || {}).sort().map((k) => `${k}:${req.style[k]}`)].join('|');
     const hit = this._pcache.get(key);
     if (hit) {
@@ -3058,7 +3058,8 @@ export class Showcase {
     if (idle) { this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout'); this._setColor(col); }
     const c = new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
     const a = this._anim();
-    c.setDance(kind === 'body' ? 'lobby_pose' : 'menu_idle');
+    c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
+    if (req.smile) c.smile?.();
     this.scene.add(c.root);
     for (let i = 0; i < 14; i++) { a.time = i / 30; c.update(1 / 30, a); }
     // framing

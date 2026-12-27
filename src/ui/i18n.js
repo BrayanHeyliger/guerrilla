@@ -5,6 +5,7 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+Return to the match|Volver a la partida
 remaining|restante
 Back to the action|Volver a la acción
 Soaked you|Te mojaron
