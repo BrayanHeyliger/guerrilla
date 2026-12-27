@@ -167,3 +167,8 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
 .iw-wd.is-coloring .iw-wd__blurb, .iw-wd.is-coloring .iw-wd__stats, .iw-wd.is-coloring .iw-wd__kits { display: none; }
 .is-touchui .iw-wcolor { min-height: 32px; font-size: 14px; }
 .is-touchui .iw-wsw i { width: 24px; height: 24px; }
+
+/* How to play: Tide War / Boss Battle cards use the mode's own icon */
+.iw-rule__art.is-glyph { display: flex; align-items: center; justify-content: center; }
+.iw-rule__art.is-glyph svg { width: 44%; height: 70%; }
+.is-touchui .iw-howto__modes .iw-seg__opt { font-size: 10px; line-height: 1.15; }

@@ -1,5 +1,8 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { initJuice } from './game/juice.js';
+import { installSpanish } from './ui/i18n.js';
+
+installSpanish();   // Spanish phones: every UI text, including the loading screen and the in-match HUD
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
 import { initShop, earn, owns, buy } from './game/shop.js';

@@ -2262,8 +2262,21 @@ export class Menus {
       ['rotate', 'Zones rotate', 'Every 30–60 s the live zone swaps between the centre and a side zone: 1 point per 2 s on your half, per ½ s on theirs.'],
       ['penalty', 'Don’t lose it', 'If they take the zone from you, ¾ of what you counted since you took it becomes a penalty: your count won’t move until you count it off.'],
     ];
-    const card = ([art, title, text], i, zones) => h('div', { class: 'iw-rule iw-in iw-in--pop', style: { '--tilt': `${[-1.2, 1, 0.8, -1][i]}deg` } },
-      h('div', { class: 'iw-rule__art' + (zones ? ' is-zone' : ''), html: zones ? ZONE_RULE_ART[art] : RULE_ART[art] }),
+    const tideRules = [
+      ['tide', 'Push the wave', 'Shoot water into the giant wave from your side to push it toward their castle.'],
+      ['tide', 'Flood their castle', 'Get the wave all the way to the rival sand castle and you win right away.'],
+      ['tide', 'Three minutes', 'At time up, the team with the wave closer to the rival castle wins.'],
+      ['tide', 'Push together', 'The more water hits the wave, the harder it moves. Cover your teammates while they push.'],
+    ];
+    const bossRules = [
+      ['boss', 'Squad of 8', 'Your whole squad against HULLBREAKER, a giant crab in a rusty container.'],
+      ['boss', 'Hit the weak points', 'Its glowing eyes, and the belly once the shell cracks, take far more damage.'],
+      ['boss', 'Three phases', 'As it loses health it roars, gets nastier and sends crablets. Pop them fast.'],
+      ['boss', 'Beat the clock', 'Sink it before time runs out, or it gets away.'],
+    ];
+    const RULES = { turf: rules, zones: zoneRules, tide: tideRules, boss: bossRules };
+    const card = ([art, title, text], i, mode) => h('div', { class: 'iw-rule iw-in iw-in--pop', style: { '--tilt': `${[-1.2, 1, 0.8, -1][i]}deg` } },
+      h('div', { class: 'iw-rule__art' + (mode === 'zones' ? ' is-zone' : mode === 'turf' ? '' : ' is-glyph'), html: mode === 'zones' ? ZONE_RULE_ART[art] : mode === 'turf' ? RULE_ART[art] : MODE_INFO[mode].icon }),
       h('div', { class: 'iw-rule__num' }, String(i + 1)),
       h('div', { class: 'iw-rule__title' }, title),
       h('p', { class: 'iw-rule__text' }, text));
@@ -2271,18 +2284,18 @@ export class Menus {
       h('div', { class: 'iw-hnote' }, h('i', { html: GLYPHS.bolt }), h('span', null, h('b', null, 'Specials charge fast'), ' while the other team holds the zone — use them to break in.')),
       h('div', { class: 'iw-hnote' }, h('i', { html: GLYPHS.clock }), h('span', null, h('b', null, 'Overtime:'), ' at time up, the team behind plays on while it holds the zone.')));
     const m0 = G.match && !G.match.attract && !G.match.practice ? G.match.mode : this._settings().lastMode;
-    let rulesMode = m0 === 'zones' ? 'zones' : 'turf';   // (the rules cards cover the two battle modes)
+    let rulesMode = RULES[m0] ? m0 : 'turf';
     const rulesEl = h('div', { class: 'iw-howto__rules' });
     const notesSlot = h('div', { class: 'iw-howto__noteslot' });
     const renderRules = (anim) => {
       const zones = rulesMode === 'zones';
-      rulesEl.replaceChildren(...(zones ? zoneRules : rules).map((r, i) => card(r, i, zones)));
+      rulesEl.replaceChildren(...RULES[rulesMode].map((r, i) => card(r, i, rulesMode)));
       notesSlot.replaceChildren(...(zones ? [zoneNotes()] : []));
       if (headSub) headSub.textContent = `${MODE_INFO[rulesMode].name} in 30 seconds`;
       if (anim) restartAnim(rulesEl, 'is-swap');
     };
-    const rOpts = BATTLE_MODES.map((mi) => [mi.id, h('span', { class: 'iw-segico' }, h('i', { html: mi.icon }), mi.label)]);
-    const rSeg = this._seg(rOpts, rulesMode, (v) => { rulesMode = v === 'zones' ? 'zones' : 'turf'; renderRules(true); });
+    const rOpts = [...BATTLE_MODES, MODE_INFO.tide, MODE_INFO.boss].map((mi) => [mi.id, h('span', { class: 'iw-segico' }, h('i', { html: mi.icon }), mi.label)]);
+    const rSeg = this._seg(rOpts, rulesMode, (v) => { rulesMode = RULES[v] ? v : 'turf'; renderRules(true); });
     const rulesRow = h('div', { class: 'iw-ctl-switch iw-howto__modes iw-in' }, rSeg.el);
     this._bind(rulesRow, { id: 'rules', type: 'row', adjust: rSeg.adjust, accept: rSeg.cycle });
     let headSub = null;
