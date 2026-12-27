@@ -502,3 +502,12 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
 .wr-guide__item b { font: 800 max(11px, calc(var(--g) * 3)) / 1.15 'Rubik', sans-serif; }
 .wr-guide__item span { font: 500 max(10px, calc(var(--g) * 2.4)) / 1.25 'Rubik', sans-serif; color: #b9dcf7; }
 .wr-guide__next { min-height: 40px; padding: 0 calc(var(--g) * 8); border: 0; border-radius: 999px; background: #fff; color: #081e42; font: 900 max(14px, calc(var(--g) * 4)) 'Rubik', sans-serif; cursor: pointer; }
+/* fixes seen on the published build */
+@media (orientation: landscape) {
+  .iw-loadout.wr-mod .iw-wd { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .iw-loadout.wr-mod .iw-wd__name { font-size: calc(var(--m) * 7); white-space: normal; overflow: visible; line-height: 1.02; max-width: calc(var(--m) * 56); }
+  .iw-loadout.wr-mod .iw-wgrid .iw-wcard__icon img { height: calc(var(--m) * 11.5); }
+  .iw-ss.wr-mod .iw-ss__match .iw-setrow.is-locked .iw-lenlock { height: calc(var(--m) * 7.4); min-height: 32px; width: calc(var(--m) * 28); box-sizing: border-box; justify-content: center; gap: .4em; padding: 0 calc(var(--m) * 1); white-space: nowrap; overflow: hidden; font-size: calc(var(--m) * 2.2); }
+  .iw-ss.wr-mod .iw-ss__match .iw-lenlock b { font-size: calc(var(--m) * 2.8); }
+  .iw-ss.wr-mod .iw-ss__match .iw-lenlock em { display: none; }
+}
