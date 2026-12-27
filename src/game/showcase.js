@@ -70,23 +70,50 @@ function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
   m.position.set(x, (y0 + y1) / 2, z); m.receiveShadow = true; m.visible = false;
   return m;
 }
-function woodStand(R) {
-  const side = flat('#8a5a33'), top = flat('#c9955f'), ring = flat('#35c6ff', { emissive: '#18a8ff', emissiveIntensity: 0.9 });
-  const out = [disc(R * 1.1, R * 1.1, -0.34, -0.05, side), disc(R * 1.12, R * 1.12, -0.09, -0.04, top), disc(R * 0.98, R * 0.98, -0.05, PED.ink, top), disc(R * 0.88, R * 1.06, -1.4, -0.34, side)];
-  // a barrel on the beach: plank seams, a painted wave band, a rope, a lifebuoy and a ring of splashing water
-  const ringMesh = (r, tube, y, mat, arc = Math.PI * 2, turn = 0) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48, arc), mat);
-    m.rotation.set(Math.PI / 2, 0, turn); m.position.y = y; m.visible = false; return m;
-  };
-  const dark = flat('#6b4122'), wave = flat('#2f9fd6'), foam = flat('#eafaff'), rope = flat('#d8b57a'), red = flat('#e8473f'), white = flat('#f6f2ea');
-  out.push(ringMesh(R * 0.64, 0.006, PED.ink, dark), ringMesh(R * 0.34, 0.006, PED.ink, dark), ringMesh(R * 1.115, 0.045, -0.23, wave), ringMesh(R * 1.12, 0.014, -0.185, foam), ringMesh(R * 1.12, 0.036, -0.34, rope), ringMesh(R * 1.12, 0.022, -0.405, rope));
-  for (let k = 0; k < 18; k++) {
-    const a = (k / 18) * Math.PI * 2, drop = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.02 * ((k * 7) % 3), 8, 6), foam);
-    drop.position.set(Math.sin(a) * R * (1.2 + 0.05 * ((k * 5) % 3)), -0.36 + 0.07 * ((k * 11) % 4), Math.cos(a) * R * 1.22); drop.visible = false; out.push(drop);
+// Sand piled round the foot of the barrel: painted colours (it has to match the beach picture behind it, not the studio
+// lights), a shaded ring where the wood goes in, and a rim that fades into the picture.
+function sandMound(R) {
+  const rings = [[0.99, -0.34, 0.55, 1], [1.07, -0.355, 0.74, 1], [1.18, -0.385, 1.12, 1], [1.32, -0.43, 1.18, 1], [1.48, -0.475, 1.02, 1], [1.62, -0.495, 0.9, 0.6], [1.82, -0.5, 0.96, 0]];
+  const N = 96, pos = [], col = [], idx = [], c = new THREE.Color(), sand = new THREE.Color('#dcb570');
+  const rnd = (i, j) => Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+  rings.forEach(([r, y, shade, alpha], j) => {
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, lump = 0.55 * Math.sin(a * 3 + 1) + 0.3 * Math.sin(a * 7 + 2) + 0.15 * Math.sin(a * 13);
+      const rr = R * r * (1 + (j > 1 ? 0.07 * lump : 0.008 * lump)), yy = y + (j < 5 ? 0.028 * lump : 0.006 * lump);
+      pos.push(Math.sin(a) * rr, yy, Math.cos(a) * rr);
+      c.copy(sand).multiplyScalar(shade * (1 + (rnd(i, j) - 0.5) * 0.12 + 0.05 * Math.sin(a - 0.8)));
+      col.push(c.r, c.g, c.b, alpha);
+    }
+  });
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < N; i++) {
+    const a = j * N + i, b = j * N + ((i + 1) % N);
+    idx.push(a, a + N, b, b, a + N, b + N);
   }
-  for (let k = 0; k < 4; k++) {   // the lifebuoy hangs on the front, a little to the right
-    const q = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.052, 10, 14, Math.PI / 2), k % 2 ? white : red);
-    q.rotation.set(0, 0.55, k * Math.PI / 2 + 0.6); q.position.set(Math.sin(0.55) * R * 1.19, -0.3, Math.cos(0.55) * R * 1.19); q.visible = false; out.push(q);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }));
+  m.visible = false;
+  return m;
+}
+function woodStand(R) {
+  const side = flat('#8a5a33'), top = flat('#c9955f'), dark = flat('#6b4122'), wave = flat('#2f9fd6'), foam = flat('#eafaff'), rope = flat('#d8b57a'), red = flat('#e8473f'), white = flat('#f6f2ea'), shell = flat('#f3dcc0');
+  // a barrel planted in the beach: all of it above y = -0.45, so it is whole on every screen
+  const out = [disc(R * 1.1, R * 1.1, -0.2, -0.05, side), disc(R * 1.01, R * 1.1, -0.5, -0.2, side), disc(R * 1.12, R * 1.12, -0.09, -0.04, top), disc(R * 0.98, R * 0.98, -0.05, PED.ink, top)];
+  const ringMesh = (r, tube, y, mat) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48), mat);
+    m.rotation.x = Math.PI / 2; m.position.y = y; m.visible = false; return m;
+  };
+  out.push(ringMesh(R * 0.64, 0.006, PED.ink, dark), ringMesh(R * 0.34, 0.006, PED.ink, dark), ringMesh(R * 1.11, 0.032, -0.14, wave), ringMesh(R * 1.115, 0.01, -0.108, foam), ringMesh(R * 1.11, 0.026, -0.23, rope), ringMesh(R * 1.09, 0.018, -0.285, dark));
+  out.push(sandMound(R));
+  for (const [a, r, s] of [[-0.95, 1.38, 0.04], [-0.35, 1.52, 0.026], [1.35, 1.36, 0.034], [-1.5, 1.3, 0.024]]) {   // shells
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 6), shell);
+    m.scale.set(1.3, 0.45, 1); m.position.set(Math.sin(a) * R * r, -0.45, Math.cos(a) * R * r); m.visible = false; out.push(m);
+  }
+  for (let k = 0; k < 4; k++) {   // the lifebuoy leans on the front, its foot in the sand
+    const q = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 10, 14, Math.PI / 2), k % 2 ? white : red);
+    q.rotation.set(-0.22, 0.55, k * Math.PI / 2 + 0.6, 'YXZ'); q.position.set(Math.sin(0.55) * R * 1.2, -0.23, Math.cos(0.55) * R * 1.24); q.visible = false; out.push(q);
   }
   return out;
 }
@@ -1118,8 +1145,9 @@ export class Showcase {
     const group = new THREE.Group();
     const parts = this._sunsetDrum(PED.R, PED);
     group.add(...parts);
-    const stands = { loadout: parts, home: woodStand(PED.R), locker: sandCastle(PED.R) };
-    group.add(...stands.home, ...stands.locker);
+    for (const m of parts) m.visible = false;   // the old drum: the loadout now stands on the barrel
+    const stands = { loadout: woodStand(PED.R), home: woodStand(PED.R), locker: sandCastle(PED.R) };
+    group.add(...stands.loadout, ...stands.home, ...stands.locker);
     group.visible = false;
     this.scene.add(group);
     return { group, parts, stands };
@@ -2898,7 +2926,7 @@ export class Showcase {
     if (mode === 'home') {
       // whole kid and stand, right of the menu panel, feet about four fifths down the screen
       const hf = 25, k = (0.56 * H) / CHAR_H, e = eOut3(t / 1.45);
-      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.82 * H - LOAD_FOCUS_Y * k; o.roll = 0;
+      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.75 * H - LOAD_FOCUS_Y * k; o.roll = 0;
       o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.09;
       return o;
     }
