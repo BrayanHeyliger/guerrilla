@@ -103,12 +103,12 @@ export function installShop(Menus, { h, GLYPHS, weaponIcon }) {
         const b = this._btn({ id: 'shoptab-' + id, label, cls: 'wr-pill' + (id === tab ? ' is-on' : ''), accept: () => { tab = this._shopTab = id; chips.forEach((c) => c.classList.toggle('is-on', c === b)); fill(); } });
         return b;
       });
-      const back = this._btn({ id: 'back', label: 'VOLVER', cls: 'wr-pill', accept: () => this._back() });
+      const back = this._btn({ id: 'back', label: '‹ VOLVER', cls: 'wr-pill wr-back', accept: () => this._back() });
       const top = h('div', { class: 'wr-top' }, coins, back);
       const card = h('div', { class: 'wr-card' }, h('div', { class: 'wr-head' }, h('h2', null, 'TIENDA'), h('div', { class: 'wr-chips' }, chips)), grid,
         h('p', null, 'Ganas monedas jugando. Sin dinero real.'));
       const el = h('div', { class: 'iw-screen wr-app wr-sub wr-shop' }, isAppLayout() ? this._appShell('shop', top, card) : [top, card]);
-      return { el, wrap: true, initial: back, afterMount: fill, destroy: () => { cancel(); if (sc && !['main', 'loadout', 'locker', 'shop'].includes(this.current)) sc.hide?.(); } };
+      return { el, wrap: true, initial: back, onBack: () => { this._sfx('ui_back'); this.show('main', { back: true }); }, afterMount: fill, destroy: () => { cancel(); if (sc && !['main', 'loadout', 'locker', 'shop'].includes(this.current)) sc.hide?.(); } };
     },
   });
 }
