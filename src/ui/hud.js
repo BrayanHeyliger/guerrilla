@@ -149,6 +149,7 @@ export class HUD {
     colorVars(el, 'self', '#ff8a14');
     colorVars(el, 'enemy', '#2f5bff');
 
+    this.water = h('div', { class: 'iw-hud__water' });
     this.vig = h('div', { class: 'iw-hud__vig' });
     this.canvas = h('canvas', { class: 'iw-hud__smear' });
     this.ctx = this.canvas.getContext('2d');
@@ -311,7 +312,7 @@ export class HUD {
     this.callouts = h('div', { class: 'iw-callouts' });
     this.zcalls = h('div', { class: 'iw-zcalls' });
 
-    el.append(this.vig, this.canvas, this.dmLayer, this.markerLayer, this.cheerLayer, this.ddLayer, this.top, this.sp, this.subBadge, this.turfEl, this.feedEl, this.xh,
+    el.append(this.water, this.vig, this.canvas, this.dmLayer, this.markerLayer, this.cheerLayer, this.ddLayer, this.top, this.sp, this.subBadge, this.turfEl, this.feedEl, this.xh,
       this.kcards, this.callouts, this.zcalls, this.promptEl, this.mapDim, this.map, this.fpsEl, this.countLayer, this.bannerLayer, this.splatLayer, this.jnote, this.poisonVig, this.statusEl);
     this.root.appendChild(el);
 

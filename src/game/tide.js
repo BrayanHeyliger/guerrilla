@@ -47,12 +47,13 @@ function waveGeometry() {
 }
 
 const CSS = `.tide{position:fixed;z-index:12;left:50%;top:calc(env(safe-area-inset-top,0px) + 92px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;font:800 12px Rubik,sans-serif;color:#fff;white-space:nowrap}
-.tide__row{display:flex;align-items:center;gap:8px}.tide__bar{position:relative;width:min(236px,36vw);height:14px;border-radius:9px;box-shadow:0 0 0 2px #fff,0 0 0 4px #0b1a3a}
-.tide__k{position:absolute;top:-6px;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#fff;border:3px solid #0b1a3a;box-sizing:border-box}.tide svg{width:26px;height:26px}
-.tide__tip{padding:2px 10px;border-radius:10px;font-size:11px;background:#0b1a3acc}
+.tide__row{display:flex;align-items:center;gap:8px}.tide__bar{position:relative;width:min(236px,36vw);height:14px;border-radius:9px;box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(13,51,88,.75),0 0 14px rgba(130,225,255,.8),inset 0 2px 3px rgba(255,255,255,.7)}
+.tide__k{position:absolute;top:-10px;width:40px;height:28px;margin-left:-20px;filter:drop-shadow(0 0 4px rgba(90,210,255,.9))}.tide__k svg{display:block;width:100%;height:100%}.tide svg{width:26px;height:26px}
+.tide__tip{padding:3px 12px;border-radius:12px;font-size:11px;background:rgba(12,55,95,.82);border:1px solid rgba(200,240,255,.7)}
 #ui-root:has(.iw-screen) .tide,#ui-root:has(.iw-modal) .tide{display:none}
 #ui-root:has(.tide:not([hidden])) .iw-turf{display:none}
 @media (max-height:500px){.tide{top:calc(env(safe-area-inset-top,0px) + 66px)}}`;
+const WAVE = '<svg viewBox="0 0 52 36"><path d="M2 34C16 32 14 6 32 4c10-1 17 6 16 14-4-6-13-7-15 0-2 8 8 12 18 16Z" fill="#35b6f0" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 30c4-9 7-18 17-21" fill="none" stroke="#bdeeff" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const castle = (flag) => `<svg viewBox="0 0 32 32"><path d="M3 29V12h3v3h3v-3h3v3h2V5h4v10h2v-3h3v3h3v-3h3v17z" fill="#f2c86f" stroke="#0b1a3a" stroke-width="2.4" stroke-linejoin="round"/><path d="M16 5V1l7 2-7 2" fill="${flag}" stroke="#0b1a3a" stroke-width="1.2"/><path d="M13 29v-6a3 3 0 0 1 6 0v6z" fill="#0b1a3a"/></svg>`;
 
 export class TideRules {
@@ -74,7 +75,7 @@ export class TideRules {
     if (typeof document === 'undefined') return;
     const hex = (t) => '#' + new THREE.Color(G.teamColors[t]).getHexString();
     const el = this.el = document.createElement('div'); el.className = 'tide'; el.hidden = true;
-    el.innerHTML = `<style>${CSS}</style><div class="tide__row">${castle(hex(0))}<div class="tide__bar"><i class="tide__k"></i></div>${castle(hex(1))}</div><div class="tide__tip"></div>`;
+    el.innerHTML = `<style>${CSS}</style><div class="tide__row">${castle(hex(0))}<div class="tide__bar"><i class="tide__k">${WAVE}</i></div>${castle(hex(1))}</div><div class="tide__tip"></div>`;
     (document.getElementById('ui-root') || document.body).appendChild(el);
     this.knob = el.querySelector('.tide__k'); this.bar = el.querySelector('.tide__bar'); this.tip = el.querySelector('.tide__tip');
     this.colors = [hex(0), hex(1)];
@@ -142,7 +143,7 @@ export class TideRules {
       this.el.hidden = M.state !== 'playing' || M.paused;
       const p = this.share() * 100;
       this.knob.style.left = `${p}%`;
-      this.bar.style.background = `linear-gradient(90deg,${this.colors[0]} ${p}%,${this.colors[1]} ${p}%)`;
+      this.bar.style.background = `linear-gradient(180deg,rgba(255,255,255,.35),transparent 55%),linear-gradient(90deg,${this.colors[0]} ${p}%,${this.colors[1]} ${p}%)`;
       const mine = M.local ? M.local.team : 0, lead = this.z * dirOf(mine);
       this.tip.textContent = lead < -3 ? 'Shoot the wave to push it back!' : lead > 3 ? 'Keep pushing!' : 'Shoot the wave!';
     }
