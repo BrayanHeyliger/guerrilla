@@ -92,3 +92,11 @@
 .wr-buy.is-short .wr-buy__btn { background: #5b6b86; }
 .iw-ltile .iw-ltile__art > svg { pointer-events: none; }
 .iw-locker .wr-wallet { right: auto; left: 44%; }   /* the name tag owns the top right corner */
+
+/* toy pictures where the flat weapon glyphs used to be */
+img.wr-ic { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* Loadout on a computer: 19 toys plus the stats have to fit one screen */
+html:not(.is-touchui) .iw-loadout__body { bottom: calc(var(--u) * 1.2); }
+html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard { height: calc(var(--u) * 7.1); }
+html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard__icon svg, html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard__icon img { height: calc(var(--u) * 3.2); }
+html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto; }

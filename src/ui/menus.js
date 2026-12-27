@@ -404,7 +404,7 @@ export class Menus {
     const W = tag && this._weapons()[tag.weapon];
     const lead = tag
       ? h('span', { class: 'iw-stag iw-toast__tag' }, h('span', { class: 'iw-stag__art', html: tagArt(fnv(String(tag.name).toLowerCase())) }),
-        h('span', { class: 'iw-stag__w', html: weaponIcon((W && W.kind) || tag.weapon) }), h('span', { class: 'iw-stag__txt' }, h('span', { class: 'iw-stag__title' }, tagTitle(tag.name)), h('b', null, tag.name)))
+        h('span', { class: 'iw-stag__w', html: weaponIcon((W && (W.model || W.kind)) || tag.weapon) }), h('span', { class: 'iw-stag__txt' }, h('span', { class: 'iw-stag__title' }, tagTitle(tag.name)), h('b', null, tag.name)))
       : h('i', { class: 'iw-toast__icon', html: ico });
     const t = h('div', { class: `iw-toast is-${kind}` + (tag ? ' has-tag' : '') }, lead, h('span', { class: 'iw-toast__text' }, String(text)));
     if (color) colorVars(t, 'tc', color);
@@ -889,7 +889,7 @@ export class Menus {
       { id: 'play', label: 'PLAY', sub: 'Soak · Zone · Tide · Boss', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('mode'), sound: 'ui_confirm' },
       { id: 'online', label: 'ONLINE', sub: 'Play with friends · private rooms', icon: GLYPHS.online, cls: 'iw-btn--menu iw-btn--online', accept: () => this._go('online'), sound: 'ui_confirm',
         badge: h('span', { class: 'iw-btn__live' }, h('i'), 'LIVE') },
-      { id: 'loadout', label: 'LOADOUT', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
+      { id: 'loadout', label: 'LOADOUT', icon: weaponIcon(W.model || W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
       { id: 'locker', label: 'LOCKER', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
       { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
       { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
@@ -926,7 +926,7 @@ export class Menus {
     const kit = this._panel('iw-kitcard iw-in iw-in--right',
       h('div', { class: 'iw-kitcard__label' }, 'CURRENT LOADOUT'),
       h('div', { class: 'iw-kitcard__main' },
-        h('span', { class: 'iw-kitcard__icon', html: weaponIcon(W.kind || lo.weapon) }),
+        h('span', { class: 'iw-kitcard__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
         h('div', null, h('div', { class: 'iw-kitcard__name' }, W.name), h('div', { class: 'iw-kitcard__kind' }, W.class || KIND_LABEL[W.kind] || ''))),
       h('div', { class: 'iw-kitcard__chips' },
         h('span', { class: 'iw-chip' }, h('i', { html: SUB_ICONS[sub.id] || SUB_ICONS.bomb }), sub.name),
@@ -1256,7 +1256,7 @@ export class Menus {
     const lo = this._loadout();
     const W = this._weapons()[lo.weapon];
     const weaponChip = h('button', { class: 'iw-wchip iw-in' },
-      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.kind || lo.weapon) }),
+      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-wchip__text' }, h('small', null, 'WEAPON'), h('b', null, W.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.pencil })));
     this._fx(weaponChip);
@@ -2574,12 +2574,12 @@ export class Menus {
     setTag(prof.name);
     nameRow._onChange = (v) => { setTag(v); restartAnim(stag, 'is-pick'); };
     const stag = h('div', { class: 'iw-stag iw-stag--big' },
-      tagArtEl, h('span', { class: 'iw-stag__w', html: weaponIcon(W.kind || lo.weapon) }),
+      tagArtEl, h('span', { class: 'iw-stag__w', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-stag__txt' }, tagTitleEl, nameRow), tagNumEl,
       h('span', { class: 'iw-stag__lv' }, h('small', null, 'LV'), String(prof.level)));
     colorVars(stag, 'tc', this._accent()[0]);
     const wChip = h('button', { class: 'iw-wchip iw-hub__chip iw-in iw-in--right' },
-      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.kind || lo.weapon) }),
+      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', { class: 'iw-wchip__text' }, h('small', null, 'WEAPON'), h('b', null, W.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.pencil })));
     this._fx(wChip);
@@ -3349,7 +3349,7 @@ export class Menus {
           P.el.classList.toggle('is-ready', !!p.ready || !!p.host);
           P.el.classList.toggle('is-hostready', !!p.host);
           const W = Ws[p.weapon];
-          P.w.innerHTML = weaponIcon((W && W.kind) || p.weapon);
+          P.w.innerHTML = weaponIcon((W && (W.model || W.kind)) || p.weapon);
           colorVars(P.el, 'tc', team && !bossMode() ? cb : ca);
           if (was && was[2] !== String(p.ready) && p.ready) restartAnim(P.ready, 'is-stamp');
           if (was && was[1] !== String(p.host) && p.host) restartAnim(P.crown, 'is-stamp');
@@ -3453,7 +3453,7 @@ export class Menus {
       const lo = this._loadout();
       const wid = (me && me.weapon) || lo.weapon;
       const W = Ws[wid] || Ws[lo.weapon];
-      if (wChip._wid !== wid) { wChip._wid = wid; wIcon.innerHTML = weaponIcon((W && W.kind) || wid); wName.textContent = W ? W.name : wid; if (wChip._init) restartAnim(wChip, 'is-pick'); wChip._init = true; }
+      if (wChip._wid !== wid) { wChip._wid = wid; wIcon.innerHTML = weaponIcon((W && (W.model || W.kind)) || wid); wName.textContent = W ? W.name : wid; if (wChip._init) restartAnim(wChip, 'is-pick'); wChip._init = true; }
       const host = isHost();
       el.classList.toggle('is-host', host);
       const ready = !!(me && me.ready);
@@ -3862,7 +3862,7 @@ export class Menus {
         list.map((p) => {
           const st = h('span', { class: 'iw-rrow__st' });
           const row = h('div', { class: 'iw-rrow' + (p.isSelf ? ' is-self' : '') },
-            h('span', { class: 'iw-rrow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
+            h('span', { class: 'iw-rrow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
             h('span', { class: 'iw-rrow__name' }, p.name, p.isSelf ? h('em', null, 'YOU') : null),
             st);
           rosterRows.push({ row, st, name: p.name, team: p.team, sig: '' });
@@ -3940,7 +3940,7 @@ export class Menus {
     const info = safeCall(() => this.api.practiceInfo && this.api.practiceInfo()) || {};
     const items = [
       { id: 'resume', label: 'RESUME', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
-      { id: 'loadout', label: 'CHANGE LOADOUT', icon: weaponIcon((this._weapons()[info.weapon] || {}).kind || info.weapon || 'shooter'), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
+      { id: 'loadout', label: 'CHANGE LOADOUT', icon: weaponIcon((this._weapons()[info.weapon] || {}).model || (this._weapons()[info.weapon] || {}).kind || info.weapon || 'shooter'), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
       { id: 'reset', label: 'RESET STAGE', icon: GLYPHS.reset, cls: 'iw-btn--menu', accept: () => { safeCall(() => this.api.practiceReset && this.api.practiceReset()); this._resume(); } },
       { id: 'stage', label: 'NEW STAGE', icon: GLYPHS.map, cls: 'iw-btn--menu', accept: () => {
         if (this._starting) return;
@@ -3967,7 +3967,7 @@ export class Menus {
           h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), info.map || 'Practice'))),
       h('div', { class: 'iw-seclabel' }, h('i', { html: WEAPON_ICONS.shooter }), 'YOUR LOADOUT'),
       h('div', { class: 'iw-wd__kits' },
-        kit('WEAPON', weaponIcon(W.kind || info.weapon || 'shooter'), W.name, W.blurb),
+        kit('WEAPON', weaponIcon(W.model || W.kind || info.weapon || 'shooter'), W.name, W.blurb),
         kit('SUB', SUB_ICONS[S.id] || SUB_ICONS.bomb, S.name, S.blurb),
         kit('SPECIAL', specialIcon(sp.id || W.special), sp.name, sp.blurb)),
       h('p', { class: 'iw-ppractice__tip' }, h('b', null, 'L'), ' swaps your loadout any time · ', h('b', null, 'Reset stage'), ' wipes the water and refills your special'),
@@ -4119,7 +4119,7 @@ export class Menus {
           const badges = h('span', { class: 'iw-prow__aw' });
           const isMvp = p._aw.some((a) => a.id === 'mvp');
           const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
+            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
             h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
             h('span', { class: 'iw-prow__turf' }, turfBar, turfNum, h('small', null, 'p')),
             nSplat, nDeath);
@@ -4148,7 +4148,7 @@ export class Menus {
           const badges = h('span', { class: 'iw-prow__aw' });
           const isMvp = p._aw.some((a) => a.id === 'mvp');
           const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).kind || p.weapon) }),
+            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
             h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__rank' }, String(start + ri + 1)), h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
             h('span', { class: 'iw-prow__turf' }, dmgBar, dmgNum),
             nWeak, nSplat, nDeath, nTurf,

@@ -666,7 +666,9 @@ export const RULE_ART = {
 };
 
 // ------------------------------------------------------------------ helpers
-export const weaponIcon = (idOrKind) => WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter;
+// every water toy has its picture; anything else keeps the flat glyph
+const TOY_PICS = new Set(['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']);
+export const weaponIcon = (idOrKind) => (TOY_PICS.has(idOrKind) ? `<img class="wr-ic" src="assets/weapons/${idOrKind}.png" alt="">` : WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter);
 // Bomb Barrage variants: three of the sub's own icon falling, under the barrage's motion streaks
 {
   const inner = (svgStr) => svgStr.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');

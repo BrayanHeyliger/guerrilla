@@ -314,7 +314,7 @@ for (const [id, name, blurb] of [
   ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
 ]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
 // pictures of the toy shooters for the menu cards
-for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
+for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
 export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
