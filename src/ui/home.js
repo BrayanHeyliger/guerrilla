@@ -28,7 +28,7 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
       tile('locker', T('LOCKER', 'VESTIDOR'), GLYPHS.hanger, 'locker', 'aqua'),
       tile('howto', T('HOW TO PLAY', 'CÓMO JUGAR'), GLYPHS.question, 'howto', 'sun'),
       tile('settings', T('SETTINGS', 'AJUSTES'), GLYPHS.gear, 'settings', 'mint'),
-      app ? tile('rooms', T('ONLINE', 'ONLINE'), GLYPHS.online, 'rooms', 'coral') : null,
+      app ? tile('rooms', T('ONLINE', 'ONLINE'), GLYPHS.users, 'rooms', 'coral') : null,
       app ? tile('ranking', 'RANKING', GLYPHS.crown, 'ranking', 'sand') : null,
       tile('credits', T('CREDITS', 'CRÉDITOS'), GLYPHS.star, 'credits', 'violet' + (app ? '' : ' wr-tile--wide')),
       app ? tile('privacy', T('PRIVACY', 'PRIVACIDAD'), GLYPHS.check, 'privacy', 'violet') : null);
