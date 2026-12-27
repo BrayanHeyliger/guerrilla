@@ -279,7 +279,9 @@ class Game {
       // orientation.lock needs in order to hold landscape (so a phone that does not rotate with the hand still
       // plays, and the portrait gate stays a hint rather than a requirement). ?nofullscreen opts out for a device
       // test that needs the URL bar visible.
-      if (!params.has('nofullscreen')) {
+      // Never inside the iOS app: it is already full screen and landscape, and WKWebView's element fullscreen throws a
+      // native view-hierarchy exception under Capacitor, which closes the app on the first tap.
+      if (!params.has('nofullscreen') && !globalThis.Capacitor?.isNativePlatform?.()) {
         const enterFs = () => {
           const el = document.documentElement;
           if (document.fullscreenElement || !el.requestFullscreen) return;
