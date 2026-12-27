@@ -104,7 +104,7 @@ export class Guide {
     if (g.match !== m) return this.dispose();
     const menu = !!g.menus?.current;
     this.root.hidden = menu;                       // the pause menu takes the whole screen
-    if (menu || this.i >= PLAY.length || this._wait || m.paused) { this._last = null; return; }
+    if (menu || this.i >= PLAY.length || this._wait || m.paused || m.local?.ride) { this._last = null; return; }
     const a = m.local;
     if (!a) return;
     let done = false;

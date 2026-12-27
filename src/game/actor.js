@@ -11,6 +11,7 @@
 //  · horizontal: S-curve accel, eased braking, heading slew (turns carve at full speed), plant-and-reverse
 //  · facing: angular spring with a rate cap (turnRate is fed to the animation)
 //  · jump buffer + coyote time, apex hang, hard-landing recovery, fire buffer across form changes
+import { slideCurve } from '../world/slide.js';
 import * as THREE from 'three';
 import { G, emit, clamp, damp, angleDiff, smoothstep } from '../core/ctx.js';
 import { PLAYER, WEAPONS, SPECIALS, SUBS } from '../config.js';
@@ -150,6 +151,13 @@ export class Actor {
   spawnAt(p, yaw) {
     this.reset();
     this.pos.copy(p);
+    this.ride = null;
+    if (G.level.slide && !this.remote) {   // start up on the tower; the slide takes it from there
+      const s = this.team === 0 ? 1 : -1, x = (-2.1 + 1.4 * (this.slot % 4)) * s;
+      this.pos.set(x, G.level.slide.top, (G.level.slide.z + 0.6) * s);
+      this.ride = { wait: 0.35 + (this.slot % 4) * 0.3, t: 0, d: 0, v: 8, yaw, fx: 0 };
+      p = this.pos;
+    }
     this.vel.set(0, 0, 0);
     this.yaw = this.aimYaw = yaw;
     this.aimPitch = 0;
@@ -174,10 +182,10 @@ export class Actor {
     this.spawnAt(p, yaw);
     this.special = special;
     this.netTp = (this.netTp || 0) + 1;     // online: a genuine teleport — proxies snap instead of gliding across the map
-    this.grounded = false;
-    this.vel.set(0, -4, 0);
+    this.grounded = !!this.ride;
+    if (!this.ride) this.vel.set(0, -4, 0);
     this.character.trigger('spawn');
-    G.fx?.spawnFlash(_v2.set(p.x, pad.y, p.z), this.color);
+    G.fx?.spawnFlash(_v2.set(this.pos.x, this.ride ? this.pos.y : pad.y, this.pos.z), this.color);
     if (this.isLocal) G.audio?.play('respawn');
     emit('respawn', { actor: this });
   }
@@ -254,6 +262,7 @@ export class Actor {
       if (this.respawnTimer <= 0 && G.match?.canRespawn()) this.respawn();
       return;
     }
+    if (this.ride) { this._ride(dt); return; }
     const P = PLAYER;
     const intent = this.intent;
     const prev = this._prevIntent;
@@ -688,6 +697,39 @@ export class Actor {
       emit('actor:land', { actor: this, speed, surface: this.groundTeam, pos: this.pos.clone() });
       if (this.isLocal && speed > 7) rumble(this, clamp((speed - 7) / 14, 0.05, 0.5), clamp(speed / 22, 0.1, 0.55), 70 + Math.min(90, speed * 4));
     }
+  }
+
+  // the start slide (world/slide.js): wait a beat on the tower, then ride down and get thrown onto the beach
+  _ride(dt) {
+    const r = this.ride, m = G.match;
+    this.invuln = Math.max(this.invuln, 0.6);
+    this.vel.set(0, 0, 0);
+    this.grounded = true;
+    if (!m || m.attract || m.state === 'playing') r.t += dt;
+    if (r.t > r.wait) {
+      const cur = slideCurve(this.team), len = cur.getLength();
+      r.v = Math.min(17, r.v + 9 * dt);
+      r.d += r.v * dt;
+      const u = Math.min(1, r.d / len);
+      cur.getPointAt(u, this.pos);
+      cur.getTangentAt(u, _v);
+      r.yaw = Math.atan2(_v.x, _v.z);
+      this.vel.copy(_v).multiplyScalar(r.v);
+      this.surfing = true;
+      r.fx -= dt;
+      if (r.fx <= 0 && (this.isLocal || this._nearCamera())) { r.fx = 0.09; G.fx?.burst(_v2.copy(this.pos), _v.set(0, 1, 0), this.color, { count: 4, speed: 3, size: 0.07 }); }
+      if (u >= 1) {
+        this.ride = null;
+        this.surfing = false;
+        cur.getTangentAt(1, _v);
+        this.vel.set(_v.x * 8, 4, _v.z * 8);
+        this.grounded = false;
+        if (this.isLocal) G.audio?.play('swim_splash', { pos: this.pos });
+      }
+    }
+    this.yaw = r.yaw;
+    this._finishFrame(dt);
+    this.character.root.rotation.y = r.yaw;
   }
 
   _spawnBarrier() {

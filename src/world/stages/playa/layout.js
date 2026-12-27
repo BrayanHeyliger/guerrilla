@@ -6,6 +6,7 @@
 //   • right lane (−X for Alpha) "Surf club": a palenque with a roof deck (2.8 m) — stairs from base and from mid
 //   • left lane (+X) "El Muelle": a timber pier over the sea with the fruit kiosk in the way; a crosswalk links it to the
 //     lifeguard deck. The water between pier and sand can be jumped on a board
+import { SLIDE } from '../../slide.js';
 import { PATTERN, B, R } from '../../mapkit.js';
 import { SURF } from './surfaces.js';
 
@@ -25,6 +26,7 @@ export const LAYOUT = {
   bounds: { minX: -26, maxX: 26, minZ: -44, maxZ: 44 },
   spawnPads: [[0, 2.4, -39.6], [0, 2.4, 39.6]],
   spawnBarrier: 4.2,
+  slide: SLIDE,             // start on a tower, ride down (not in Tide War)
   intro: { from: [15, 9, 12], lookFrom: [0, 2.5, 0], toBack: 3.0 },
   art: { from: [30, 17, -40], look: [-3, 0, -6], fov: 56 },
   single: [

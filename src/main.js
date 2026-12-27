@@ -1189,8 +1189,9 @@ class Game {
     // sweep from high over the enemy base down behind the player (a stage can open on its own hero shot instead)
     const I = L.layout?.intro;
     const from = I ? new THREE.Vector3(I.from[0] * sgn, I.from[1], I.from[2] * sgn) : new THREE.Vector3(18 * sgn, 26, 30 * sgn);
-    const to = new THREE.Vector3(pad.x, pad.y + 2.6, pad.z - (I?.toBack ?? 5.2) * sgn);
-    const lookFrom = I ? new THREE.Vector3(I.lookFrom[0] * sgn, I.lookFrom[1], I.lookFrom[2] * sgn) : new THREE.Vector3(0, 0, 10 * sgn), lookTo = new THREE.Vector3(pad.x, pad.y + 1.6, pad.z + 6 * sgn);
+    const py = L.slide ? L.slide.top : pad.y;   // the squad waits up on the start tower
+    const to = new THREE.Vector3(pad.x, py + 2.6, pad.z - (I?.toBack ?? 5.2) * sgn);
+    const lookFrom = I ? new THREE.Vector3(I.lookFrom[0] * sgn, I.lookFrom[1], I.lookFrom[2] * sgn) : new THREE.Vector3(0, 0, 10 * sgn), lookTo = new THREE.Vector3(pad.x, py + 1.6, pad.z + 6 * sgn);
     this.rig.cinematic(from, to, lookFrom, lookTo, 3.6, () => {});
     this.rig.yaw = team === 0 ? 0 : Math.PI; this.rig.pitch = -0.12;
     this.rig.dioFlip = team === 1;

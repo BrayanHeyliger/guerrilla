@@ -31,6 +31,7 @@ export class Level {
     this.bounds = layout.bounds;
     this.spawnPads = layout.spawnPads.map((p) => new THREE.Vector3(...p));
     this.spawnBarrier = layout.spawnBarrier;
+    this.slide = layout.slide || null;
     this.blocks = [];
     this.faces = [];
     this._stamp = 1;
