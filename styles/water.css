@@ -52,3 +52,20 @@
 .wr-sub { background: rgba(6, 30, 52, .5); }
 .wr-card { background: rgba(10, 32, 54, .8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
 .wr-row.is-me { background: var(--wr-water); } .wr-row span { color: #aad7f0; }
+
+/* ---- loading covers (src/ui/loading.js) ---------------------------------------------------------------------------
+   The picture is 2000x924, the shape of a notched iPhone held sideways, so there it fills the screen edge to edge.
+   On squarer screens (iPhone SE, iPad) it is shown whole, over the colours of its own sky and ground: never cropped. */
+.wr-load { overflow: hidden; }
+.wr-load--a { background: linear-gradient(180deg, #3c4494 0 50%, #bd9273 50% 100%); }
+.wr-load--b { background: linear-gradient(180deg, #4199d5 0 50%, #ded3b1 50% 100%); }
+.wr-load__frame { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max(100vw, 216.45vh); aspect-ratio: 2000 / 924; }
+.wr-load__img { display: block; width: 100%; height: 100%; }
+.wr-load__bar { position: absolute; width: 21%; height: 1.5%; translate: -50% 0; border-radius: 99px; overflow: hidden; background: rgba(8, 20, 60, .67); padding: 0; }
+.wr-load--a .wr-load__bar { left: 26.5%; top: 71.6%; }
+.wr-load--b .wr-load__bar { left: 50%; top: 91.8%; }
+.wr-load__fill { position: absolute; inset: 2px; border-radius: 99px; background: rgba(255, 255, 255, .95); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s linear; }
+@media (max-aspect-ratio: 2/1) {
+  .wr-load__frame { width: 100vw; }
+  .wr-load__img { -webkit-mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent); }
+}
