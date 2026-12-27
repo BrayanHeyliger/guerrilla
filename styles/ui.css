@@ -1296,8 +1296,8 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .iw-ss__fallback { position: absolute; inset: 0; background: linear-gradient(180deg, #7fe3f5, #1e76cf); }
 .iw-ss__fallback svg { width: 100%; height: 100%; }
 .iw-ss__layer[data-time="dusk"] .iw-ss__fallback svg { filter: sepia(.4) hue-rotate(-28deg) saturate(1.4) brightness(.8); }
-.iw-ss__ink { background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .45), transparent 32%), var(--a); }
-.iw-ss__ink.is-b { background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, .4), transparent 32%), var(--b); }
+.iw-ss__ink { background: linear-gradient(160deg, #d8f4ff 0%, #6cc4ea 45%, #2b7fb8 100%); }
+.iw-ss__ink.is-b { background: rgba(225, 246, 255, .75); }
 .iw-ss__ink.is-time.is-dusk { background: linear-gradient(160deg, #ffd29a 0%, #ff8c5a 30%, #c84a9a 62%, #4a2a8a 100%); }
 .iw-ss__ink.is-time.is-day { background: linear-gradient(160deg, #fffbe0 0%, #9fe6ff 38%, #3aa4ec 75%, #2468c8 100%); }
 /* atmosphere over the render */

@@ -2026,19 +2026,21 @@ export class HUD {
     const oc = document.createElement('canvas');
     oc.width = oc.height = S;
     const c = oc.getContext('2d');
-    const shape = splatShape(S / 2, S / 2, r, { seed: (Math.random() * 1e6) | 0, arms: 7 + ((Math.random() * 5) | 0), drops: 5 + ((Math.random() * 4) | 0), armLen: 0.35 + Math.random() * 0.3 });
-    const core = new Path2D(shape.core);
-    c.fillStyle = shade(hex, -0.28);
-    c.save(); c.translate(1.5, 2.5); c.fill(core); c.restore();
-    c.fillStyle = hex; c.fill(core);
-    for (const d of shape.drops) { c.beginPath(); c.arc(d.x, d.y, Math.max(1.5, d.r), 0, Math.PI * 2); c.fill(); }
-    c.save(); c.clip(core);
-    const g = c.createRadialGradient(S / 2 - r * 0.35, S / 2 - r * 0.4, 0, S / 2 - r * 0.35, S / 2 - r * 0.4, r * 0.9);
-    g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.35, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g; c.fillRect(0, 0, S, S);
-    c.fillStyle = 'rgba(255,255,255,.75)';
-    c.beginPath(); c.ellipse(S / 2 - r * 0.42, S / 2 - r * 0.45, r * 0.13, r * 0.08, -0.6, 0, Math.PI * 2); c.fill();
-    c.restore();
+    // a splash of water on the glass: a main drop and a few small ones, clear inside, tinted by who threw it
+    const drop = (px, py, pr) => {
+      const g = c.createRadialGradient(px, py - pr * 0.25, pr * 0.1, px, py, pr);
+      g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.62, 'rgba(190,232,255,.34)'); g.addColorStop(1, 'rgba(120,200,245,.85)');
+      c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fillStyle = g; c.fill();
+      c.globalAlpha = 0.28; c.fillStyle = hex; c.fill(); c.globalAlpha = 1;
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      c.beginPath(); c.ellipse(px - pr * 0.36, py - pr * 0.4, pr * 0.2, pr * 0.11, -0.7, 0, Math.PI * 2); c.fill();
+    };
+    drop(S / 2, S / 2, r * 0.8);
+    const n = 6 + ((Math.random() * 5) | 0);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, d = r * (0.95 + Math.random() * 0.45);
+      drop(S / 2 + Math.cos(a) * d, S / 2 + Math.sin(a) * d, r * (0.07 + Math.random() * 0.14));
+    }
     const drips = [];
     const nd = 1 + ((Math.random() * 3) | 0);
     for (let i = 0; i < nd; i++) drips.push({ dx: (Math.random() - 0.5) * r * 1.1, len: 0, max: r * (0.6 + Math.random() * 1.4), sp: r * (0.35 + Math.random() * 0.6), w: r * (0.09 + Math.random() * 0.08) });
@@ -2056,12 +2058,12 @@ export class HUD {
       const pop = s.age < 0.16 ? easeOutBack(s.age / 0.16, 2.4) : 1;
       const sc = 0.55 + 0.45 * pop;
       c.globalAlpha = a * 0.94;
-      c.fillStyle = s.hex;
+      c.fillStyle = 'rgba(170,222,252,.45)';
       for (const d of s.drips) {
         d.len = Math.min(d.max, d.len + d.sp * dt * (1 - d.len / (d.max * 1.15)));
         const x0 = s.x + d.dx * sc, y0 = s.y + s.r * 0.2 * sc;
-        c.fillRect(x0 - d.w / 2, y0, d.w, d.len);
-        c.beginPath(); c.arc(x0, y0 + d.len, d.w * 0.78, 0, Math.PI * 2); c.fill();
+        c.fillRect(x0 - d.w * 0.2, y0, d.w * 0.4, d.len);   // thin water trail ending in a bead
+        c.beginPath(); c.arc(x0, y0 + d.len, d.w * 0.6, 0, Math.PI * 2); c.fill();
       }
       c.save();
       c.translate(s.x, s.y); c.scale(sc, sc);

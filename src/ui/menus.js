@@ -565,10 +565,10 @@ export class Menus {
   }
 
   /** mode: 'full' (organic ink pour; mid ≈ 380 ms, clear ≈ 1000 ms) · 'light' (quick swipe) · reduced motion → 'fade'. */
-  // screen changes: a short plum fade (no ink splash); the light swipe between menu pages is left out
+  // screen changes: a short deep-water fade; the light swipe between menu pages is left out
   _runWipe(mid, mode, dir = 1) {
     if (mode === 'light') return;
-    this.wipe.run({ a: '#1a0d2e', b: '#2a1840', mode: 'fade', dir, onMid: mid || null });
+    this.wipe.run({ a: '#062a44', b: '#0b3f60', mode: 'fade', dir, onMid: mid || null });
   }
 
   _go(name, opts = {}) { this.show(name, { ...opts, push: true }); }
