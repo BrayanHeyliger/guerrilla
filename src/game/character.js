@@ -15,16 +15,12 @@
 //   application   → kid squash/stretch → pelvis reach solve → torso FK → stabilised head look → two-bone IK legs/arms
 //                   → face → hair spring chains → tank slosh → weapon extras
 import { buildToon } from './toonkid.js';
-// Every surfer is an Inkwave-grade kid now (snacks wear a costume hood); ?doodle brings back the doodle bodies for comparison
-const INK_ON = (() => { try { const q = new URLSearchParams(location.search); return !q.has('doodle') && !q.has('snackdoodle'); } catch (e) { return true; } })();
-const NO_TOON = (() => { try { return new URLSearchParams(location.search).has('notoon'); } catch (e) { return false; } })();   // proposal / lab: the Inkwave-grade kid body
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
   getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo,
-  jetSplashGeo,
 } from './character-geo.js';
 import {
   makeCharUniforms, makeSkinMaterial, makeClothMaterial, makeHairMaterial, getDarkMaterial, makeEyeMaterial,
@@ -39,8 +35,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { buildHelmet, addCrabGear, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
-import { SHOP_HELMETS } from './shop.js';
+import { buildHelmet, HELMET_KINDS } from './helmets.js';
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
@@ -444,7 +439,7 @@ const K_DV_KT = [0, 0.03, 0.07, 0.095], K_DV_KY = [1, 0.82, 0.34, 0.16], K_DV_KX
 const K_DV_ST = [0.045, 0.08, 0.13, 0.2, 0.28, 0.38], K_DV_SY = [0.3, 0.72, 1.3, 0.9, 1.045, 1], K_DV_SX = [1.5, 1.2, 0.83, 1.07, 0.98, 1];
 const _dAxis = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dC = new THREE.Vector3(), _fwdZ = new THREE.Vector3(0, 0, 1);
 // weapons animated with another kind's pose family (this.animKind); every other kind is its own family
-const ANIM_OF = { tiburon: 'shooter', rana: 'shooter', coco: 'shooter', estrella: 'shooter', pez: 'shooter', caracola: 'shooter', pinza: 'shooter', twins: 'shooter', brush: 'roller', sp_blower: 'shooter', sp_jetgun: 'blaster', sp_stamp: 'roller' };
+const ANIM_OF = { twins: 'shooter', brush: 'roller', sp_blower: 'shooter', sp_jetgun: 'blaster', sp_stamp: 'roller' };
 // families too heavy / long for the idle and dance weapon twirls
 const NO_TWIRL = { roller: true, charger: true, spinner: true, bucket: true, sp_zooka: true, sp_stamp: true };
 // ---- Canopy Brolly (kits/brolly.js): held and aimed like a shooter
@@ -517,18 +512,6 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // ------------------------------------------------------------------------------------------------
 // Character
 // ------------------------------------------------------------------------------------------------
-// jet tank fill: clear pressurised water (shared by every kid) · jet: additive white/aqua cone, per kid (opacity follows its boost)
-let _jetFill = null;
-function jetFillMat() { return _jetFill || (_jetFill = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xaeeaff, emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.8 })); }
-// vapour shader: vertex colour × a soft edge (faces seen edge-on fade out), so each puff reads as a cloud, not a ball
-const JET_VS = 'attribute vec4 vcol; varying vec4 vC; varying float vF; void main(){ vC = vcol; vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }';
-const JET_FS = 'uniform float opacity; varying vec4 vC; varying float vF; void main(){ float a = vC.a * opacity * pow(vF, 1.2); if (a < 0.004) discard; gl_FragColor = vec4(vC.rgb, a); }';
-function makeJetMat(own) {
-  const m = new THREE.ShaderMaterial({ vertexShader: JET_VS, fragmentShader: JET_FS, uniforms: { opacity: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.FrontSide, toneMapped: false });
-  Object.defineProperty(m, 'opacity', { get() { return this.uniforms.opacity.value; }, set(v) { if (this.uniforms) this.uniforms.opacity.value = v; } });
-  own.push(m); return m;
-}
-
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -543,17 +526,6 @@ export class Character {
     this.rng = mulberry(seed);
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
-    // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    const hoodToon = this.style.hood > 0 ? STYLE.ACTIVE_TOONS?.[(this.style.hood | 0) - 1] : undefined;   // locker HOODS: any surfer can wear any hood
-    this.hoodKind = INK_ON ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
-    if (this.hoodKind) this.helmetKind = this.hoodKind;
-    // a helmet from the shop (style.helm) goes on instead of the hood
-    this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
-    if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
-    // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
-    this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
-    if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
-    this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -602,8 +574,7 @@ export class Character {
     };
 
     this._buildRig();
-    this.toon = this.toonOn ? buildToon(this, this.style.toon, this.style) : null;
-    this._gunSkin = STYLE.GUN_SKINS?.[this.style.gun | 0] || null;   // vestidor water-gun skin (null = classic)
+    this.toon = buildToon(this, this.style.toon);
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -720,11 +691,10 @@ export class Character {
     this._setTier(T_GAME);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
-      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
+      const hm = buildHelmet(this.helmetKind, pal[0], pal[1]); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
-      this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
+      this.bones.head.scale.setScalar(HEAD_SHRINK);
     }
-    if (this.crabSuit) addCrabGear(this.bones);
     // limb constants for IK (rest directions / lengths)
     const lim = (up, lo, end, h0) => {
       const a = this.bones[lo].position.length(), b = this.bones[end].position.length();
@@ -823,28 +793,33 @@ export class Character {
     (this.xb.tank || this.bones.chest).add(g);
     if (this.xb.tank) g.position.sub(this.xb.tank.position);
     if (this.toon?.tank) { g.position.z += this.toon.tank[0]; g.position.y += this.toon.tank[1]; }
-    // twin tanks: [0] the kid's left = water to shoot (team colour), [1] right = propulsor charge (clear aqua)
-    const glasses = [], fills = [], jets = [];
-    for (let i = 0; i < 2; i++) {
-      const sub = new THREE.Group(); sub.position.x = T.twinX[i]; sub.scale.set(T.twinS, 1, T.twinS); g.add(sub);
-      const glass = new THREE.Mesh(T.glass, getGlassMaterial()); glass.renderOrder = 2;
-      const fill = new THREE.Mesh(T.fill, i === 0 ? this.mats.fill : jetFillMat()); fill.position.y = T.fillBottom; fill.castShadow = false;
-      sub.add(fill); sub.add(glass); glasses.push(glass); fills.push(fill);
-      // propulsor jet out of the nozzle under this tank (hidden until the kid boosts)
-      const jet = new THREE.Mesh(T.jet, this._jetMat || (this._jetMat = makeJetMat(this._ownMats)));
-      jet.position.set(T.twinX[i], -0.15, -0.012); jet.rotation.x = 0.3; jet.renderOrder = 3; jet.visible = false; jet.castShadow = false; jet.frustumCulled = false;
-      g.add(jet); jets.push(jet);
-    }
-    this.tank = { group: g, glass: glasses[0], fill: fills[0], glasses, fills, jets, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
-    this.jetS = 1; this.jetW = 0;
-    // white-water splash on the ground under the jets (on the root, so it stays on the floor while the kid hovers)
-    const spl = new THREE.Mesh(jetSplashGeo(), this._jetMat); spl.position.set(0, 0.025, -0.3); spl.renderOrder = 2; spl.visible = false; spl.frustumCulled = false;
-    this.root.add(spl); this.tank.splash = spl;
+    const glass = new THREE.Mesh(T.glass, getGlassMaterial()); glass.renderOrder = 2;
+    const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
+    g.add(fill); g.add(glass);
+    this.tank = { group: g, glass, fill, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
   }
 
   _buildBoard() {
-    // (Water Rumble: no surfboard under the feet any more; the twin-tank propulsors carry the kid instead)
-    this.skate = false; this.skateW = 0; this.boardRoll = 0;
+    // water skateboard under the kid's feet (shown while skating)
+    {
+      const board = new THREE.Group(); board.name = 'kidBoard';
+      const deckM = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.3, metalness: 0.05 });
+      const railM = new THREE.MeshStandardMaterial({ color: 0x1f8bff, roughness: 0.3, metalness: 0.1 });
+      const stripeM = new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.35 });
+      const mk = (g, m, f) => { const o = new THREE.Mesh(g, m); o.castShadow = true; f(o); board.add(o); return o; };
+      // surfboard: a long pointed ellipsoid, blue rail under a white deck, aqua stripes, a tail fin
+      mk(new THREE.SphereGeometry(1, 28, 14), railM, (o) => { o.scale.set(0.2, 0.034, 0.62); });
+      mk(new THREE.SphereGeometry(1, 28, 14), deckM, (o) => { o.scale.set(0.185, 0.03, 0.6); o.position.y = 0.012; });
+      for (const x of [-0.05, 0.05]) mk(new THREE.CapsuleGeometry(0.008, 0.62, 4, 8), stripeM, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, 0.041, 0.02); o.scale.set(1, 1, 0.3); });
+      mk(new THREE.ConeGeometry(0.06, 0.13, 3), railM, (o) => { o.rotation.x = -Math.PI / 2 + 0.2; o.scale.set(0.25, 1, 1); o.position.set(0, -0.06, -0.42); });
+      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(0.08, -0.05, -0.36); });
+      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(-0.08, -0.05, -0.36); });
+      // foam wake: a V of white water trailing behind the board, stronger with speed
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.22, -1.1); sh.quadraticCurveTo(0, -0.85, 0.22, -1.1); sh.lineTo(0, 0);
+      const wakeM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });
+      const wake = new THREE.Mesh(new THREE.ShapeGeometry(sh), wakeM); wake.rotation.x = -Math.PI / 2; wake.position.set(0, -0.045, -0.36); wake.renderOrder = 2; board.add(wake); this.boardWake = wake;
+      board.visible = false; this.root.add(board); this.board = board; this.skate = false; this.skateW = 0; this.boardRoll = 0;
+    }
   }
 
   _buildSquid() {
@@ -873,7 +848,7 @@ export class Character {
       offL.position.copy(d.inHand.pos).sub(FIST_OFFSET); offL.position.x = -offL.position.x;
       offL.quaternion.set(d.inHand.quat.x, -d.inHand.quat.y, -d.inHand.quat.z, d.inHand.quat.w);
       const mir = new THREE.Group(); mir.scale.set(-1, 1, 1);
-      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyL.castShadow = true;
+      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial()); bodyL.castShadow = true;
       const inkL = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkL.castShadow = true;
       mir.add(bodyL, inkL); offL.add(mir); pivotL.add(offL);
       w.pivotL = pivotL; w.inkL = inkL;
@@ -891,16 +866,16 @@ export class Character {
     pivot.add(off);
     // two LODs: near = static shell + animated parts (trigger, bolts, pump, gauge, lamps…); far = the complete weapon
     // merged at rest (2 draws, like before) — toggled by camera distance in _animWeapon
-    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin)); body.castShadow = true;
+    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial()); body.castShadow = true;
     const ink = new THREE.Mesh(d.inkStatic || d.ink, getInkMaterial(this.color)); ink.castShadow = true;
-    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyFar.castShadow = true; bodyFar.visible = false;
+    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial()); bodyFar.castShadow = true; bodyFar.visible = false;
     const inkFar = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
     off.add(body, ink, bodyFar, inkFar);
     const parts = {}, partList = [], lamps = [];
     for (const k in d.parts || {}) {
       const pd = d.parts[k];
       const g = new THREE.Group(); g.position.copy(pd.pivot);
-      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin);
+      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial();
       const m = new THREE.Mesh(pd.geo, mat); m.onBeforeRender = partGate;
       g.add(m); off.add(g);
       g.userData = { mesh: m, rest: pd.pivot, mat: pd.mat };
@@ -912,7 +887,7 @@ export class Character {
     if (d.drum) {
       drum = new THREE.Group(); drum.position.copy(d.drumAt);
       const dm = new THREE.Mesh(d.drum, getInkMaterial(this.color)); dm.castShadow = true;
-      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin));
+      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial());
       drum.add(dm, dc); off.add(drum); drum.userData.ink = dm;
     }
     let spin = null;
@@ -920,7 +895,7 @@ export class Character {
       // spinner / zooka: the barrel cluster turns about its own axis (weapon +Z through spinAt); geometry is authored in
       // weapon space. Driven by this character (_applyPose), not animateWeapon.
       spin = new THREE.Group(); spin.position.copy(d.spinAt);
-      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
+      const sm = new THREE.Mesh(d.spin, getPlasticMaterial()); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
       spin.add(sm); off.add(spin);
     }
     const muzzle = new THREE.Object3D(); muzzle.position.copy(d.muzzle); off.add(muzzle);
@@ -1025,7 +1000,7 @@ export class Character {
     const L = this.lod, S = this._tierSet(t);
     for (let i = 0; i < 3; i++) {
       const X = this.lodSets[i]; if (!X) continue;
-      for (const m of X.list) { m.visible = !this.toonOn && i === t; m.material = this._matFor(m.userData.iwMat); m.castShadow = m.userData.iwShadow; }
+      for (const m of X.list) { m.visible = false; m.material = this._matFor(m.userData.iwMat); m.castShadow = m.userData.iwShadow; }
     }
     L.tier = t; L.to = -1; L.f = 0; L.fadeOut.value.x = L.fadeIn.value.x = 0;
     this.meshes = S.meshes;
@@ -1043,8 +1018,8 @@ export class Character {
       if (sq.dark) this.squid.dark.geometry = sq.dark;
       if (sq.eyes) this.squid.eyes.geometry = sq.eyes;
     }
-    if (T && T.glass && T.fill) for (let i = 0; i < 2; i++) { this.tank.glasses[i].geometry = T.glass; this.tank.fills[i].geometry = T.fill; }
-    for (const gl of this.tank.glasses) gl.visible = t !== T_FAR;   // a 14 %-opaque shell on a 60 px kid: the ink fill alone reads the same
+    if (T && T.glass && T.fill) { this.tank.glass.geometry = T.glass; this.tank.fill.geometry = T.fill; }
+    this.tank.glass.visible = t !== T_FAR;   // a 14 %-opaque shell on a 60 px kid: the ink fill alone reads the same
   }
 
   /** Projected screen height (CSS px) of the kid for the camera it is seen through (game camera in a match, else the
@@ -1099,7 +1074,7 @@ export class Character {
     if (L.to >= 0 || t === L.tier) return;
     const A = this.lodSets[L.tier], B = this._tierSet(t);
     for (const m of A.list) { m.material = this._ditherMat(m.userData.iwMat, 0); m.castShadow = false; }
-    for (const m of B.list) { m.material = this._ditherMat(m.userData.iwMat, 1); m.castShadow = m.userData.iwShadow; m.visible = !this.toonOn; }
+    for (const m of B.list) { m.material = this._ditherMat(m.userData.iwMat, 1); m.castShadow = m.userData.iwShadow; m.visible = false; }
     L.to = t; L.f = 0; L.props = false; L.fadeOut.value.x = L.fadeIn.value.x = 1e-4;
   }
 
@@ -1304,9 +1279,6 @@ export class Character {
     if (enemyColor) this.enemyColor.set(enemyColor);
     const h = this.u.uHurt.value; h.set(this.enemyColor.r, this.enemyColor.g, this.enemyColor.b, this.hurt);
   }
-
-  /** A quick white flash on the whole body (taking a hit). k 0..1; decays in ~0.12 s. */
-  flashHit(k = 1) { this._hitFl = Math.max(this._hitFl || 0, Math.min(1, k)); }
 
   setVisible(v) { this.visible = !!v; this.root.visible = this.visible; if (!this.visible) { this.feetValid = false; this.rootInit = false; } }
 
@@ -1519,7 +1491,6 @@ export class Character {
     this.wGlow = damp(this.wGlow, (s.special ?? 0) >= 0.999 ? 1 : 0, 6, dt);
     this.wLow = damp(this.wLow, s.lowInk ? 1 : 0, 8, dt);
     this.inkS = damp(this.inkS, clamp(s.ink ?? 1, 0, 1), 8, dt);
-    this.jetS = damp(this.jetS, clamp(s.surfE ?? 1, 0, 1), 10, dt);
     let hp = s.hp; if (hp !== undefined && hp > 1.001) hp /= PLAYER.hp;
     this.wTired = damp(this.wTired, hp !== undefined ? sstep(0.45, 0.12, hp) : sstep(0.55, 0.9, this.hurt) * 0.6, 3, dt);
     this.wGoo = damp(this.wGoo, s.inEnemyInk && this.grounded && kid ? 1 : 0, 6, dt);
@@ -1638,10 +1609,10 @@ export class Character {
   /** Ideal standing plant (world) for a foot under the current body; returns the foot's world yaw. */
   _idealFoot(f, out) {
     const st = this.stance, R = this.root.position;
-    const kx = (f.side > 0 ? st[0] : st[3]) * (this.toonOn ? LEG_W : 1) + this.stepOfsX, kz = (f.side > 0 ? st[1] : st[4]) + this.stepOfsZ;
+    const kx = (f.side > 0 ? st[0] : st[3]) * LEG_W + this.stepOfsX, kz = (f.side > 0 ? st[1] : st[4]) + this.stepOfsZ;
     const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
     out.x = R.x + kx * c + kz * sn; out.z = R.z - kx * sn + kz * c; out.y = R.y;
-    return this.yaw + (f.side > 0 ? st[2] : st[5]) * (this.toonOn ? TOE_W : 1);
+    return this.yaw + (f.side > 0 ? st[2] : st[5]) * TOE_W;
   }
 
   /** Predicted gait landing (world) for a swing that touches down in tRem seconds. */
@@ -1650,7 +1621,7 @@ export class Character {
     const stHalf = (this.duty / this.cad) * 0.5;
     const yawP = this.yaw + this.yawRate * Math.min(tRem, 0.25) * 0.8;
     const hy = yawP + this.hipTwist;
-    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * (this.toonOn ? LEG_W : 1) * 0.85, 0.03, this.runW) * f.side;
+    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * LEG_W * 0.85, 0.03, this.runW) * f.side;
     const c = Math.cos(hy), sn = Math.sin(hy);
     const ta = Math.min(tRem, 0.15), ax = this.tread ? 0 : clamp(this.ra.x, -40, 40), az = this.tread ? 0 : clamp(this.ra.z, -40, 40);
     const px = R.x + this.gvx * tRem + 0.5 * ax * ta * ta, pz = R.z + this.gvz * tRem + 0.5 * az * ta * ta;
@@ -1709,16 +1680,18 @@ export class Character {
       const on = globalThis.__SKATE !== false && this.kidForm && (this.grounded || this.skate) && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
-      // propulsors: the kid hovers on the two water jets, feet hanging side by side, a slow float bob
-      if (this.skateW > 0.03) this.boardRoll = damp(this.boardRoll, clamp(-this.yawRate * 0.1, -0.3, 0.3), 8, dt);
-      const rk = Math.min(1, this.gv / 4), hov = (0.26 + 0.02 * Math.sin(this.t * 3.1) * (1 - 0.5 * rk)) * this.skateW;
-      this.model.position.y = hov;
+      const bd = this.board; bd.visible = this.skateW > 0.03;
+      if (bd.visible) {
+        this.boardRoll = damp(this.boardRoll, clamp(-this.yawRate * 0.1, -0.3, 0.3), 8, dt);
+        const rk = Math.min(1, this.gv / 4); bd.position.set(0, 0.06 + 0.012 * Math.sin(this.t * 2.6) * rk, 0); bd.rotation.set(0.04 * Math.sin(this.t * 2.1) * rk, 0, this.boardRoll + 0.05 * Math.sin(this.t * 1.7) * rk); bd.scale.setScalar(this.skateW); this.boardWake.material.opacity = 0.55 * rk * this.skateW; this.boardWake.scale.set(1 + 0.15 * Math.sin(this.t * 7), 0.8 + 0.5 * rk + 0.08 * Math.sin(this.t * 5), 1);
+      }
+      this.model.position.y = 0.062 * this.skateW;
       if (on) {
         const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
-        const sp = [[0.085, -0.02 - 0.05 * rk, 0.12], [-0.085, 0.03 - 0.03 * rk, -0.12]];
+        const sp = [[0.03, 0.2, 0.5], [-0.03, -0.19, 0.4]];
         for (let i = 0; i < 2; i++) {
           const f = F[i], [kx, kz, fy] = sp[i];
-          f.pw.set(R.x + kx * c + kz * sn, R.y + 0.035 * this.skateW, R.z - kx * sn + kz * c); f.n.set(0, 1, 0);   // (kid space: legs hang, knees soft)
+          f.pw.set(R.x + kx * c + kz * sn, R.y + 0.062, R.z - kx * sn + kz * c); f.n.set(0, 1, 0);
           f.yaw = this.yaw + fy; f.planted = true; f.sw = false; f.inSt = true; f.stU = 0.5; f.pitch = 0;
         }
         this.moving = false; this.feetValid = true; this.replant = false; this.plantW = damp(this.plantW, 1, 14, dt);
@@ -1882,14 +1855,14 @@ export class Character {
     const ft = this.footTwist * (1 - gw);
     P[HIPS + 1] += ft * 0.55; P[SPINE + 1] -= ft * 0.3; P[CHEST + 1] -= ft * 0.25;
 
-    // ---------------- propulsor glide: leaning into the boost, knees soft, arms out and back for balance, banking
+    // ---------------- skating crouch: knees bent, leaning into the ride, arms out for balance, banking with the turn
     const sk = this.skateW;
     if (sk > 0.001) {
-      const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3), rk = Math.min(1, this.gv / 6);
-      P[HIPS_P + 1] -= 0.03 * sk; P[HIPS] += (0.1 + 0.08 * rk) * sk; P[SPINE] += (0.08 + 0.06 * rk) * sk; P[CHEST] += 0.04 * sk;
+      const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3);
+      P[HIPS_P + 1] -= 0.085 * sk; P[HIPS] += 0.14 * sk; P[SPINE] += 0.1 * sk; P[CHEST] += 0.05 * sk;
       P[HIPS + 2] += bank * 0.5 * sk; P[SPINE + 2] += bank * 0.4 * sk; P[CHEST + 2] += bank * 0.3 * sk;
       const ao = sk * (1 - this.wAim);   // arms out for balance — until you aim: then the gun leads
-      P[UARML + 2] += 0.6 * ao; P[UARMR + 2] -= 0.6 * ao; P[UARML] -= 0.25 * ao; P[UARMR] -= 0.25 * ao; P[FARML] += 0.12 * ao; P[FARMR] += 0.12 * ao;
+      P[UARML + 2] += 0.55 * ao; P[UARMR + 2] -= 0.55 * ao; P[FARML] += 0.12 * ao; P[FARMR] += 0.12 * ao;
     }
 
     // ---------------- locomotion
@@ -3850,28 +3823,11 @@ export class Character {
     const tz = spr(sp, S_TANKZ, clamp(-this.kaz * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
     const tl = spr(sp, S_TANKL, 0, 2.4, 0.18, dt);
     this.slosh = Math.hypot(tx, tz);
-    const wob = 1 + clamp(tl * 0.06, -0.08, 0.08);
-    for (let i = 0; i < 2; i++) {
-      const f = T.fills[i], v = i === 0 ? this.inkS : this.jetS;
-      f.rotation.set(clamp(tz, -0.06, 0.06), 0, clamp(tx, -0.06, 0.06));
-      // a full jet tank hums: a faint pressure pulse says "ready"
-      const ready = i === 1 && v > 0.985 && this.skateW < 0.05 ? 0.025 * (0.5 + 0.5 * Math.sin(this.t * 7)) : 0;
-      f.scale.set(1 - this.slosh * 0.03 + ready, Math.max(0.004, v * wob) * T.h, 1 - this.slosh * 0.03 + ready);
-      f.visible = v > 0.005;
-    }
-    // propulsor jets: on while the kid boosts, longer with speed, flickering like a water jet
-    const jw = this.skateW, on = jw > 0.03 && T.group.visible;
-    for (let i = 0; i < 2; i++) {
-      const j = T.jets[i]; j.visible = on;
-      if (!on) continue;
-      const rk = Math.min(1, this.gv / 6), fl = Math.sin(this.t * 41 + i * 2.1) * 0.06 + Math.sin(this.t * 23 + i) * 0.04;
-      // vapour: the plume swirls round its own axis, breathes and stretches with speed
-      const L = (0.6 + 0.2 * rk) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
-      j.scale.set(w + fl, L, w - fl); j.rotation.y = this.t * 2.4 + i * 1.9;
-    }
-    if (this._jetMat) this._jetMat.opacity = Math.min(1, jw * 1.2);
-    const spl = T.splash; spl.visible = on && this.grounded !== false;
-    if (spl.visible) { const k = jw * (0.9 + 0.1 * Math.sin(this.t * 17)); spl.scale.set(k, 1, k * (1 + 0.25 * Math.min(1, this.gv / 6))); }
+    const f = T.fill;
+    f.rotation.set(clamp(tz, -0.06, 0.06), 0, clamp(tx, -0.06, 0.06));
+    const lvl = Math.max(0.004, this.inkS * (1 + clamp(tl * 0.06, -0.08, 0.08)));
+    f.scale.set(1 - this.slosh * 0.03, lvl * T.h, 1 - this.slosh * 0.03);
+    f.visible = this.inkS > 0.005;
   }
 
   /** kid-space transform of a bone (walks up to this.kid; ignores bone scale). */
@@ -4171,15 +4127,14 @@ export class Character {
   _updateMaterials(dt, s) {
     const t = this.t; const u = this.u;
     this._updateRim();
-    let fl = s.invuln ? 0.22 * (0.5 + 0.5 * Math.sin(t * TAU * 6)) : 0;
-    if (this._hitFl > 0) { fl = Math.max(fl, 0.75 * this._hitFl * this._hitFl); this._hitFl = Math.max(0, this._hitFl - dt * 8.5); }   // hit flash: ~0.12 s
+    const fl = s.invuln ? 0.22 * (0.5 + 0.5 * Math.sin(t * TAU * 6)) : 0;
     u.uFlash.value.setRGB(fl, fl, fl);
     const pul = 0.5 + 0.5 * Math.sin(t * TAU * 1.6);
     const gl = this.wGlow * (0.35 + 0.45 * pul);
     u.uGlow.value.copy(this.color).multiplyScalar(gl);
     const blink = this.wLow * (0.5 + 0.5 * Math.sin(t * TAU * 3.2));
     this.mats.fill.emissive.copy(this.color).multiplyScalar(0.12 + 0.9 * blink + 0.3 * this.wGlow * pul);
-    if (!this.kid.visible) { const f = this.tank.fill; f.scale.y = Math.max(0.004, this.inkS) * this.tank.h; f.visible = this.inkS > 0.005; for (const j of this.tank.jets) j.visible = false; this.tank.splash.visible = false; }
+    if (!this.kid.visible) { const f = this.tank.fill; f.scale.y = Math.max(0.004, this.inkS) * this.tank.h; f.visible = this.inkS > 0.005; }
     const ch = this.animKind === 'charger' ? this.charge : 0;
     const full = ch >= 0.995 ? 0.5 + 0.5 * Math.sin(t * TAU * 8) : 0;
     this.mats.glow.emissiveIntensity = 0.15 + 2.6 * ch * ch + 1.5 * full + 3 * this.chargeFlash;

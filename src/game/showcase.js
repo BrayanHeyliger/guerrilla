@@ -1020,46 +1020,34 @@ export class Showcase {
   _setColor(color) {
     this.color.copy(color);
     this.inkMat.color.copy(color);
-    if (this._sunM) this._sunM.rim.color.copy(color).lerp(this._c.setRGB(1, 0.62, 0.35), 0.35);
     this.inkMat.sheenColor.copy(color).lerp(this._c.setRGB(1, 1, 1), 0.55);
     this.confetti.setColor(color);
     this._tintLights();
   }
 
-  _buildLoadoutStage() { return this._buildSunsetStage(); }
-
-  // the pedestal: a glossy plum drum with a warm light ring round its top (no ink coat)
-  _sunsetMats() {
-    if (!this._sunM) this._sunM = {
-      body: new THREE.MeshStandardMaterial({ color: '#2a1840', roughness: 0.25, metalness: 0.2 }),
-      top: new THREE.MeshStandardMaterial({ color: '#3a2458', roughness: 0.2, metalness: 0.3 }),
-      rim: new THREE.MeshBasicMaterial({ color: '#ff8a4d' }),
-    };
-    return this._sunM;
-  }
-  _sunsetDrum(R, shape) {
-    const M = this._sunsetMats();
-    const body = new THREE.Mesh(drumGeometry(R, shape, 144), M.body);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 0.02, 64), M.top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.99, 0.022, 10, 96), M.rim);
-    rim.rotation.x = Math.PI / 2;
-    for (const m of [body, top]) m.receiveShadow = true;
-    return [body, top, rim];
-  }
-  _buildSunsetStage() {
+  _buildLoadoutStage() {
     const group = new THREE.Group();
-    const parts = this._sunsetDrum(PED.R, PED);
-    group.add(...parts);
+    const body = new THREE.Mesh(drumGeometry(PED.R, PED, 144), this.bodyMat);
+    body.receiveShadow = true;
+    const drips = makeDrips(11, 14, { w0: 0.036, w1: 0.07, L0: 0.05, L1: 0.3, longChance: 0.3 });
+    const ink = new THREE.Mesh(inkCoatGeometry(PED.R, PED.bevel, drips, { T0: PED.ink, du: 0.02, duF: 0.0034, NB: 26, seed: 5, depth: 0.42 }), this.inkMat);
+    ink.receiveShadow = true;
+    group.add(body, ink);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts };
+    return { group, parts: [body, ink] };
   }
 
   _buildResultsStage() {
     const group = new THREE.Group();
     const drums = SLOTS.map((S, i) => {
       const g = new THREE.Group();
-      g.add(...this._sunsetDrum(S.R, DRUM));
+      const body = new THREE.Mesh(drumGeometry(S.R, DRUM, 112), this.bodyMat);
+      body.receiveShadow = true;
+      const drips = makeDrips(31 + i * 7, 8, { front: 1.35, w0: 0.034, w1: 0.064, L0: 0.05, L1: 0.26, longChance: 0.35 });
+      const ink = new THREE.Mesh(inkCoatGeometry(S.R, DRUM.bevel, drips, { T0: DRUM.ink, du: 0.024, duF: 0.0042, NB: 22, seed: 9 + i, depth: 0.36 }), this.inkMat);
+      ink.receiveShadow = true;
+      g.add(body, ink);
       g.position.set(S.x, S.top, S.z);
       group.add(g);
       return g;
@@ -2745,7 +2733,7 @@ export class Showcase {
         return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight };
       };
       if (PEDESTAL.has(this.mode) || PEDESTAL.has(this._lastMode)) {
-        const b = box('.wr-shop:not(.is-leaving) .wr-card') || box('.iw-locker:not(.is-leaving) .iw-locker__body') || box('.iw-loadout:not(.is-leaving) .iw-loadout__body') || box('.iw-online:not(.is-leaving) .iw-hub__body');
+        const b = box('.iw-locker:not(.is-leaving) .iw-locker__body') || box('.iw-loadout:not(.is-leaving) .iw-loadout__body') || box('.iw-online:not(.is-leaving) .iw-hub__body');
         if (b && b.r > W * 0.2 && b.r < W * 0.8) U.panelR = b.r;
       } else {
         const tt = box('.iw-results:not(.is-leaving) .iw-res__title'), hd = box('.iw-results:not(.is-leaving) .iw-res__head'), bd = box('.iw-results:not(.is-leaving) .iw-res__body');
@@ -2786,11 +2774,10 @@ export class Showcase {
     const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);
     const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
     const fy = locker ? 0.86 : LOAD_FOCUS_Y;
-    const phone = locker && H <= 500;   // a phone held sideways: the surfer has to be big enough to judge the clothes
-    const kV = ((phone ? 0.68 : locker ? 0.56 : hub ? 0.5 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
+    const kV = ((locker ? 0.56 : hub ? 0.5 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
     const k = Math.min(kV, kW);
     let dist = H / (2 * k * tanH);
-    const sx = (freeL + freeR) * 0.5, sy = (phone ? 0.9 : locker ? 0.8 : hub ? 0.68 : 0.735) * H - fy * k;
+    const sx = (freeL + freeR) * 0.5, sy = (locker ? 0.8 : hub ? 0.68 : 0.735) * H - fy * k;
     const e = eOut3(t / 1.45);
     let yaw = 0.36 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e;
     let pitch = (locker ? -0.07 : -0.1) - 0.05 * (1 - e) + 0.012 * Math.sin(t * 0.29 + 1.3) * e;
@@ -2959,13 +2946,6 @@ export class Showcase {
       if (kind === 'bust') { fy = this._pv.y - 0.3; span = 1.2; }
       else if (kind === 'face') { fy = this._pv.y - 0.1; span = 0.5; pitch = -0.02; }
       else { fy = this._pv.y - 0.08; span = 0.64; }
-      if (c.hoodKind) { if (kind === 'bust') { fy = this._pv.y - 0.12; span = 1.15; } else if (kind !== 'face') { fy = this._pv.y + 0.02; span = 0.82; } }   // hoods: keep the whole hood and its topper in the tile
-      if (c.toonTop && c.kid) {   // beach snacks: keep the crown / cherry / stick in the bust tile and the eyes in the head tile
-        const top = c.kid.localToWorld(this._pv.set(0, c.toonTop, 0)).y, eyes = c.kid.localToWorld(this._pv.set(0, c.toonEyes, 0)).y;
-        if (kind === 'bust') { span = Math.max(span, (top - eyes) * 1.05 + 0.75); fy = top + 0.06 - span / 2; }
-        else if (kind === 'face') fy = eyes - 0.04;
-        else fy = eyes - 0.06;
-      }
     }
     const dist = span / 2 / Math.tan((fov * Math.PI) / 360);
     cam.fov = fov; cam.aspect = 1; cam.clearViewOffset();
@@ -3121,7 +3101,7 @@ function domBox(sel) {
   return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight };
 }
 const styleKey = (st) => (st && typeof st === 'object' ? Object.keys(st).sort().map((k) => `${k}:${st[k]}`).join('|') : '');
-const weaponKind = (id) => (WEAPONS[id] && (WEAPONS[id].model || WEAPONS[id].kind)) || id || 'shooter';
+const weaponKind = (id) => (WEAPONS[id] && WEAPONS[id].kind) || id || 'shooter';
 function copyCanvas(src) {
   const d = document.createElement('canvas');
   d.width = src.width; d.height = src.height;

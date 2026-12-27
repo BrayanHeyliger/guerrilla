@@ -9,7 +9,7 @@
 //   axes, local x axis (ax,az) unit; local z = (−az,ax)) — slabs turned about Y (obox). Internally every rect carries
 //   both (orect()), so code that only needs bounds keeps reading minX..maxZ (the AABB).
 //   Used for pilings, water foam, under-deck shading and the analytic deck shadow on the water.
-//   setTheme(name, weather) switches light/sky/sea in place (weather: 'clear' | 'cloudy' | 'rain', see weatherTheme); rebuildForArena(bounds, footprint) follows a stage change.
+//   setTheme(name) switches light/sky/sea in place; rebuildForArena(bounds, footprint) follows a stage change.
 //
 // Marina water mode (stage property — Halyard, by day or at dusk; each theme supplies its look in THEMES[*].marina):
 // level-derived hull / floating-slab sets (no sea inside hulls, deep shade under the decks), calm sheltered basin,
@@ -17,12 +17,10 @@
 // contours of the stage props for piles / fenders / boats), waterline strips on the faces (reflected-sun caustics +
 // hull wet band), a planar reflection of the stage (Environment._renderReflection, quality-scaled) and a baked
 // far-reflection cube for the distant land. The other stages keep the original open-sea shader untouched.
-import { BEACH } from './beach.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAYER } from '../config.js';
 import { G } from '../core/ctx.js';
-import { Rain } from '../fx/rain.js';
 
 const WATER_Y = PLAYER.waterY; // -1.6
 const DEG = Math.PI / 180;
@@ -110,59 +108,6 @@ const THEMES = {
 };
 
 const lin = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
-
-// ---------------------------------------------------------------------------------------------------------------
-// Weather: 'clear' (the theme as tuned), 'cloudy' (overcast: sun behind a full deck of cloud, soft shade, grey sky
-// and sea) or 'rain' (darker overcast + close haze + rain streaks, fx/rain.js). Derived from any theme, so day and
-// dusk both get it and the stage tuning stays in THEMES. Visual only: no gameplay change. Cost on a phone: cloudy =
-// none (same shaders, other uniforms); rain = one extra transparent draw (~700 quads on touch).
-// ---------------------------------------------------------------------------------------------------------------
-export const WEATHERS = ['clear', 'cloudy', 'rain'];
-const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
-const mixArr = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-const _wCache = new Map();
-function weatherTheme(name, weather) {
-  const B = THEMES[name] || THEMES.day;
-  if (weather !== 'cloudy' && weather !== 'rain') return B;
-  const key = name + ':' + weather;
-  if (_wCache.has(key)) return _wCache.get(key);
-  const wet = weather === 'rain';
-  const dusk = B.night > 0;                       // keep a trace of the warm horizon at dusk
-  const k = wet ? 0.93 : 0.86;                    // how far the sky goes grey
-  const sky = wet
-    ? { zenith: '#4c5868', skyMid: '#76828f', horizon: '#a3acb5', ground: '#55636e' }
-    : { zenith: '#6d7d90', skyMid: '#9ba7b5', horizon: '#cdd3d9', ground: '#6b7d89' };
-  const g = B.grade;
-  const T = {
-    ...B,
-    sunIntensity: B.sunIntensity * (wet ? 0.1 : 0.16), skySun: (B.skySun ?? B.sunIntensity) * (wet ? 0.32 : 0.45),
-    sunColor: mixHex(B.sunColor, '#f2f0ea', 0.5),
-    hemiSky: mixHex(B.hemiSky, '#d9dfe6', 0.6), hemiGroundK: (B.hemiGroundK ?? 1) * 0.7,
-    hemiIntensity: B.hemiIntensity * (wet ? 1.55 : 1.85), envK: (B.envK ?? 0.66) * (wet ? 1.45 : 1.7),
-    zenith: mixHex(B.zenith, sky.zenith, k), skyMid: mixHex(B.skyMid, sky.skyMid, k),
-    horizon: mixHex(B.horizon, sky.horizon, dusk ? k - 0.2 : k), ground: mixHex(B.ground, sky.ground, k),
-    horizonGlowK: B.horizonGlowK * (dusk ? 0.45 : 0.25), glow: [B.glow[0], B.glow[1] * 0.5, B.glow[2], B.glow[3] * 0.3],
-    sunDiskK: B.sunDiskK * (wet ? 0.04 : 0.12), sunRadius: B.sunRadius * 1.8,
-    cloudLit: mixHex(B.cloudLit, wet ? '#c9ced5' : '#eceff3', 0.7), cloudLitK: wet ? 0.8 : 0.9,
-    cloudShade: mixHex(B.cloudShade, wet ? '#5b6370' : '#7e8794', 0.75),
-    cloud: [wet ? 0.95 : 0.85, 1.0, (B.cloud[2] || 1) * (wet ? 2.2 : 1.4), B.cloud[3]], cloudCov: wet ? 1.0 : 0.95,
-    seaDeep: mixHex(B.seaDeep, wet ? '#203f55' : '#2a5470', 0.55), seaShallow: mixHex(B.seaShallow, wet ? '#3f7378' : '#4e8d92', 0.55),
-    seaCrest: mixHex(B.seaCrest, '#8fa9ae', 0.5), foam: mixHex(B.foam, '#eef2f4', 0.5),
-    seaAmbientK: B.seaAmbientK * 1.15, sunSpec: B.sunSpec * (wet ? 0.2 : 0.35), waveStrength: B.waveStrength * (wet ? 1.45 : 1.15),
-    haze: [B.haze[0] * (wet ? 2.8 : 1.6), B.haze[1], B.haze[2]],
-    fog: wet ? [10, B.fog[1] * 0.3] : [20, B.fog[1] * 0.6],
-    shafts: 0,
-    rain: wet ? 1 : 0,
-    grade: {
-      ...g,
-      uExposure: g.uExposure * (wet ? 1.0 : 1.03), uSat: g.uSat * (wet ? 0.84 : 0.9), uVib: g.uVib * 0.6, uContrast: g.uContrast * 0.97,
-      uShadowTint: mixArr(g.uShadowTint, [0.98, 1.0, 1.04], 0.7), uHighTint: mixArr(g.uHighTint, [1.0, 1.0, 1.0], 0.75),
-    },
-    marina: B.marina && { ...B.marina, caustic: B.marina.caustic * 0.25 },
-  };
-  _wCache.set(key, T);
-  return T;
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // GLSL
@@ -1563,7 +1508,7 @@ export class Environment {
     this._buildScenery();
     this._buildLife();
     scene.fog = new THREE.Fog(this.fogColor, 70, 1500);
-    this.setTheme(opts.theme || 'day', opts.weather);
+    this.setTheme(opts.theme || 'day');
   }
 
   // ------------------------------------------------------------------ uniforms
@@ -1863,7 +1808,7 @@ export class Environment {
     geo.setIndex(idx);
     const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.U };
     this.seaMat = new THREE.ShaderMaterial({ name: 'Sea', uniforms, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, lights: true, fog: false });
-    if ((typeof window !== 'undefined' && window.__wrLite) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocaustics'))) this.seaMat.defines.NO_CAUSTICS = '';   // A/B shots
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocaustics')) this.seaMat.defines.NO_CAUSTICS = '';   // A/B shots
     this.sea = new THREE.Mesh(geo, this.seaMat);
     this.sea.name = 'Sea';
     this.sea.position.y = WATER_Y;
@@ -1930,7 +1875,7 @@ export class Environment {
     // scenery comes from the baked far-reflection cube; below ultra the squid kids, FX particles, lamp posts, palms,
     // flags, light glows and spinners stay out too — they are most of the pass's draw calls (its real cost is CPU:
     // ~50 µs per draw) and all but vanish in a wave-broken reflection.
-    const hide = [this.sea, this.sky, this.lhBeam, this.city, this.terrain, this.staticScenery, this.ferris, this.trees, this.sailInst, this.gullInst, this.rain?.mesh];
+    const hide = [this.sea, this.sky, this.lhBeam, this.city, this.terrain, this.staticScenery, this.ferris, this.trees, this.sailInst, this.gullInst];
     if (q !== 'ultra') {
       for (const a of G.actors || []) if (a.character && a.character.root) hide.push(a.character.root);
       hide.push(...this._reflSkips(scene));
@@ -2510,7 +2455,6 @@ export class Environment {
     const lhBase = rock.heightAt(lhx, lhz);
     this._buildLighthouse(staticParts, lhx, lhBase - 0.3, lhz);
 
-    if (!BEACH) {
     // --- port quay + cranes + containers (south-east) ---
     const [qx, qz] = polar(-52, 335);
     const qYaw = Math.atan2(-qx, -qz); // local +z faces the arena
@@ -2535,9 +2479,8 @@ export class Environment {
     // quay lamps
     for (let lx = -100; lx <= 100; lx += 25) { const [x, z] = toQ(lx, 38); staticParts.push(xf(cyl(0.25, 0.3, 9, 5, '#9aa4ad'), x, quayTop + 4.5, z)); staticParts.push(xf(sph(0.9, 6, 4, '#ffd9a0', 1), x, quayTop + 9.3, z)); }
 
-    }
     // --- bridge (north) between the two headlands ---
-    if (!BEACH) this._buildBridge(staticParts, polar(97, 960), polar(150, 890));
+    this._buildBridge(staticParts, polar(97, 960), polar(150, 890));
 
     // --- ferris wheel on the city waterfront ---
     let fwd = 470;
@@ -2545,7 +2488,6 @@ export class Environment {
     const [fwx, fwz] = polar(4, fwd + 30);
     this._buildFerris(staticParts, fwx, city.heightAt(fwx, fwz) - 0.3, fwz);
 
-    if (!BEACH) {
     // --- waterfront promenade lights along the city shore ---
     for (let a = -14; a <= 58; a += 1.3) {
       let d = 480;
@@ -2556,7 +2498,6 @@ export class Environment {
       staticParts.push(xf(sph(1.1, 6, 4, '#ffcf8f', 1), x, city.heightAt(x, z) + 7.4, z));
     }
 
-    }
     const terrainMat = patchScenery(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), U, { terrain: true, shore: true });
     this.terrain = new THREE.Mesh(mergeGeometries(terrainParts), terrainMat);
     this.terrain.name = 'Terrain';
@@ -2569,7 +2510,6 @@ export class Environment {
 
     // --- city buildings (instanced boxes + round towers, window shader) ---
     this._buildCity(city, rnd);
-    if (BEACH && this.city) this.city.visible = false;
 
     // --- trees on islands (instanced) ---
     const treeParts = [
@@ -2931,7 +2871,6 @@ export class Environment {
     this.ferris.rotation.set(0, this._ferrisPose.yaw, 0, 'YXZ');
     this.ferris.frustumCulled = false;
     this.root.add(this.ferris);
-    if (BEACH) this.ferris.visible = false;
 
     // sailboats (instanced)
     const sp = [hullGeo({ L: 7, B: 2.3, D: 0.7, F: 0.8, sheer: 0.3, hull: '#fbfaf6', stripe: '#6fa6cf', bottom: '#d0675c', deck: '#d8c7a4' })];
@@ -3051,7 +2990,7 @@ export class Environment {
     return {
       zenith: U.uZenith.value, sky: U.uSkyMid.value, horizon: U.uHorizon.value, ground: this.hemi.groundColor,
       sun: this.sun.color, sunColor: this.sun.color, sunIntensity: this.sun.intensity, sunDir: U.uSunDir.value,
-      fog: this.fogColor, cloud: U.uCloudLit.value, night: U.uNight.value, weather: this.weather,
+      fog: this.fogColor, cloud: U.uCloudLit.value, night: U.uNight.value,
     };
   }
 
@@ -3085,17 +3024,8 @@ export class Environment {
     this._syncDeckShading();
   }
 
-  /** The browser handed back a lost 3D context: every baked target (clouds, sky light, deck field, far reflection)
-   *  came back empty. Bake them again for the current theme. */
-  rebakeAfterRestore() {
-    this._fieldKey = null;
-    try { this._syncDeckShading(); } catch (e) { /* no decks on this stage */ }
-    if (this.theme) this.setTheme(this.theme, this.weather);
-  }
-
-  setTheme(name, weather = 'clear') {
-    this.weather = WEATHERS.includes(weather) ? weather : 'clear';
-    const T = weatherTheme(name, this.weather);
+  setTheme(name) {
+    const T = THEMES[name] || THEMES.day;
     const r0 = this.renderer;
     this.theme = THEMES[name] ? name : 'day';
     const U = this.U;
@@ -3146,8 +3076,6 @@ export class Environment {
     this.fogColor.copy(U.uHorizon.value).lerp(U.uSkyMid.value, 0.15);
     if (this.scene.fog && this.scene.fog.isFog) { this.scene.fog.color.copy(this.fogColor); this.scene.fog.near = T.fog[0]; this.scene.fog.far = T.fog[1]; }
     this.lhBeam.visible = T.night > 0.01;
-    if (T.rain && !this.rain) this.rain = new Rain(this.root, { count: this.forceDeckField ? 700 : 1800 });
-    this.rain?.set(T.rain || 0, U.uHorizon.value);
     this._fitShadow();
     const cc = r0.getClearColor(new THREE.Color()), ca = r0.getClearAlpha();
     this._bakeClouds(T);
@@ -3162,7 +3090,6 @@ export class Environment {
     this._frameId++;
     this.U.uTime.value = this.time;
     if (camera) this.sky.position.copy(camera.position);
-    this.rain?.update(this.time, camera);
     this._animate(dt);
   }
 
@@ -3220,7 +3147,6 @@ export class Environment {
     if (this._envRT) this._envRT.dispose();
     this._cloudRT?.dispose(); this._cloudMat?.dispose();
     this._reflRT?.dispose(); this._farRT?.dispose(); this._stripMat?.dispose(); this._underMat?.dispose();
-    this.rain?.dispose();
     this._pmrem?.dispose();   // null under ?env=off
     this.U.uWaveTex.value?.dispose(); this.U.uFoamTex.value?.dispose(); this._fieldRT?.dispose(); this._fieldMat?.dispose(); this._fieldQuad?.geometry.dispose();
   }

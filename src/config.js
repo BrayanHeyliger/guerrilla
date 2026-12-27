@@ -17,7 +17,7 @@ export const TEAM_NAMES = ['Alpha', 'Bravo'];
 
 // ---- Player physics / feel (meters, seconds) ----
 export const PLAYER = {
-  hp: 160,              // balance pass (Dec 2026): was 100 — kids fell to 3 Spritzer hits in 0.2 s; now 5 hits / 0.4 s
+  hp: 100,
   specialChargeRate: 0.8,   // special meter points per m² of turf inked (0.8 = charges 20% slower); special ink never charges it
   radius: 0.38,
   height: 1.45,          // kid form standing height (feet -> top of head)
@@ -42,8 +42,8 @@ export const PLAYER = {
   inkRefillDelay: 0.9,
   enemyInkDps: 20,       // damage/s while standing in enemy ink ...
   enemyInkDamageCap: 40, // ... never takes you below (hp - cap) from ink alone
-  regenDelay: 1.0,      // (was 1.3)
-  regenRate: 30,        // (was 22) a full 160 comes back in ~5 s, as 100 did
+  regenDelay: 1.3,
+  regenRate: 22,
   regenRateSwim: 60,
   respawnTime: 5.5,
   // share of the special gauge you keep when splatted (a special running at the time ends and the gauge restarts
@@ -107,7 +107,7 @@ export const WEAPONS = {
     id: 'roller', name: 'Swell Roller', kind: 'roller', class: 'Roller',
     blurb: 'Roll out wide stripes of ground. Flick for a crushing splash.',
     stats: { range: 0.35, damage: 0.95, rate: 0.3, mobility: 0.55, paint: 0.95 },
-    rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 170,   // rolling over a kid still splats (was 140)
+    rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 140,
     flickInterval: 0.62, flickWindup: 0.22, flickInk: 9, flickDrops: 9,
     flickDamageNear: 125, flickDamageFar: 30, flickSpeed: 17, flickSpreadDeg: 34,
     impactRadius: 1.0,
@@ -140,7 +140,7 @@ export const WEAPONS = {
     stats: { range: 0.5, damage: 0.8, rate: 0.35, mobility: 0.6, paint: 0.7 },
     fireInterval: 0.6, windup: 0.12, inkPerShot: 6,
     throwSpeed: 15.5, lob: 0.3, blobs: 5, gravity: 20, drag: 0.25, reach: 9.5,
-    damage: 80, impactRadius: 1.05,       // two hits still soak at 160 hp (was 55); no distance falloff; only targets below you take less (belowFalloff per m, capped)
+    damage: 55, impactRadius: 1.05,       // no distance falloff; only targets below you take less (belowFalloff per m, capped)
     belowFalloff: 0.12, belowFalloffMax: 0.35,
     moveSpeedFiring: 4.2,
     special: 'blower', specialCost: 180, sub: 'sprinkler',
@@ -150,8 +150,7 @@ export const WEAPONS = {
     blurb: 'Spin up, then unleash a stream of water. A full spin reaches farthest and fires longest.',
     stats: { range: 0.88, damage: 0.55, rate: 1.0, mobility: 0.4, paint: 0.7 },
     chargeTime: 1.0, inkFull: 24, burstMin: 0.35, burstMax: 1.8, fireInterval: 0.05,
-    damage: 22, speedMin: 25,   // (was 26: the fastest stream, 8 hits / 0.35 s at 160 hp)
-    speedMax: 40, straightMin: 0.09, straightMax: 0.24, rangeMin: 10, rangeMax: 21,
+    damage: 26, speedMin: 25, speedMax: 40, straightMin: 0.09, straightMax: 0.24, rangeMin: 10, rangeMax: 21,
     spreadGround: 2.8, spreadAir: 6, impactRadius: 0.72, trailRadius: 0.38, trailEvery: 1.25,
     moveSpeedCharging: 3.3, moveSpeedFiring: 3.0,
     special: 'crab', specialCost: 200, sub: 'curtain',
@@ -173,7 +172,7 @@ export const WEAPONS = {
     stats: { range: 0.2, damage: 0.35, rate: 1.0, mobility: 1.0, paint: 0.5 },
     brushSpeed: 7.4, brushWidth: 0.95, brushInkPerMeter: 0.32, brushDamage: 30, brushHitCd: 0.35,
     swipeInterval: 0.16, swipeInk: 2.2, swipeDrops: 5, swipeSpeed: 12.5, swipeSpreadDeg: 40,
-    swipeDamageNear: 32, swipeDamageFar: 12, impactRadius: 0.7,   // swipe near was 26
+    swipeDamageNear: 26, swipeDamageFar: 12, impactRadius: 0.7,
     moveSpeedFiring: 5.8,
     special: 'stamp', specialCost: 170, sub: 'mist',
   },
@@ -184,9 +183,8 @@ export const WEAPONS = {
     stats: { range: 0.35, damage: 0.7, rate: 0.5, mobility: 0.6, paint: 0.55 },
     range: 7,
     // pellets: a narrow cone of `pellets` per shot; each does pelletDamage out to falloffStart (m), easing to
-    // pelletDamageFar at falloffEnd — a near-full blast (10–11 pellets) is 130–143, so two shots splat up close
-    fireInterval: 0.45, inkPerShot: 5.5, pellets: 11, pelletDamage: 13, pelletDamageFar: 4,   // (was 8 / 2.5)
-    falloffStart: 2.8, falloffEnd: 6.5,
+    // pelletDamageFar at falloffEnd — a near-full blast (10–11 pellets) is 80–88, so two shots splat up close
+    fireInterval: 0.45, inkPerShot: 5.5, pellets: 11, pelletDamage: 8, pelletDamageFar: 2.5, falloffStart: 2.8, falloffEnd: 6.5,
     projSpeed: 25, straightTime: 0.1, pelletGrav: 30, pelletDrag: 2, pelletLife: 0.6, pelletSize: 0.1, pelletPaint: 0.5,
     spreadDeg: 8, spreadAir: 10,
     moveSpeedFiring: 4.6, moveSpeedShield: 3.1,
@@ -209,8 +207,8 @@ export const WEAPONS = {
     flightTap: [5, 7.5], flightRing: [12.5, 16.5], flightFull: 21,   // straight flight per tier (m), then the arrow dives
     speedTap: 32, speedRing: [42, 48], speedFull: 58,       // arrow speed (m/s): fast, with a light arc
     straight: 0.05, grav: 6, diveGrav: 140, diveDrag: 6,    // past its flight an arrow noses down into the ground (~3-4 m)
-    damageTap: [14, 20], damageRing: [30, 38], damageFull: 90,   // direct hit, centre arrow (was 55)
-    sideMul: 0.8, sideFull: 70,                             // side arrows (full draw: centre + side = a splat; was 45)
+    damageTap: [14, 20], damageRing: [30, 38], damageFull: 55,   // direct hit, centre arrow
+    sideMul: 0.8, sideFull: 45,                             // side arrows (full draw: centre + side = a splat)
     fanTap: 8, fanRing: 6, fanFull: 4.5,                    // degrees between neighbouring arrows
     fuseRing: 0.7, fuseFull: 0.55,                          // lodged arrow → burst (s)
     burstRadius: [1.35, 1.8], burstInner: 0.6,              // [ring, full] (m); full damage inside burstInner
@@ -302,20 +300,7 @@ export const WEAPONS = {
 };
 // the roster (upstream's dualies / splatling / slosher were A/B-tested against ours and retired: twins, spinner and
 // bucket kept, wearing upstream's reticles + spin-up feedback — the defs above stay for old saves and the HUD kinds)
-// the crab blaster: a Spritzer in the rules, its own model (character-weapons.js 'pinza')
-WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Pinza', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
-// the beach-toy shooters: same rules as the Spritzer, each with its own model
-for (const [id, name, blurb] of [
-  ['tiburon', 'Tiburón', 'A shark with a mouthful of water.'],
-  ['rana', 'Rana', 'Hops along and spits a steady stream.'],
-  ['coco', 'Coco', 'A coconut with a straw and plenty of juice.'],
-  ['estrella', 'Estrella', 'A starfish that sprays from the middle.'],
-  ['pez', 'Pez Globo', 'Puffed up and full of water.'],
-  ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
-]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
-// pictures of the toy shooters for the menu cards
-for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
-export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
+export const WEAPON_ORDER = ['shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
 // effective reach (m) for aim assist, the in-range reticle and bots
@@ -615,7 +600,6 @@ export const DEFAULT_SETTINGS = {
   fpsCap: 0,                // frame rate limit: 0 = match the display (120 on ProMotion Macs), else 60 / 30
   master: 0.8, music: 0.6, sfx: 0.85,
   colorblind: false,
-  weather: 'random',        // 'random' (rolled per match) | 'clear' | 'cloudy' | 'rain' — cosmetic only
   minimap: true,
   matchLength: 180,
   lastMode: 'turf',         // battle mode last picked on the stage select: 'turf' | 'zones'
@@ -636,7 +620,6 @@ export const DEFAULT_SETTINGS = {
 // storage-related fields (paintAtlas, shadowSize, particles) stay exactly as the tier defines them.
 export function rendererQuality(settings, touch) {
   const q = QUALITY[settings?.quality] || QUALITY.high;
-  if (settings?.lite) return { ...q, pixelRatio: Math.min(q.pixelRatio, 1), shadowSize: 512, msaa: 0, bloom: false, ao: false, particles: 0.3 };
   if (!touch) return q;
   return { ...q, pixelRatio: Math.max(q.pixelRatio, TOUCH.minPixelRatio), msaa: Math.max(q.msaa, TOUCH.minMsaa) };
 }

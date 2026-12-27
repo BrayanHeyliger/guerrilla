@@ -685,7 +685,7 @@ function hudFrame(inner) {
     <path class="iw-fa" d="M70 140 q30 -14 60 0 q16 9 -8 18 q-30 10 -52 -2 q-12 -8 0 -16z"/><path class="iw-fb" d="M200 132 q26 -10 50 0 q12 7 -6 14 q-24 8 -44 -2 q-10 -6 0 -12z"/>
     <g transform="translate(145 92) scale(.46)" style="color:var(--a)">${SQUID.replace('class="iw-ico iw-squid"', 'x="0" y="0" width="64" height="64"')}</g>
     <g transform="translate(160 72)"><circle r="7" fill="none" stroke="#fff" stroke-width="3"/></g>
-    <rect x="128" y="10" width="64" height="16" rx="8" fill="${K}"/><text x="160" y="22" text-anchor="middle" font-family="WR Display, sans-serif" font-size="11" fill="#fff">2:47</text>${inner}`);
+    <rect x="128" y="10" width="64" height="16" rx="8" fill="${K}"/><text x="160" y="22" text-anchor="middle" font-family="Titan One, sans-serif" font-size="11" fill="#fff">2:47</text>${inner}`);
 }
 function previewFps(ctx) {
   const el = h('div', { class: 'iw-pv iw-pv--fps', html: hudFrame(`<g class="iw-pv-pop"><rect x="12" y="10" width="58" height="18" rx="6" fill="${K}"/><text x="41" y="23" text-anchor="middle" font-family="Rubik, sans-serif" font-weight="800" font-size="10.5" fill="#7dffa8">60 FPS</text></g>`) + '<div class="iw-pv-cap"></div>' });
@@ -705,7 +705,7 @@ function previewMinimap(ctx) {
 }
 
 function previewShake(ctx) {
-  const el = h('div', { class: 'iw-pv iw-pv--shake', html: `<div class="iw-pv-shake__frame">${hudFrame(`<g transform="translate(212 112)"><g class="iw-pv-boom"><path class="iw-fb" d="${splatShape(0, 0, 22, { seed: 9, arms: 9, drops: 0 }).core}"/><text y="5" text-anchor="middle" font-family="WR Display, sans-serif" font-size="13" fill="#fff" stroke="${K}" stroke-width="3" paint-order="stroke">BOOM</text></g></g>`)}</div><div class="iw-pv-cap"></div>` });
+  const el = h('div', { class: 'iw-pv iw-pv--shake', html: `<div class="iw-pv-shake__frame">${hudFrame(`<g transform="translate(212 112)"><g class="iw-pv-boom"><path class="iw-fb" d="${splatShape(0, 0, 22, { seed: 9, arms: 9, drops: 0 }).core}"/><text y="5" text-anchor="middle" font-family="Titan One, sans-serif" font-size="13" fill="#fff" stroke="${K}" stroke-width="3" paint-order="stroke">BOOM</text></g></g>`)}</div><div class="iw-pv-cap"></div>` });
   const frame = el.querySelector('.iw-pv-shake__frame');
   const boom = el.querySelector('.iw-pv-boom');
   const cap = el.querySelector('.iw-pv-cap');
@@ -920,14 +920,17 @@ function curveThrough(pts) {
   }
   return d;
 }
-/** Seeded gently wavy leading edge of a water sweep: [[dx (fraction of W), y (0..1)]…]. */
+/** Seeded wavy, drippy leading edge: [[dx (fraction of W), y (0..1)]…] with a few ink tongues pushing ahead. */
 export function sweepEdge(seed = 1, rows = 26) {
   const R = rng(seed * 7919 + 13);
-  const ph = [R() * TAU, R() * TAU];
+  const ph = [R() * TAU, R() * TAU, R() * TAU];
+  const tongues = Array.from({ length: 3 + ((R() * 3) | 0) }, () => ({ y: 0.08 + R() * 0.84, w: 0.03 + R() * 0.045, L: 0.05 + R() * 0.08 }));
   const pts = [];
   for (let i = 0; i <= rows; i++) {
     const y = -0.04 + (i / rows) * 1.08;
-    pts.push([0.03 * Math.sin(y * 6.3 + ph[0]) + 0.012 * Math.sin(y * 14.1 + ph[1]), y]);
+    let x = 0.024 * Math.sin(y * 6.3 + ph[0]) + 0.014 * Math.sin(y * 14.1 + ph[1]) + 0.007 * Math.sin(y * 29 + ph[2]);
+    for (const t of tongues) { const d = (y - t.y) / t.w; x += t.L * Math.exp(-d * d * 1.5); }
+    pts.push([x, y]);
   }
   return pts;
 }
@@ -939,15 +942,9 @@ export function sweepClip(edge, W, H, f, dir = 1) {
   const bx = dir > 0 ? -far : W + far;
   return `path('M${f1(bx)} ${f1(-0.04 * H - 20)}${curveThrough(pts)}L${f1(bx)} ${f1(1.04 * H + 20)}Z')`;
 }
-/** clip-path for a water ripple of radius r centred on (x, y): a circle with a softly waving rim. */
+/** clip-path for an ink splat of radius r centred on (x, y) (arms reach ≈ 1.5 r, valleys ≈ 0.8 r). */
 export function splatClip(x, y, r, seed = 3) {
-  const n = 72, ph = seed * 1.7;
-  let d = '';
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU, q = Math.max(0.01, r) * (1 + 0.025 * Math.sin(9 * a + ph));
-    d += `${i ? 'L' : 'M'}${f1(x + Math.cos(a) * q)} ${f1(y + Math.sin(a) * q)}`;
-  }
-  return `path('${d}Z')`;
+  return `path('${splatShape(x, y, Math.max(0.01, r), { seed, arms: 9, armLen: 0.5, drops: 0 }).core}')`;
 }
 /** Radius a splat centred on (x, y) needs before its valleys clear every corner of a W×H box. */
 export function splatCover(x, y, W, H) {
