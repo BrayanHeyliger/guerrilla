@@ -147,3 +147,8 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
 /* beach backdrop (game/beach.js): the dimming that made the arena recede is mostly lifted */
 .iw-results .iw-res__scrim { background: linear-gradient(180deg, rgba(10, 8, 18, 0) 0%, rgba(10, 8, 18, 0) 40%, rgba(10, 16, 34, .38) 56%, rgba(10, 16, 34, .55) 100%); }
 .iw-locker .iw-scrim-left { opacity: .22; }
+
+/* locker tabs on a phone: all of them fit inside the bar (words only, sized to the screen width) */
+.is-touchui .iw-ltabs { gap: 2px; }
+.is-touchui .iw-ltabs .iw-tab { flex: 1 1 auto; min-width: 0; padding: 0 3px; font-size: clamp(10px, 1.45vw, 13px); letter-spacing: .02em; white-space: nowrap; }
+.is-touchui .iw-ltabs .iw-tab i { display: none; }

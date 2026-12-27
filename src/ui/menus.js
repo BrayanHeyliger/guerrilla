@@ -176,7 +176,6 @@ const LOCKER_TABS = [
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
   { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
   { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
-  { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
@@ -1643,6 +1642,7 @@ export class Menus {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
       this._sfx('ui_toggle');
       restartAnim(shuffle, 'is-roll');
+      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // the water gun is not part of the Locker: keep it
       // shuffle only ever puts on what you own
       const mine = (st) => wearable(G.game?.profile, st);
       if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
