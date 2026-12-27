@@ -28,6 +28,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, damp, lerp, rng } from '../core/ctx.js';
 import { WEAPONS } from '../config.js';
+import { weaponKeyColor } from './character.js';
+import { getWeaponDef } from './character-weapons.js';
+import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
+import { GUN_SKINS } from './character-style.js';
 import { Beach } from './beach.js';
 
 // ================================================================================================ helpers
@@ -2887,6 +2891,9 @@ export class Showcase {
       if (PEDESTAL.has(this.mode) || PEDESTAL.has(this._lastMode)) {
         const b = box('.wr-shop:not(.is-leaving) .wr-card') || box('.iw-locker:not(.is-leaving) .iw-locker__body') || box('.iw-loadout:not(.is-leaving) .iw-loadout__body') || box('.iw-online:not(.is-leaving) .iw-hub__body');
         if (b && b.r > W * 0.2 && b.r < W * 0.8) U.panelR = b.r;
+        const col = this.mode === 'loadout' && box('.iw-loadout.wr-mod:not(.is-leaving) .wr-mod__hero');
+        U.s.column = !!(col && col.l > W * 0.4);
+        if (U.s.column) U.panelR = col.l - W * 0.015;
       } else {
         const tt = box('.iw-results:not(.is-leaving) .iw-res__title'), hd = box('.iw-results:not(.is-leaving) .iw-res__head'), bd = box('.iw-results:not(.is-leaving) .iw-res__body');
         if (tt && tt.r < W * 0.75) U.titleR = tt.r;
@@ -2934,10 +2941,11 @@ export class Showcase {
     const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
     const fy = locker ? 0.86 : LOAD_FOCUS_Y;
     const phone = locker && H <= 500;   // a phone held sideways: the surfer has to be big enough to judge the clothes
-    const kV = ((phone ? 0.68 : locker ? 0.56 : hub ? 0.5 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
+    const column = mode === 'loadout' && U.column;   // Loadout's own column: the whole stand stays above the Practice button
+    const kV = ((column ? 0.45 : phone ? 0.68 : locker ? 0.56 : hub ? 0.5 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
     const k = Math.min(kV, kW);
     let dist = H / (2 * k * tanH);
-    const sx = (freeL + freeR) * 0.5, sy = (phone ? 0.9 : locker ? 0.8 : hub ? 0.68 : 0.735) * H - fy * k;
+    const sx = (freeL + freeR) * 0.5, sy = (column ? 0.575 : phone ? 0.9 : locker ? 0.8 : hub ? 0.68 : 0.735) * H - fy * k;
     const e = eOut3(t / 1.45);
     let yaw = 0.36 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e;
     let pitch = (locker ? -0.07 : -0.1) - 0.05 * (1 - e) + 0.012 * Math.sin(t * 0.29 + 1.3) * e;
@@ -3007,7 +3015,7 @@ export class Showcase {
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
     const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '',
-      ...Object.keys(req.style || {}).sort().map((k) => `${k}:${req.style[k]}`)].join('|');
+      ...Object.keys(req.style || {}).sort().map((k) => `${k}:${JSON.stringify(req.style[k])}`)].join('|');
     const hit = this._pcache.get(key);
     if (hit) {
       // answer after the caller has put its card on screen: cards drop a picture that arrives while they are not attached
@@ -3050,6 +3058,15 @@ export class Showcase {
     this._renderPortraitSetup(S);
     // isolate the portrait kid in the showcase scene (lights stay)
     return this._renderPortraitRun(req, S, kind, r);
+  }
+
+  _gunModel(kind, skinIndex, color) {
+    const d = getWeaponDef(kind), skin = GUN_SKINS[skinIndex | 0];
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })), new THREE.Mesh(d.ink, getInkMaterial(color)));
+    d.body.computeBoundingBox();
+    g.userData.box = d.body.boundingBox.clone();
+    return g;
   }
 
   _renderPortraitSetup(S) {
@@ -3101,7 +3118,9 @@ export class Showcase {
     const keep = this._c.copy(this.color);
     const keepCol = new THREE.Color().copy(keep);
     if (idle) { this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout'); this._setColor(col); }
-    const c = new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
+    // kind 'gun': the water gun alone, in the colour picked for it, side on (Loadout's big picture)
+    const gun = kind === 'gun' ? this._gunModel(req.weapon || 'shooter', req.style?.guns?.[req.weapon] ?? req.style?.gun, col) : null;
+    const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
     const a = this._anim();
     c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
     if (req.smile) c.smile?.();
@@ -3113,7 +3132,8 @@ export class Showcase {
     // the subject sits a little high in frame
     let fy, span, yaw = -0.4, pitch = -0.06, fx = 0, fz = 0;
     const fov = 18;
-    if (kind === 'body') { fy = 0.72; span = 1.74; yaw = -0.3; pitch = -0.07; }
+    if (gun) { const b = gun.userData.box; fy = (b.min.y + b.max.y) / 2; fz = (b.min.z + b.max.z) / 2; span = Math.max(b.max.z - b.min.z, b.max.y - b.min.y) * 1.08; yaw = 1.25; pitch = -0.16; }
+    else if (kind === 'body') { fy = 0.72; span = 1.74; yaw = -0.3; pitch = -0.07; }
     else {
       c.getHeadPosition(this._pv);
       fx = this._pv.x; fz = this._pv.z;
@@ -3238,6 +3258,28 @@ export class Showcase {
   // Two layers, each rendered into the MSAA HDR target and composited: the lobby set (its own scene + camera; opaque,
   // dissolving with whatever is under it — or, while it covers the frame, drawn over a cleared canvas because main.js
   // skipped the world), then the studio overlay (pedestal / podium, premultiplied over the frame).
+  _loadoutBackdrop(r, opacity) {
+    if (!this._bd) {
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uA: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: `uniform float uA; varying vec2 vUv;
+          void main() {
+            vec3 c = mix(vec3(0.031, 0.086, 0.227), vec3(0.09, 0.345, 0.588), vUv.y);
+            c = mix(c, vec3(0.16, 0.745, 1.0), 0.30 * (1.0 - smoothstep(0.0, 0.42, distance(vUv, vec2(0.5, 0.55)))));
+            c = mix(c, vec3(0.47, 0.35, 1.0), 0.28 * (1.0 - smoothstep(0.0, 0.36, distance(vUv, vec2(0.86, 0.68)))));
+            float stripe = step(0.66, fract((gl_FragCoord.x * 0.906 + gl_FragCoord.y * 0.423) / 268.0));
+            gl_FragColor = vec4(c + 0.022 * stripe, uA);
+          }`,
+      });
+      this._bd = new THREE.Scene();
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false;
+      this._bd.add(q); this._bdMat = mat;
+    }
+    this._bdMat.uniforms.uA.value = opacity;
+    r.render(this._bd, this.compCam);
+  }
+
   render() {
     if (this._pq.length) this._portraitStep();
     const r = this.r, W = innerWidth, H = innerHeight;
@@ -3272,6 +3314,7 @@ export class Showcase {
         r.setRenderTarget(prevRT);
         this.beach.render(r, this.beachMode, W, H, this.t, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
       }
+      if (om === 'loadout') { r.setRenderTarget(prevRT); this._loadoutBackdrop(r, opacity); }
       this.scene.environment = G.env?.envMap || null;
       this.scene.environmentIntensity = (this.mood || MOODS.loadout).env;
       r.shadowMap.needsUpdate = true;

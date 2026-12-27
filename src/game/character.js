@@ -447,7 +447,7 @@ const K_DV_ST = [0.045, 0.08, 0.13, 0.2, 0.28, 0.38], K_DV_SY = [0.3, 0.72, 1.3,
 const _dAxis = new THREE.Vector3(), _dQ = new THREE.Quaternion(), _dC = new THREE.Vector3(), _fwdZ = new THREE.Vector3(0, 0, 1);
 // weapons animated with another kind's pose family (this.animKind); every other kind is its own family
 /** The dominant saturated colour of a weapon's shell (linear rgb), or null when the shell is mostly cream / grey. */
-function weaponKeyColor(d) {
+export function weaponKeyColor(d) {
   if (d._keyColor !== undefined) return d._keyColor;
   const col = d.body.getAttribute('color'), mat = d.body.getAttribute('aMat');
   const bins = new Map(); let grey = 0;
