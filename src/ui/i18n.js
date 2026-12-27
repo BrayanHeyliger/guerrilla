@@ -708,6 +708,8 @@ Most ground soaked in the match|Más suelo mojado de la partida
 Most soaks in the match|Más rivales mojados
 Most ground soaked on their team|Más suelo mojado de su equipo
 Never got soaked|Nunca lo mojaron
+Never soaked|Nunca lo mojaron
+Top all-round score|Mejor puntuación
 Soaked the fewest times|El menos mojado
 Top-3 ground without soaking anyone|Top 3 de suelo sin mojar a nadie
 Best all-round score against HULLBREAKER|El mejor contra HULLBREAKER
@@ -787,6 +789,11 @@ const PATTERNS = [
   [/^Your squad of 8 against (.+)\.$/i, 'Tu equipo de 8 contra $1.'],
   [/^Everyone's one squad against (.+?), a giant crab in a rusted container\. Sink it before time runs out!$/i, 'Todo el equipo contra $1, un cangrejo gigante. ¡Húndelo antes de que acabe el tiempo!'],
   [/^(\d[\d,.]*)p soaked$/i, '$1 p mojados'],
+  [/^(\d[\d,.]*) damage$/i, '$1 de daño'],
+  [/^(\d+) crablets$/i, '$1 cangrejitos'],
+  [/^(\d+) soaks?$/i, '$1 mojados'],
+  [/^(\d+) weak-point hits$/i, '$1 golpes débiles'],
+  [/^Soaked (\d+)×$/i, 'Mojado $1×'],
   [/^(\d[\d,.]*)p · 0 soaks$/i, '$1 p · 0 mojados'],
   [/^(.+) WINS!$/i, '¡Gana $1!'],
   [/^(\d+) bots? join (the squad|in)$/i, 'Entran $1 bots'],

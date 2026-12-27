@@ -1,0 +1,23 @@
+{
+  "generated": "2026-12-27T16:36:23.877Z",
+  "targetLufs": -14,
+  "tracks": {
+    "battle": [
+      {
+        "url": "songs/in%20game/Tecno%20Playa.mp3",
+        "title": "Tecno Playa",
+        "gainDb": -0.3,
+        "loop": true
+      }
+    ],
+    "battle_final": [
+      {
+        "url": "songs/now%20or%20never/Tecno%20Final.mp3",
+        "title": "Tecno Final",
+        "gainDb": -0.9,
+        "loop": false
+      }
+    ],
+    "menu": []
+  }
+}
