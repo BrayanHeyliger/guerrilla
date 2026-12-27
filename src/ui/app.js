@@ -1,7 +1,7 @@
 // Phone-app screens (held sideways): home with tabs, rooms, ranking and privacy. Mixed into Menus by menus.js.
 import { G } from '../core/ctx.js';
 import { gcBridge, gameCenterAvailable } from '../net/gamecenter.js';
-import { LOGO, dropLogoSVG } from './logo-drop.js';
+import { waterWord } from './logo-drop.js';
 
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
@@ -60,17 +60,26 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
       const modes = APP_MODES();
       let i = Math.max(0, modes.findIndex(([id]) => id === (st.mode || this._settings().lastMode)));
       const modeName = h('b', null, modes[i][1]);
-      const mode = h('button', { class: 'wr-mode' }, h('small', null, T('MODE · tap to change', 'MODO · toca para cambiar')), modeName);
+      const mode = h('button', { class: 'wr-mode' }, h('small', null, T('Mode', 'Modo')), modeName);
       this._bind(mode, { id: 'appmode', accept: () => { i = (i + 1) % modes.length; st.mode = modes[i][0]; this._setSetting('lastMode', st.mode); modeName.textContent = modes[i][1]; this._sfx('ui_click'); } });
-      const play = this._btn({ id: 'play', label: T('PLAY!', '¡JUGAR!'), cls: 'wr-play', sound: 'ui_confirm', accept: () => { st.mode = modes[i][0]; this._go('setup'); } });
+      const play = this._btn({ id: 'play', label: T('Play', 'Jugar'), cls: 'wr-play', sound: 'ui_confirm', accept: () => { st.mode = modes[i][0]; this._go('setup'); } });
       const t = Math.max(0, Math.min(1, prof.xp / Math.max(1, prof.xpToNext)));
-      const chip = h('div', { class: 'wr-me' }, h('em', null, String(prof.level)), h('div', null, h('b', null, prof.name), h('span', null, h('i', { style: `width:${(t * 100).toFixed(0)}%` }))));
-      const top = h('div', { class: 'wr-top' },
-        this._btn({ id: 'settings', label: T('Settings', 'Ajustes'), icon: GLYPHS.gear, cls: 'wr-pill', accept: () => this._go('settings') }),
-        this._btn({ id: 'privacy', label: T('Privacy', 'Privacidad'), cls: 'wr-pill', accept: () => this._go('privacy') }),
-        this._btn({ id: 'credits', label: T('Credits', 'Créditos'), cls: 'wr-pill', accept: () => this._go('credits') }));
-      const logo = LOGO ? h('div', { class: 'wr-logo', html: dropLogoSVG(LOGO) }) : h('img', { class: 'wr-logo', src: 'assets/brand/logo.webp', alt: 'Water Rumble' });
-      const el = h('div', { class: 'iw-screen iw-main wr-app' }, this._appShell('home', chip, top, logo, h('div', { class: 'wr-go' }, mode, play)));
+      // one order: who you are (top), the five places (left), one main action (bottom right)
+      const chip = h('div', { class: 'wr-me' }, h('em', { style: `--t:${(t * 100).toFixed(0)}%` }, h('span', null, String(prof.level))), h('div', null, h('b', null, prof.name), h('span', null, h('i', { style: `width:${(t * 100).toFixed(0)}%` }))));
+      const coins = this._btn({ id: 'coins', label: fmtInt(G.game?.profile?.coins || 0), cls: 'wr-coinpill', accept: () => this._go('shop') });
+      const gear = this._btn({ id: 'settings', label: T('Settings', 'Ajustes'), icon: GLYPHS.gear, cls: 'wr-gear', accept: () => this._go('settings') });
+      const logo = h('div', { class: 'wr-word', html: waterWord('water rumble') });
+      const row = (id, icon, label, to) => this._btn({ id: 'tab-' + id, label, icon, cls: 'wr-row-nav', accept: () => this._go(to) });
+      const menu = h('nav', { class: 'wr-menu' },
+        row('shop', ICONS.shop, T('Shop', 'Tienda'), 'shop'),
+        row('weapons', ICONS.gun, T('Weapons', 'Armas'), 'loadout'),
+        row('surfer', ICONS.surfer, T('Surfer', 'Surfista'), 'locker'),
+        row('rooms', ICONS.rooms, T('Rooms', 'Salas'), 'rooms'),
+        row('ranking', ICONS.cup, 'Ranking', 'ranking'));
+      const links = h('div', { class: 'wr-links' },
+        this._btn({ id: 'privacy', label: T('Privacy', 'Privacidad'), cls: 'wr-link', accept: () => this._go('privacy') }),
+        this._btn({ id: 'credits', label: T('Credits', 'Créditos'), cls: 'wr-link', accept: () => this._go('credits') }));
+      const el = h('div', { class: 'iw-screen iw-main wr-app wr-home' }, chip, coins, logo, gear, menu, links, h('div', { class: 'wr-go' }, mode, play));
       // your surfer stands on the stage behind the menu
       const sc = G.game?.showcase;
       if (sc) setTimeout(() => { if (this.current === 'main') { try { sc.showLocker(G.game.profile.style, G.teamColors[0], this._loadout().weapon); } catch (e) { console.warn('[app] surfer', e); } } }, 60);

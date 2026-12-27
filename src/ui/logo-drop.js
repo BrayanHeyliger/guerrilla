@@ -56,3 +56,15 @@ export function dropLogoSVG(v = LOGO, title = 'WATER RUMBLE') {
   const id = `wrl${++n}`;
   return `<svg class="wr-droplogo" viewBox="0 0 1100 550" role="img" aria-label="${title}" style="display:block;width:100%;height:auto;overflow:visible">${defs(id)}${VARIANTS[v](id)}</svg>`;
 }
+
+/** The name in rounded letters filled with water: white above the wave line, pale blue below it (home screen). */
+export function waterWord(text) {
+  const id = `wrw${++n}`;
+  const t = `<text x="300" y="66" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="72">${text}</text>`;
+  let wave = 'M0 48';
+  for (let x = 0; x < 600; x += 60) wave += ' q15 -7 30 0 t30 0';
+  return `<svg viewBox="0 0 600 90" role="img" aria-label="Water Rumble" style="display:block;width:100%;height:auto;overflow:visible">
+    <defs><clipPath id="${id}c">${t}</clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4d8ea"/><stop offset="1" stop-color="#6fa8c8"/></linearGradient></defs>
+    <g fill="#fff">${t}</g>
+    <g clip-path="url(#${id}c)"><path d="${wave} V90 H0 Z" fill="url(#${id}g)"/></g></svg>`;
+}
