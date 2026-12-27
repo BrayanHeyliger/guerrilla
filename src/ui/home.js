@@ -21,13 +21,20 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
     };
     const tile = (id, label, icon, to, tone) => btn(id, `wr-tile wr-tile--${tone}`, to, h('i', { html: icon }), h('span', null, label));
 
+    // "How to play" starts the guided match; the written controls stay under Settings and Pause
+    const guideTile = () => {
+      const b = h('button', { class: 'wr-tile wr-tile--sun' }, h('i', { html: GLYPHS.question }), h('span', null, T('How to play', 'Cómo jugar')));
+      this._bind(b, { id: 'howto', accept: () => { this._sfx('ui_confirm'); if (this.api.startGuide) this.api.startGuide(); else this._go('howto'); } });
+      return b;
+    };
+
     const play = btn('play', 'wr-hplay', 'mode', h('i', { class: 'wr-hplay__tri' }),
       h('span', null, h('b', null, T('PLAY', 'JUGAR')),
         h('span', { class: 'wr-hplay__modes' }, h('small', null, T('Soak War · Zone · Tide · Boss', 'Guerra de agua · Zona · Marea · Jefe final')))));
     const panel = h('nav', { class: 'wr-panel wr-glass' }, play,
       tile('loadout', T('Loadout', 'Armas'), GUN, 'loadout', 'sky'),
       tile('locker', T('Locker', 'Vestidor'), GLYPHS.hanger, 'locker', 'aqua'),
-      tile('howto', T('How to play', 'Cómo jugar'), GLYPHS.question, 'howto', 'sun'),
+      guideTile(),
       tile('settings', T('Settings', 'Ajustes'), GLYPHS.gear, 'settings', 'mint'),
       app ? tile('rooms', T('Online', 'Online'), GLYPHS.users, 'rooms', 'coral') : null,
       app ? tile('ranking', 'Ranking', GLYPHS.crown, 'ranking', 'sand') : null,

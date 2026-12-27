@@ -33,6 +33,7 @@ import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
 import { dressingFor } from './world/dressing.js';
 import { inMode, layoutFor, variantKey } from './world/variants.js';
+import { Guide } from './ui/guide.js';
 import './game/kits/index.js';   // kit weapons + subs register themselves (game/kits/registry.js)
 import { Physics, Hit } from './game/physics.js';
 import { NavGraph } from './game/nav.js';
@@ -659,6 +660,7 @@ class Game {
       startMatch: (o) => self.startMatch(o),
       // practice: solo on a random stage (no enemies, no clock); the loadout can be changed mid-session
       startPractice: (o) => self.startPractice(o),
+      startGuide: () => self.startGuide(),
       isPractice: () => self._inPractice(),
       practiceInfo: () => (self._inPractice() ? { map: self.mapDef.name, weapon: self.match.local?.weaponId, sub: self.match.local?.subId, special: self.match.local?.specialId } : null),
       practiceReset: () => self.practiceReset(),
@@ -968,7 +970,18 @@ class Game {
     for (const m of [this.levelMat, this.grateMat]) setLevelLamps(m, G.level, k);
   }
 
+  // "How to play": a solo match on the beach with a coach on top (ui/guide.js)
+  async startGuide() {
+    if (this._guideStarting) return;
+    this._guideStarting = true;
+    try {
+      await this.startMatch({ mapId: 'playa', practice: true });
+      if (this.match?.practice) this.guide = new Guide(this, { touch: this.touchMode });
+    } finally { this._guideStarting = false; }
+  }
+
   async startMatch(o = {}) {
+    this.guide?.dispose();
     const practice = !!o.practice;
     const opts = {
       mapId: o.mapId === 'sunset' ? 'tidewater' : (o.mapId || this.mapDef.id),
@@ -1213,6 +1226,7 @@ class Game {
     G.music?.resume?.();
   }
   async quitToMenu(screen = 'main') {
+    this.guide?.dispose();
     clearTimeout(this._netEndT);
     if (G.net && G.net.state !== 'offline' && G.net.state !== 'error') G.net.leave();
     this.input.exitLock();
