@@ -1343,7 +1343,7 @@ export class Menus {
       el, initial: selTicket(),
       onFocus: (f) => {
         if (f._mid && this._navFocus) select(f._mid, 'nav', f);
-        if (f._mid) f.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        if (f._mid) f.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
       },
       onNav: (dir) => {
         if (dir === 'tab_prev' || dir === 'tab_next') { setTime(st.mapId, dir === 'tab_prev' ? 'day' : 'dusk', 'tab'); return true; }
