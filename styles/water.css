@@ -511,3 +511,14 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
   .iw-ss.wr-mod .iw-ss__match .iw-lenlock b { font-size: calc(var(--m) * 2.8); }
   .iw-ss.wr-mod .iw-ss__match .iw-lenlock em { display: none; }
 }
+
+/* computer (mouse) screens: the home buttons are smaller; phones keep the big ones */
+html:not(.is-touchui) .wr-home .wr-panel { width: calc(var(--u) * 66); grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 1.1); }
+html:not(.is-touchui) .wr-home .wr-panel .wr-tile { height: calc(var(--u) * 11); font-size: calc(var(--u) * 1.9); padding: calc(var(--u) * 1.4); border-radius: calc(var(--u) * 2); }
+html:not(.is-touchui) .wr-home .wr-panel .wr-tile > i { width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); }
+html:not(.is-touchui) .wr-home .wr-panel .wr-tile--wide { grid-column: auto; }
+html:not(.is-touchui) .wr-home .wr-panel .wr-hplay { height: calc(var(--u) * 15); gap: calc(var(--u) * 2); padding: 0 calc(var(--u) * 2.6) calc(var(--u) * 2.4); border-width: calc(var(--u) * .5); border-radius: calc(var(--u) * 2.6); }
+html:not(.is-touchui) .wr-home .wr-hplay .wr-hplay__tri { width: calc(var(--u) * 7); height: calc(var(--u) * 7); }
+html:not(.is-touchui) .wr-home .wr-hplay .wr-hplay__tri::before { border-left-width: calc(var(--u) * 2.8); border-top-width: calc(var(--u) * 1.6); border-bottom-width: calc(var(--u) * 1.6); }
+html:not(.is-touchui) .wr-home .wr-panel .wr-hplay b { font-size: calc(var(--u) * 5.8); }
+html:not(.is-touchui) .wr-home .wr-panel .wr-hplay__modes small { font-size: calc(var(--u) * 2.1); }
