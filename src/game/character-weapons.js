@@ -260,6 +260,55 @@ function buildShooter() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------- pinza
+// The crab blaster (a shooter in the hands and in the rules): shell body, two pincers round the nozzle, eyes on stalks,
+// team water in a ringed tank on its back.
+function buildPinza() {
+  const P = new Parts(), I = new Parts(), T = new Parts();
+  pistolGrip(P, { T });
+  const coral = '#f0563e', belly = '#ffe8c8', gold = '#ffcc32', navy = '#1e2442', UP = new V3(0, 1, 0);
+  const ball = (p, s, col, mat = M.gloss) => { const g = new THREE.SphereGeometry(1, 16, 10); g.scale(...s); P.add(at(g, ...p), col, mat); };
+  const rod = (a, b, r0, r1, col, mat = M.gloss) => {
+    const A = new V3(...a), d = new V3(...b).sub(A), len = d.length();
+    const g = new THREE.CylinderGeometry(r1, r0, len, 10); g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); P.add(at(g, A.x, A.y, A.z), col, mat);
+  };
+  const ringZ = (p, R, r, col) => { const g = new THREE.TorusGeometry(R, r, 8, 20); P.add(at(g, ...p), col, M.gloss); };
+  ball([0, 0.072, 0.042], [0.045, 0.043, 0.098], coral);
+  ball([0, 0.058, 0.046], [0.041, 0.033, 0.088], belly, M.satin);
+  for (const z of [-0.002, 0.024, 0.05]) ball([0, 0.113, z], [0.006, 0.004, 0.006], gold);
+  // foregrip for the left hand
+  rod([0, 0.04, 0.071], [0, -0.008, 0.074], 0.012, 0.012, navy, M.rubber);
+  // nozzle
+  rod([0, 0.072, 0.12], [0, 0.072, 0.19], 0.017, 0.017, navy);
+  ringZ([0, 0.072, 0.146], 0.019, 0.0045, gold);
+  rod([0, 0.072, 0.186], [0, 0.072, 0.214], 0.0135, 0.009, gold);
+  ringZ([0, 0.072, 0.214], 0.0075, 0.0028, navy);
+  for (const sx of [-1, 1]) {
+    // pincer: arm, palm, two fingers
+    rod([sx * 0.037, 0.066, 0.092], [sx * 0.05, 0.072, 0.135], 0.009, 0.009, coral);
+    ball([sx * 0.048, 0.073, 0.152], [0.017, 0.022, 0.03], coral);
+    rod([sx * 0.048, 0.085, 0.164], [sx * 0.03, 0.09, 0.212], 0.012, 0.001, coral);
+    rod([sx * 0.048, 0.064, 0.168], [sx * 0.032, 0.056, 0.206], 0.008, 0.001, coral);
+    // eyes
+    rod([sx * 0.018, 0.102, 0.104], [sx * 0.022, 0.146, 0.116], 0.0045, 0.0045, coral);
+    ball([sx * 0.023, 0.153, 0.117], [0.0145, 0.0145, 0.0145], '#faf8f0');
+    ball([sx * 0.025, 0.154, 0.129], [0.0065, 0.0065, 0.0065], navy);
+  }
+  // tank: team water between two gold rings
+  const can = new THREE.CylinderGeometry(0.029, 0.029, 0.098, 20); can.rotateX(Math.PI / 2); I.add(at(can, 0, 0.142, 0.012));
+  for (const z of [-0.04, 0.064]) ringZ([0, 0.142, z], 0.029, 0.0065, gold);
+  rod([0, 0.168, 0.01], [0, 0.183, 0.01], 0.01, 0.01, navy);
+  return {
+    kind: 'pinza', body: P.build(), ink: I.build(),
+    parts: { trigger: part(T, TRIGGER_PIVOT) },
+    muzzle: new V3(0, 0.072, 0.222),
+    gripR: GRIP_PISTOL,
+    gripL: { pos: new V3(0, 0.02, 0.0705), handZ: new V3(0, 1, -0.12), handY: new V3(0.45, -0.05, -1) },
+    twirl: new V3(0, 0.03, 0.03),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------- roller
 function buildRoller() {
   const P = new Parts(), I = new Parts(), LED = new Parts();
@@ -1284,7 +1333,7 @@ function buildStamp() {
 
 const _cache = new Map();
 const BUILDERS = {
-  shooter: buildShooter, roller: buildRoller, charger: buildCharger, blaster: buildBlaster,
+  shooter: buildShooter, pinza: buildPinza, roller: buildRoller, charger: buildCharger, blaster: buildBlaster,
   dualies: buildDualies, slosher: buildSlosher, splatling: buildSplatling,
   bucket: buildBucket, spinner: buildSpinner, twins: buildTwins, brush: buildBrush,
   sp_zooka: buildZooka, sp_blower: buildBlower, sp_jetgun: buildJetgun, sp_stamp: buildStamp,

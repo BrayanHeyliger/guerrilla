@@ -3120,7 +3120,7 @@ function domBox(sel) {
   return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight };
 }
 const styleKey = (st) => (st && typeof st === 'object' ? Object.keys(st).sort().map((k) => `${k}:${st[k]}`).join('|') : '');
-const weaponKind = (id) => (WEAPONS[id] && WEAPONS[id].kind) || id || 'shooter';
+const weaponKind = (id) => (WEAPONS[id] && (WEAPONS[id].model || WEAPONS[id].kind)) || id || 'shooter';
 function copyCanvas(src) {
   const d = document.createElement('canvas');
   d.width = src.width; d.height = src.height;

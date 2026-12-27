@@ -302,7 +302,9 @@ export const WEAPONS = {
 };
 // the roster (upstream's dualies / splatling / slosher were A/B-tested against ours and retired: twins, spinner and
 // bucket kept, wearing upstream's reticles + spin-up feedback — the defs above stay for old saves and the HUD kinds)
-export const WEAPON_ORDER = ['shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
+// the crab blaster: a Spritzer in the rules, its own model (character-weapons.js 'pinza')
+WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Pinza', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
+export const WEAPON_ORDER = ['shooter', 'pinza', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
 // effective reach (m) for aim assist, the in-range reticle and bots

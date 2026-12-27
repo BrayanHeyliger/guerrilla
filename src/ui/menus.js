@@ -1766,7 +1766,7 @@ export class Menus {
 
     // ---- weapon cards (grid scales 4 → 9+: 4 columns up to 8, then 5, compact past one screen)
     const n = order.length;
-    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 5;   // 9–12 weapons: two rows of six
+    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : n <= 14 ? 7 : 5;   // 9–12 weapons: two rows of six
     const compact = n > cols;
     const cards = order.map((id, i) => {
       const w = Ws[id];
