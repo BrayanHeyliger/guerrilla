@@ -72,7 +72,23 @@ function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
 }
 function woodStand(R) {
   const side = flat('#8a5a33'), top = flat('#c9955f'), ring = flat('#35c6ff', { emissive: '#18a8ff', emissiveIntensity: 0.9 });
-  return [disc(R * 1.04, R * 1.04, -0.22, -0.05, side), disc(R * 1.12, R * 1.12, -0.2, -0.16, ring), disc(R * 0.95, R * 0.95, -0.05, PED.ink, top), disc(R * 0.7, R * 0.7, -1.4, -0.22, side)];
+  const out = [disc(R * 1.1, R * 1.1, -0.34, -0.05, side), disc(R * 1.12, R * 1.12, -0.09, -0.04, top), disc(R * 0.98, R * 0.98, -0.05, PED.ink, top), disc(R * 0.88, R * 1.06, -1.4, -0.34, side)];
+  // a barrel on the beach: plank seams, a painted wave band, a rope, a lifebuoy and a ring of splashing water
+  const ringMesh = (r, tube, y, mat, arc = Math.PI * 2, turn = 0) => {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48, arc), mat);
+    m.rotation.set(Math.PI / 2, 0, turn); m.position.y = y; m.visible = false; return m;
+  };
+  const dark = flat('#6b4122'), wave = flat('#2f9fd6'), foam = flat('#eafaff'), rope = flat('#d8b57a'), red = flat('#e8473f'), white = flat('#f6f2ea');
+  out.push(ringMesh(R * 0.64, 0.006, PED.ink, dark), ringMesh(R * 0.34, 0.006, PED.ink, dark), ringMesh(R * 1.115, 0.045, -0.23, wave), ringMesh(R * 1.12, 0.014, -0.185, foam), ringMesh(R * 1.12, 0.036, -0.34, rope), ringMesh(R * 1.12, 0.022, -0.405, rope));
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2, drop = new THREE.Mesh(new THREE.SphereGeometry(0.022 + 0.02 * ((k * 7) % 3), 8, 6), foam);
+    drop.position.set(Math.sin(a) * R * (1.2 + 0.05 * ((k * 5) % 3)), -0.36 + 0.07 * ((k * 11) % 4), Math.cos(a) * R * 1.22); drop.visible = false; out.push(drop);
+  }
+  for (let k = 0; k < 4; k++) {   // the lifebuoy hangs on the front, a little to the right
+    const q = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.052, 10, 14, Math.PI / 2), k % 2 ? white : red);
+    q.rotation.set(0, 0.55, k * Math.PI / 2 + 0.6); q.position.set(Math.sin(0.55) * R * 1.19, -0.3, Math.cos(0.55) * R * 1.19); q.visible = false; out.push(q);
+  }
+  return out;
 }
 function sandCastle(R) {
   const sand = flat('#d9b574'), top = flat('#ecd095'), dark = flat('#8a6a3a');
@@ -1193,7 +1209,7 @@ export class Showcase {
       this.chars.push(c);
       this.style = { ...look };
       this.look = null; this.lookNext = null; this.danceBack = -1;
-      this.t = 0; this.fadeIn = 0; this.emT0 = 0;
+      this.t = 0; this.fadeIn = 0; this.emT0 = 0; this._smileAt = 0;
       this.spin = 0; this.spinVel = 0; this.sinceDrag = 99;
       this.hopT = -99; this.hopWeapon = null;
       this.phase = 'emerge'; this.landT = -99; this.emerged = false;
@@ -1514,6 +1530,7 @@ export class Showcase {
     c.root.position.set(0, stageY + PED.ink * 0.5 + y, 0);
     c.root.scale.set(sxz, sy, sxz);
     c.root.rotation.y = -0.45 + yawStage + twirl;
+    if (this.mode === 'home' && !(this.t < this._smileAt)) { c.smile?.(); this._smileAt = this.t + 8; }
     c.update(dt, a);
     // contact shadow
     const hgt = Math.max(0, y);

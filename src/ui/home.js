@@ -44,7 +44,11 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
     const kit = btn('kit', 'wr-kit wr-glass', 'loadout', h('small', null, T('CURRENT LOADOUT', 'TU EQUIPO')),
       h('span', null, h('i', { html: weaponIcon(W.model || W.kind || lo.weapon) }), h('b', null, W.name)));
 
+    // bubbles drifting up the beach: left %, size in --u, seconds, delay
+    const bubbles = [[47, 3.2, 11, -2], [55, 1.8, 9, -6], [61, 2.6, 13, -9], [78, 4, 12, -4], [86, 2, 10, -7], [93, 2.8, 14, -1], [40, 1.6, 8, -5]]
+      .map(([x, s, d, w]) => h('i', { class: 'wr-home__bubble', style: `left:${x}%;width:calc(var(--u) * ${s});height:calc(var(--u) * ${s});animation-duration:${d}s;animation-delay:${w}s` }));
     const el = h('div', { class: 'iw-screen iw-main wr-home' + (app ? ' wr-app' : '') },
+      bubbles, h('i', { class: 'wr-home__splash' }),
       h('img', { class: 'wr-logo', src: LOGO_URL, alt: 'Water Rumble', draggable: 'false' }),
       panel, me, kit, h('div', { class: 'wr-ver' }, `v${this._version()}`));
     // your surfer, feet on the stand, behind the menu
