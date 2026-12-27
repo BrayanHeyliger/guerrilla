@@ -8,6 +8,20 @@ const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** do two same-facing rectangles lie (within 12 mm) on one plane and overlap by more than a sliver? */
+function facesOverlap(a, c) {
+  const dx = c.origin.x - a.origin.x, dy = c.origin.y - a.origin.y, dz = c.origin.z - a.origin.z;
+  if (Math.abs(dx * a.n.x + dy * a.n.y + dz * a.n.z) > 0.012) return false;
+  // separating axes of the two rectangles, in the shared plane
+  const corners = (f) => [[0, 0], [f.su, 0], [f.su, f.sv], [0, f.sv]].map(([s, t]) => f.origin.clone().addScaledVector(f.u, s).addScaledVector(f.v, t));
+  const A = corners(a), C = corners(c);
+  for (const ax of [a.u, a.v, c.u, c.v]) {
+    const pa = A.map((p) => p.dot(ax)), pc = C.map((p) => p.dot(ax));
+    if (Math.min(Math.max(...pa), Math.max(...pc)) - Math.max(Math.min(...pa), Math.min(...pc)) < 0.03) return false;
+  }
+  return true;
+}
+
 export class Level {
   // extra: collision-only boxes from set dressing ({min,max}, or {obox, center, size, rotY} for a turned prop; optional
   // roof / rail / perch flags) — solid, un-inkable, never rendered (the prop mesh is)
@@ -34,6 +48,23 @@ export class Level {
     this.hasRails = this.blocks.some((b) => b.rail);   // (actors only run the railing foot check where there are rails)
     this._buildHash();
     for (const b of this.blocks) this._buildFaces(b);
+    this._separateFaces();
+  }
+
+  // Two blocks whose faces share a plane flicker (z-fighting: a wall, its water, shimmering between two colours). The
+  // later face of each overlapping pair is drawn a couple of millimetres behind the earlier one (drawing only).
+  _separateFaces() {
+    const F = this.faces.filter((f) => !this.blocks[f.block].grate && this.blocks[f.block].solid);
+    for (const f of F) f.sink = 0;
+    for (let j = 1; j < F.length; j++) {
+      const c = F[j], near = [];
+      for (let i = 0; i < j; i++) {
+        const a = F[i];
+        if (a.block !== c.block && a.n.dot(c.n) > 0.9995 && facesOverlap(a, c)) near.push(_v.copy(c.origin).sub(a.origin).dot(a.n) + a.sink);
+      }
+      // step back until clear of every face already placed in this spot
+      for (let k = 0; k < 8 && near.some((d) => Math.abs(d - c.sink) < 0.0019); k++) c.sink += 0.002;
+    }
   }
 
   _addBlock(d) {
@@ -258,7 +289,8 @@ export class Level {
     const self = this;
     function vert(f, p, n) {
       const i = B.pos.length / 3;
-      B.pos.push(p.x, p.y, p.z); B.nor.push(n.x, n.y, n.z);
+      const k = f.sink || 0;
+      B.pos.push(p.x - f.n.x * k, p.y - f.n.y * k, p.z - f.n.z * k); B.nor.push(n.x, n.y, n.z);
       lin.copy(f.color); B.col.push(lin.r, lin.g, lin.b);
       Q.copy(p).sub(f.origin);
       const cu = Q.dot(f.u), cv = Q.dot(f.v);
