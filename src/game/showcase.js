@@ -57,9 +57,30 @@ const SLOTS = [
 ];
 const CHAR_H = 1.62; // squidkid height incl. hair
 const LOAD_FOCUS_Y = 0.76; // camera aims here on the loadout character (feet at 0)
-const PEDESTAL = new Set(['loadout', 'locker']); // modes that stand one squidkid on the ink pedestal
+const PEDESTAL = new Set(['loadout', 'locker', 'home']); // modes that stand one squidkid on the ink pedestal
 const OVERLAY = new Set(['loadout', 'locker', 'results']); // studio modes drawn over the live world
 // Online hub + room: staged in the LobbySet (src/game/lobbySet.js), drawn full-frame (see the lobby set section).
+// the two other stands a surfer can be on: planks and a blue light ring (main menu), a sand castle (locker).
+// The deck the feet rest on stays at y = 0, like the drum's.
+const flat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
+function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 40), mat);
+  m.position.set(x, (y0 + y1) / 2, z); m.receiveShadow = true; m.visible = false;
+  return m;
+}
+function woodStand(R) {
+  const side = flat('#8a5a33'), top = flat('#c9955f'), ring = flat('#35c6ff', { emissive: '#18a8ff', emissiveIntensity: 0.9 });
+  return [disc(R * 1.04, R * 1.04, -0.22, -0.05, side), disc(R * 1.12, R * 1.12, -0.2, -0.16, ring), disc(R * 0.95, R * 0.95, -0.05, PED.ink, top), disc(R * 0.7, R * 0.7, -1.4, -0.22, side)];
+}
+function sandCastle(R) {
+  const sand = flat('#d9b574'), top = flat('#ecd095'), dark = flat('#8a6a3a');
+  const out = [disc(R * 1.22, R * 1.02, -1.3, -0.07, sand), disc(R * 1.08, R * 1.08, -0.07, PED.ink, top)];
+  for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; out.push(disc(0.07, 0.06, PED.ink, 0.1, top, Math.sin(a) * R * 0.98, Math.cos(a) * R * 0.98)); }
+  for (const x of [-R * 1.3, R * 1.3]) out.push(disc(0.24, 0.19, -1.3, -0.2, sand, x, 0.2), disc(0.23, 0.23, -0.2, -0.13, top, x, 0.2));
+  out.push(disc(0.16, 0.12, -0.62, -0.34, dark, 0, R * 1.02));
+  return out;
+}
+
 const SET_MODES = new Set(['hub', 'lobby']);
 const SET_FADE = 0.45;        // set ⇄ world / pedestal / podium cross-dissolve (s)
 const GLIDE = 1.7;            // hub ⇄ room camera glide (s)
@@ -1050,9 +1071,11 @@ export class Showcase {
     const group = new THREE.Group();
     const parts = this._sunsetDrum(PED.R, PED);
     group.add(...parts);
+    const stands = { loadout: parts, home: woodStand(PED.R), locker: sandCastle(PED.R) };
+    group.add(...stands.home, ...stands.locker);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts };
+    return { group, parts, stands };
   }
 
   _buildResultsStage() {
@@ -1115,6 +1138,8 @@ export class Showcase {
   }
 
   showLoadout(weapon, color, style) { this._showPedestal('loadout', weapon, color, style); }
+  /** Main menu (ui/home.js): your surfer on a wooden stand, right of the menu panel. */
+  showHome(style, color, weapon) { this._showPedestal('home', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
   showLocker(style, color, weapon) { this._showPedestal('locker', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
   /** Online hub (menus.js 'online'): your kid on the pedestal right of the create / join cards. */
   showHub(style, color, weapon) { this._showPedestal('hub', weapon || this.weapon || G.game?.profile?.weapon || 'shooter', color, style); }
@@ -1152,6 +1177,7 @@ export class Showcase {
     }
     this.mode = mode;
     this._lastMode = mode;
+    for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode;
     this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout');
     this._setColor(color);
     const c = this.chars[0];
@@ -2783,6 +2809,13 @@ export class Showcase {
   // area right of the panel. Locker: closer, a touch lower angle, the kid fills more of the frame (the look is the point).
   _pedestalShot(mode, W, H, U, o) {
     const t = this.t, locker = mode === 'locker', hub = mode === 'hub';
+    if (mode === 'home') {
+      // whole kid and stand, right of the menu panel, feet about four fifths down the screen
+      const hf = 25, k = (0.56 * H) / CHAR_H, e = eOut3(t / 1.45);
+      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.82 * H - LOAD_FOCUS_Y * k; o.roll = 0;
+      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.09;
+      return o;
+    }
     const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);
     const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
     const fy = locker ? 0.86 : LOAD_FOCUS_Y;

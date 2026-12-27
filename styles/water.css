@@ -100,3 +100,49 @@ html:not(.is-touchui) .iw-loadout__body { bottom: calc(var(--u) * 1.2); }
 html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard { height: calc(var(--u) * 7.1); }
 html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard__icon svg, html:not(.is-touchui) .iw-loadout__body .iw-wgrid.is-compact .iw-wcard__icon img { height: calc(var(--u) * 3.2); }
 html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto; }
+
+/* ---------------------------------------------------------------- main menu (ui/home.js). --u: 1% of a 16:9 height */
+.wr-home { --u: min(calc(var(--vh, 1vh)), .5625vw); --ink: #1f3552; position: absolute; inset: 0; color: var(--ink); }
+.wr-home button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; pointer-events: auto; }
+.wr-glass { background: rgba(255,255,255,.64); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 10px 28px rgba(15,50,80,.22), inset 0 0 0 1.5px rgba(255,255,255,.85); }
+/* blur over the 3D stage costs frames on a phone: a plainer pane there */
+.is-touchui .wr-home .wr-glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.82); }
+.wr-home .wr-logo { position: absolute; left: calc(var(--u) * 11 + env(safe-area-inset-left)); top: calc(var(--u) * 2); width: calc(var(--u) * 46); pointer-events: none; }
+.wr-panel { position: absolute; left: calc(var(--u) * 6 + env(safe-area-inset-left)); bottom: calc(var(--u) * 4); width: calc(var(--u) * 62); box-sizing: border-box; padding: calc(var(--u) * 2); border-radius: calc(var(--u) * 3.6); display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1.6); }
+.wr-home .wr-hplay { grid-column: 1 / -1; height: calc(var(--u) * 16); display: flex; align-items: center; gap: calc(var(--u) * 3.4); padding: 0 calc(var(--u) * 3.4); text-align: left; border-radius: calc(var(--u) * 3); background: rgba(255,255,255,.86); box-shadow: inset 0 0 0 3px #f2c45a; }
+.wr-hplay__tri { border-left: calc(var(--u) * 6) solid #ee4450; border-top: calc(var(--u) * 3.7) solid transparent; border-bottom: calc(var(--u) * 3.7) solid transparent; }
+.wr-hplay b { display: block; font-size: calc(var(--u) * 6.4); line-height: 1; color: #ee4450; }
+.wr-hplay__modes { display: flex; gap: calc(var(--u) * .7); margin-top: calc(var(--u) * 1.2); }
+.wr-hplay__modes small { font-size: calc(var(--u) * 1.45); font-weight: 800; white-space: nowrap; background: rgba(31,53,82,.1); border-radius: 99px; padding: calc(var(--u) * .4) calc(var(--u) * 1); }
+.wr-home .wr-tile { height: calc(var(--u) * 8.6); display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.4); border-radius: calc(var(--u) * 2.2); font-size: calc(var(--u) * 2.45); font-weight: 800; box-shadow: inset 0 -4px 0 rgba(0,0,0,.08), inset 0 0 0 2px rgba(255,255,255,.7); }
+.wr-tile > i { display: grid; place-items: center; width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
+.wr-tile > i > * { width: 100%; height: 100%; }
+.wr-tile--sky { background: #36c9ea !important; } .wr-tile--aqua { background: #3fd1c0 !important; } .wr-tile--sun { background: #ffd451 !important; }
+.wr-tile--mint { background: #63dca6 !important; } .wr-tile--coral { background: #ff9a8b !important; } .wr-tile--sand { background: #f4dcae !important; }
+.wr-home .wr-tile--violet { background: #5661c9; color: #fff; }
+.wr-tile--wide { grid-column: 1 / -1; }
+.wr-app .wr-panel { gap: calc(var(--u) * 1.2); }
+.wr-app .wr-tile { height: calc(var(--u) * 8); }
+.wr-home button.is-focus, .wr-home button:focus-visible { outline: 3px solid #ffb13d; outline-offset: 2px; }
+.wr-home .wr-pill { position: absolute; right: calc(var(--u) * 3 + env(safe-area-inset-right)); top: calc(var(--u) * 3); display: flex; align-items: center; gap: calc(var(--u) * 1.8); padding: calc(var(--u) * .9) calc(var(--u) * 1.4) calc(var(--u) * .9) calc(var(--u) * 1); border-radius: 99px; }
+.wr-pill__av { width: calc(var(--u) * 7.2); height: calc(var(--u) * 7.2); border-radius: 50%; overflow: hidden; background: #bfeaf2; display: grid; place-items: center; }
+.wr-pill__av > * { width: 100%; height: 100%; object-fit: cover; }
+.wr-pill__who { display: grid; grid-template-columns: auto auto; column-gap: calc(var(--u) * 1.6); align-items: end; line-height: 1.15; }
+.wr-pill__who b { grid-column: 1 / -1; font-size: calc(var(--u) * 2.6); }
+.wr-pill__who span { font-size: calc(var(--u) * 1.75); font-weight: 800; }
+.wr-pill__who small { font-size: calc(var(--u) * 1.35); font-weight: 800; justify-self: end; }
+.wr-pill__bar { grid-column: 1 / -1; display: block; height: calc(var(--u) * .85); border-radius: 9px; background: rgba(31,53,82,.18); overflow: hidden; }
+.wr-pill__bar i { display: block; height: 100%; background: #17a794; }
+.wr-home .wr-pill__coins { display: flex; align-items: center; gap: calc(var(--u) * 1); background: rgba(255,255,255,.8); border-radius: 99px; padding: calc(var(--u) * 1) calc(var(--u) * 2); font-size: calc(var(--u) * 2.5); font-weight: 800; }
+.wr-pill__coins i { width: calc(var(--u) * 2.8); height: calc(var(--u) * 2.8); box-sizing: border-box; border-radius: 50%; background: #ffc13d; border: 3px solid #e8961a; }
+.wr-home .wr-kit { position: absolute; right: calc(var(--u) * 3.6 + env(safe-area-inset-right)); bottom: calc(var(--u) * 4.5); text-align: left; padding: calc(var(--u) * 1.5) calc(var(--u) * 2.2); border-radius: calc(var(--u) * 2.2); font-weight: 800; }
+.wr-kit small { display: block; font-size: calc(var(--u) * 1.45); letter-spacing: .08em; }
+.wr-kit > span { display: flex; align-items: center; gap: calc(var(--u) * 1.4); }
+.wr-kit i { display: grid; place-items: center; width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); }
+.wr-kit i > * { width: 100%; height: 100%; }
+.wr-kit b { font-size: calc(var(--u) * 2.35); }
+.wr-ver { position: absolute; right: calc(var(--u) * 4); bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 1.6); font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+.iw-logo__art { display: block; width: 100%; height: auto; margin: 0 auto; }
+.iw-logo--xl .iw-logo__art { width: min(640px, 70vw); }
+.iw-logo--md .iw-logo__art { width: min(360px, 50vw); }
+.iw-logo--sm .iw-logo__art { width: min(300px, 34vw); }

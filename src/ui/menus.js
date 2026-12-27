@@ -29,6 +29,7 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
+import { installHome } from './home.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
@@ -874,78 +875,6 @@ export class Menus {
         press.firstChild.textContent = m === 'pad' ? 'PRESS ANY BUTTON' : 'PRESS ANY KEY';
         press.lastChild.textContent = m === 'pad' ? '' : 'or click to start';
       },
-    };
-  }
-
-  // ================================================================ SCREEN: main
-  _scr_main() {
-    if (isAppLayout()) return this._appHome();
-    const prof = this._profile();
-    const lo = this._loadout();
-    const W = this._weapons()[lo.weapon];
-    const sp = this._special();
-    const sub = this._sub();
-    const items = [
-      { id: 'play', label: 'PLAY', sub: 'Soak · Zone · Tide · Boss', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('mode'), sound: 'ui_confirm' },
-      { id: 'online', label: 'ONLINE', sub: 'Play with friends · private rooms', icon: GLYPHS.online, cls: 'iw-btn--menu iw-btn--online', accept: () => this._go('online'), sound: 'ui_confirm',
-        badge: h('span', { class: 'iw-btn__live' }, h('i'), 'LIVE') },
-      { id: 'loadout', label: 'LOADOUT', icon: weaponIcon(W.model || W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
-      { id: 'locker', label: 'LOCKER', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
-      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'credits', label: 'CREDITS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
-    ];
-    // ONLINE = Game Center (iPhone app). The inherited relay (net/transport.js) belongs to INKWAVE's author and stays off.
-    const on = items.findIndex((x) => x.id === 'online');
-    if (gameCenterAvailable()) items[on] = { ...items[on], sub: '90-second matches', accept: () => this._go('versus') };
-    else if (!globalThis.__ONLINE) items.splice(on, 1);
-    const tilts = [-2.2, 1.3, 1.4, -1.1, 1.6, -1.3, 1.1];
-    const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i % tilts.length] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
-    const descText = h('span', { class: 'iw-main__desctext' });
-    const desc = h('div', { class: 'iw-main__desc iw-in iw-in--left' }, h('i', { class: 'iw-main__descdot' }), descText);
-    const xpT = clamp(prof.xp / Math.max(1, prof.xpToNext));
-    const tier = rankTier(prof.level);
-    const rank = RANK_TIERS[tier];
-    const nextRank = RANK_TIERS[tier + 1];
-    const avatar = h('div', { class: 'iw-profile__avatar' }, h('span', { class: 'iw-profile__avblob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-profile__squid', html: SQUID }));
-    this._portraitInto(avatar, { kind: 'head', size: 160 });
-    this._preloadStages();
-    const profile = this._panel('iw-profile iw-in iw-in--right',
-      avatar,
-      h('div', { class: 'iw-profile__info' },
-        h('div', { class: 'iw-profile__name' }, prof.name),
-        h('div', { class: `iw-profile__rank ${rank.cls}` }, h('i', { class: 'iw-profile__emblem', html: rankEmblem(tier) }), h('span', null, rank.name))),
-      h('div', { class: 'iw-profile__xp' },
-        h('span', { class: 'iw-lvl' }, h('small', null, 'LV'), String(prof.level)),
-        h('span', { class: 'iw-xpbar iw-xpbar--shine', style: { '--t': xpT.toFixed(3) } }, h('i'), h('b', { class: 'iw-xpbar__glint' })),
-        h('span', { class: 'iw-profile__xpnum' }, `${fmtInt(prof.xp)} / ${fmtInt(prof.xpToNext)} XP`)),
-      h('div', { class: 'iw-profile__stats' },
-        h('div', null, h('b', null, fmtInt(prof.wins)), h('span', null, 'WINS')),
-        h('div', null, h('b', null, fmtInt(prof.played)), h('span', null, 'MATCHES')),
-        nextRank ? h('div', { class: 'iw-profile__next' }, h('span', null, 'NEXT RANK'), h('b', null, `LV ${nextRank.lv}`)) : null));
-    const kit = this._panel('iw-kitcard iw-in iw-in--right',
-      h('div', { class: 'iw-kitcard__label' }, 'CURRENT LOADOUT'),
-      h('div', { class: 'iw-kitcard__main' },
-        h('span', { class: 'iw-kitcard__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
-        h('div', null, h('div', { class: 'iw-kitcard__name' }, W.name), h('div', { class: 'iw-kitcard__kind' }, W.class || KIND_LABEL[W.kind] || ''))),
-      h('div', { class: 'iw-kitcard__chips' },
-        h('span', { class: 'iw-chip' }, h('i', { html: SUB_ICONS[sub.id] || SUB_ICONS.bomb }), sub.name),
-        h('span', { class: 'iw-chip' }, h('i', { html: specialIcon(sp.id) }), sp.name)));
-    const el = h('div', { class: 'iw-screen iw-main' },
-      h('div', { class: 'iw-scrim-left' }),
-      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'sm') }),
-      h('nav', { class: 'iw-main__menu' }, btns),
-      desc,
-      h('div', { class: 'iw-main__side' }, profile, kit),
-      h('div', { class: 'iw-corner iw-corner--bl iw-in' }, `v${this._version()}`),
-      this._prompts([['Enter', 'A', 'Select'], ['Esc', 'B', 'Title']]));
-    return {
-      el, wrap: true, initial: btns[0],
-      onFocus: (f) => {
-        const t = MENU_DESC[f.dataset.id];
-        if (t && descText.textContent !== t) { descText.textContent = t; restartAnim(desc, 'is-swap'); }
-      },
-      onBack: () => { this._sfx('ui_back'); this.show('title', { back: true }); },
     };
   }
 
@@ -4415,6 +4344,7 @@ export class Menus {
 }
 
 installApp(Menus, { h, GLYPHS, fmtInt });
+installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon });
 installBuy(Menus, { h });
 installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout

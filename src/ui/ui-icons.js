@@ -579,8 +579,7 @@ export function richText(str) {
 // ------------------------------------------------------------------ logo
 /** The game's logo art. size: 'xl' | 'md' | 'sm' */
 export function logoMarkup(title = 'WATER RUMBLE', subtitle = '', size = 'xl') {
-  if (LOGO) return `<div class="iw-logo iw-logo--${size}"><div class="iw-logo__img">${dropLogoSVG(LOGO, title)}</div></div>`;
-  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__img" src="assets/brand/logo.webp" alt="${esc(title)}" draggable="false"></div>`;
+  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__art" src="assets/logo/water-rumble-logo.svg" alt="${title}" draggable="false"></div>`;
 }
 
 // ------------------------------------------------------------------ map thumbnails

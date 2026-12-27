@@ -1,0 +1,59 @@
+// The main menu, the same on web and iPhone: logo, a glass panel with Play and the other places, who you are and your
+// coins, the current loadout, and your own surfer standing on a wooden stand behind it. Mixed into Menus by menus.js.
+import { G } from '../core/ctx.js';
+import { isAppLayout } from './app.js';
+
+export const LOGO_URL = 'assets/logo/water-rumble-logo.svg';
+const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
+const T = (en, es) => (ES ? es : en);
+
+export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
+  Menus.prototype._scr_main = function () {
+    const app = isAppLayout();
+    const prof = this._profile();
+    const lo = this._loadout();
+    const W = this._weapons()[lo.weapon];
+    const btn = (id, cls, to, ...body) => {
+      const b = h('button', { class: cls }, ...body);
+      this._bind(b, { id, accept: () => { this._sfx('ui_confirm'); this._go(to); } });
+      return b;
+    };
+    const tile = (id, label, icon, to, tone) => btn(id, `wr-tile wr-tile--${tone}`, to, h('i', { html: icon }), h('span', null, label));
+
+    const play = btn('play', 'wr-hplay', 'mode', h('i', { class: 'wr-hplay__tri' }),
+      h('span', null, h('b', null, T('PLAY', 'JUGAR')),
+        h('span', { class: 'wr-hplay__modes' }, ['Soak War', 'Zone Control', 'Tide War', 'Boss Battle'].map((m) => h('small', null, m)))));
+    const panel = h('nav', { class: 'wr-panel wr-glass' }, play,
+      tile('loadout', T('LOADOUT', 'ARMAS'), weaponIcon(W.model || W.kind || lo.weapon), 'loadout', 'sky'),
+      tile('locker', T('LOCKER', 'VESTIDOR'), GLYPHS.hanger, 'locker', 'aqua'),
+      tile('howto', T('HOW TO PLAY', 'CÓMO JUGAR'), GLYPHS.question, 'howto', 'sun'),
+      tile('settings', T('SETTINGS', 'AJUSTES'), GLYPHS.gear, 'settings', 'mint'),
+      app ? tile('rooms', T('ONLINE', 'ONLINE'), GLYPHS.online, 'rooms', 'coral') : null,
+      app ? tile('ranking', 'RANKING', GLYPHS.crown, 'ranking', 'sand') : null,
+      tile('credits', T('CREDITS', 'CRÉDITOS'), GLYPHS.star, 'credits', 'violet' + (app ? '' : ' wr-tile--wide')),
+      app ? tile('privacy', T('PRIVACY', 'PRIVACIDAD'), GLYPHS.check, 'privacy', 'violet') : null);
+
+    const avatar = h('span', { class: 'wr-pill__av' });
+    this._portraitInto(avatar, { kind: 'head', size: 160 });
+    const xpT = Math.max(0, Math.min(1, prof.xp / Math.max(1, prof.xpToNext)));
+    const me = h('div', { class: 'wr-pill wr-glass' }, avatar,
+      h('div', { class: 'wr-pill__who' }, h('b', null, prof.name),
+        h('span', null, `LV. ${prof.level}`), h('small', null, `${fmtInt(prof.xp)} / ${fmtInt(prof.xpToNext)} XP`),
+        h('i', { class: 'wr-pill__bar' }, h('i', { style: `width:${(xpT * 100).toFixed(0)}%` }))),
+      btn('coins', 'wr-pill__coins', 'locker', h('i'), h('span', null, fmtInt(G.game?.profile?.coins || 0))));
+    const kit = btn('kit', 'wr-kit wr-glass', 'loadout', h('small', null, T('CURRENT LOADOUT', 'TU EQUIPO')),
+      h('span', null, h('i', { html: weaponIcon(W.model || W.kind || lo.weapon) }), h('b', null, W.name)));
+
+    const el = h('div', { class: 'iw-screen iw-main wr-home' + (app ? ' wr-app' : '') },
+      h('img', { class: 'wr-logo', src: LOGO_URL, alt: 'Water Rumble', draggable: 'false' }),
+      panel, me, kit, h('div', { class: 'wr-ver' }, `v${this._version()}`));
+    // your surfer, feet on the stand, behind the menu
+    const sc = G.game?.showcase;
+    if (sc) setTimeout(() => { if (this.current === 'main') { try { sc.showHome(G.game.profile.style, G.teamColors[0], this._loadout().weapon); } catch (e) { console.warn('[home] surfer', e); } } }, 60);
+    return {
+      el, wrap: true, initial: play,
+      onBack: () => { if (!app) { this._sfx('ui_back'); this.show('title', { back: true }); } },
+      destroy: () => { if (sc && !['main', 'loadout', 'locker'].includes(this.current) && sc.mode === 'home') sc.hide(); },
+    };
+  };
+}
