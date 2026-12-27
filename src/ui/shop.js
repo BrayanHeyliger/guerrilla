@@ -65,7 +65,7 @@ export function installShop(Menus, { h, GLYPHS, weaponIcon }) {
       };
       const picture = (card, it) => {
         const art = card.querySelector('.wr-art');
-        if (it.slot === 'weapon') { art.innerHTML = weaponIcon(Ws[it.i].kind || it.i); return; }
+        if (it.slot === 'weapon') { const w = Ws[it.i]; art.innerHTML = w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || it.i); return; }
         if (!sc?.portrait) return;
         const g = gen, head = it.slot === 'helm';
         const style = { ...this._style(), helm: 0, suit: 0, [it.slot]: it.i };

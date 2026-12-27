@@ -304,7 +304,18 @@ export const WEAPONS = {
 // bucket kept, wearing upstream's reticles + spin-up feedback — the defs above stay for old saves and the HUD kinds)
 // the crab blaster: a Spritzer in the rules, its own model (character-weapons.js 'pinza')
 WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Pinza', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
-export const WEAPON_ORDER = ['shooter', 'pinza', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
+// the beach-toy shooters: same rules as the Spritzer, each with its own model
+for (const [id, name, blurb] of [
+  ['tiburon', 'Tiburón', 'A shark with a mouthful of water.'],
+  ['rana', 'Rana', 'Hops along and spits a steady stream.'],
+  ['coco', 'Coco', 'A coconut with a straw and plenty of juice.'],
+  ['estrella', 'Estrella', 'A starfish that sprays from the middle.'],
+  ['pez', 'Pez Globo', 'Puffed up and full of water.'],
+  ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
+]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
+// pictures of the toy shooters for the menu cards
+for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
+export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
 // effective reach (m) for aim assist, the in-range reticle and bots

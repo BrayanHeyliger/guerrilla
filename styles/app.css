@@ -52,3 +52,8 @@
 .wr-price { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); z-index: 3; white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: #ffd23f; color: #201400; font: 400 11px 'WR Display', sans-serif; pointer-events: none; }
 .iw-ltile.is-locked, .iw-wcard.is-locked { opacity: .72; }
 .iw-wcard .wr-price { bottom: 4px; }
+
+/* toy shooters show their own picture instead of the generic icon */
+.iw-wcard__icon.wr-thumb img { width: 100%; height: calc(var(--u) * 5.6); object-fit: contain; }
+.iw-wgrid.is-compact .wr-thumb img, .iw-ldr__grid .wr-thumb img { height: calc(var(--u) * 4.3); }
+.wr-art img { width: 100%; height: 100%; object-fit: contain; }

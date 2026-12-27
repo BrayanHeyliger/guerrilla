@@ -18,7 +18,7 @@ export const SHOP_HELMETS = [
 // clothes are indices into the character-style.js tables
 const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500];
 const FLAT = { pants: 150, top: 150, shoe: 100 };
-export const WEAPON_PRICES = { pinza: 800, bow: 500, blade: 600, mitts: 500 };
+export const WEAPON_PRICES = { pinza: 800, pez: 900, caracola: 1200, bow: 500, blade: 600, mitts: 500 };
 export const COINS_WIN = 60, COINS_LOSS = 40;
 /** the style fields that can cost coins */
 export const PAID_SLOTS = ['helm', 'suit', 'pants', 'top', 'shoe'];

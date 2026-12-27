@@ -1766,7 +1766,7 @@ export class Menus {
 
     // ---- weapon cards (grid scales 4 → 9+: 4 columns up to 8, then 5, compact past one screen)
     const n = order.length;
-    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : n <= 14 ? 7 : 5;   // 9–12 weapons: two rows of six
+    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 7;   // 9–12 weapons: two rows of six
     const compact = n > cols;
     const cards = order.map((id, i) => {
       const w = Ws[id];
@@ -1774,7 +1774,7 @@ export class Menus {
       const c = h('button', { class: 'iw-wcard iw-in iw-in--pop' + (id === equipped ? ' is-equipped' : '') + (isNew ? ' is-new' : ''), style: { '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
         h('span', { class: 'iw-wcard__ink' }),
         h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-wcard__icon', html: weaponIcon(w.kind || id) }),
+        h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
         h('span', { class: 'iw-wcard__name' }, w.name),
         h('span', { class: 'iw-wcard__kind' }, classOf(w)),
         h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }),
@@ -3210,7 +3210,7 @@ export class Menus {
         const c = h('button', { class: 'iw-wcard iw-rowin' + (id === equipped ? ' is-equipped' : ''), style: { '--i': i, '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
           h('span', { class: 'iw-wcard__ink' }),
           h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-          h('span', { class: 'iw-wcard__icon', html: weaponIcon(w.kind || id) }),
+          h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
           h('span', { class: 'iw-wcard__name' }, w.name),
           h('span', { class: 'iw-wcard__kind' }, w.class || KIND_LABEL[w.kind] || ''),
           h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }), h('span', { class: 'iw-wcard__glare' }));
@@ -3237,7 +3237,7 @@ export class Menus {
       const drawer = h('div', { class: 'iw-ldr' },
         h('div', { class: 'iw-ldr__card' },
           h('div', { class: 'iw-ldr__head' }, h('span', { class: 'iw-seclabel' }, h('i', { html: WEAPON_ICONS.shooter }), 'CHOOSE YOUR WEAPON'), h('span', { class: 'iw-ldr__hint' }, this._hint('Enter', 'A', 'Equip'), this._hint('Esc', 'B', 'Close'))),
-          h('div', { class: 'iw-ldr__grid', style: { '--cols': order.length > 8 ? 5 : 4 } }, cards),
+          h('div', { class: 'iw-ldr__grid', style: { '--cols': order.length > 14 ? 7 : order.length > 8 ? 5 : 4 } }, cards),
           detail));
       drawer.addEventListener('pointerdown', (e) => { if (e.target === drawer) this._closeModal(); });
       drawer._show = show;
