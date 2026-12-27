@@ -1826,7 +1826,7 @@ export class Menus {
     const paintSwatches = () => swatches.forEach((b, i) => b.classList.toggle('is-on', i === colorOf(shown)));
     const toggleColors = (open) => {
       detail.classList.toggle('is-coloring', open);
-      colorBtn.lastChild.textContent = open ? 'LISTO' : 'COLOR';
+      colorBtn.lastChild.textContent = open ? 'DONE' : 'COLOR';
       if (open) paintSwatches();
     };
     const swatches = COLS.map((_, i) => {
