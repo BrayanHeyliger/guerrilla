@@ -220,7 +220,7 @@ export class Renderer {
   // halved density is immediately visible as blur on a 3x screen. Reducing resolution bought ~3 frames and cost the
   // whole image.
   dynFloor() {
-    if (this.touch) return 1;
+    if (this.touch) return this.q.pixelRatio > 1 ? 0.75 : 1;   // a sharp phone preset has room to step down
     // one small step at most: a picture that turns soft mid-match reads as broken graphics
     return 0.875;
   }

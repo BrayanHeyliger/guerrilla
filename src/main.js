@@ -146,6 +146,9 @@ class Game {
     // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
+    // iPhone app: the phone tier drew at 0.75 of a point, a soft picture on a 3x screen. Twice the density, and
+    // the resolution steps down on its own if a match can't hold its frame rate.
+    if (!this.lite && globalThis.Capacitor?.isNativePlatform?.()) QUALITY.low.pixelRatio = 1.5;
     this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
