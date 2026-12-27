@@ -4,6 +4,7 @@
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
 // Additive extras (optional for the engine): menus.setAccent(a, b), menus.setInputMode('kbm'|'pad'),
 // nav('tab_prev'|'tab_next') for LB/RB tab switching, menus.timeScale (debug slow-motion for JS-driven motion).
+import { cardLook, pickLook } from './tile-look.js';
 import {
   h, clamp, Spring, colorVars, toHex, splatSVG, fmtInt, fmtTime, pct, safeCall, restartAnim,
   prefersReducedMotion, easeOutCubic, easeInOutCubic, esc, blobPath,
@@ -1577,7 +1578,7 @@ export class Menus {
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
     const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
@@ -1623,7 +1624,7 @@ export class Menus {
       renderSheet();
     };
     // live 3D portraits: every tile shows *your* kid wearing that option (presets show the preset look)
-    const requestPortraits = () => {
+    const requestPortraits = (retry = 0) => {
       if (!sc || !sc.portrait) return;
       const g = ++gen;
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
@@ -1643,6 +1644,11 @@ export class Menus {
         }));
         handles.push(hd);
       }
+      // a card still showing the droplet after a few seconds asks again (twice at most)
+      if (retry < 2) setTimeout(() => {
+        if (g !== gen || !tiles.some((t) => t.isConnected && t._sec.art === 'portrait' && !t.classList.contains('has-pic'))) return;
+        requestPortraits(retry + 1);
+      }, 6000);
     };
     const showInfo = (t) => {
       const sec = t._sec, i = t._i;
@@ -1682,7 +1688,7 @@ export class Menus {
     const wear = (t) => {
       if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
       else if (!this._owns(t._sec.key, t._i)) { this._shopTab = shopTabFor(t._sec.key); this._sfx('ui_click'); this._go('shop'); }
-      else apply({ ...style, [t._sec.key]: t._i }, t._sec.cause, t);
+      else apply(pickLook(t._sec.key, t._i, style), t._sec.cause, t);
     };
     const randomise = () => {
       const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));

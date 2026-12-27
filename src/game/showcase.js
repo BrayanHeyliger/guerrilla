@@ -2882,7 +2882,11 @@ export class Showcase {
     };
     if (!read) { finish(null); return; }
     this._pflight = (this._pflight || 0) + 1;
-    read.then((cv) => { this._pflight--; finish(cv); }, (e) => { this._pflight--; console.error('[showcase] portrait read', e); finish(null); });
+    // a GPU read-back that never answers must not block every later portrait
+    let open = true;
+    const end = (cv) => { if (!open) return; open = false; clearTimeout(late); this._pflight--; finish(cv); };
+    const late = setTimeout(() => end(null), 4000);
+    read.then(end, (e) => { console.error('[showcase] portrait read', e); end(null); });
   }
 
   _renderPortrait(req) {
@@ -3036,6 +3040,7 @@ export class Showcase {
       };
       const p1 = r.compileAsync ? r.compileAsync(this.scene, this.camera) : Promise.resolve(r.compile(this.scene, this.camera));
       const p2 = r.compileAsync ? r.compileAsync(this._presScene, this.compCam) : Promise.resolve(r.compile(this._presScene, this.compCam));
+      setTimeout(() => { if (this._warmState === 'busy') done(); }, 5000);   // never leave the cards waiting on a stuck shader check
       Promise.all([p1, p2]).then(done, (e) => { console.warn('[showcase] warm-up', e); done(); });
     } catch (e) { console.warn('[showcase] warm-up', e); this._warmState = 'done'; }
   }
