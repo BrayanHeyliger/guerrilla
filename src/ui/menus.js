@@ -1046,7 +1046,8 @@ export class Menus {
     this._stageImgs = [];
     for (const m of this._maps()) {
       for (const t of ['day', 'dusk']) {
-        for (const sm of [true, false]) {
+        // phones: only the thumbnails up front. The 16 big pictures are ~150 MB once decoded; each loads when picked.
+        for (const sm of TOUCH_UI ? [true] : [true, false]) {
           const im = new Image();
           im.decoding = 'async';
           im.src = stageArt(m.id, t, sm);

@@ -3,6 +3,7 @@ import { initJuice } from './game/juice.js';
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
 import { initShop, earn, owns, buy } from './game/shop.js';
+import { resolveStyle } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -52,6 +53,8 @@ const REFRESH_RATES = [30, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]; // comm
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
+// same hash the locker uses, so a player who already opened it keeps the look they saw there
+const nameSeed = (str) => { let x = 2166136261; for (let i = 0; i < str.length; i++) { x ^= str.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
 const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
 
 // Modules that may fall back to a stub when their file is missing. Written as literal import() calls on purpose: a
@@ -150,6 +153,10 @@ class Game {
     if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
+    // one surfer everywhere: fill in the whole look once. A half-filled look was completed from the name of each
+    // model (home, locker, match), so the same player showed up with different faces and clothes.
+    const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
+    if (JSON.stringify(look) !== JSON.stringify(this.profile.style)) { this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
