@@ -1257,7 +1257,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
-    this.menus?.toast(`+${earn(p, won)} monedas`);
+    this.menus?.toast(`+${earn(p, won)} coins`);
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1315,7 +1315,7 @@ class Game {
     p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
-    this.menus?.toast(`+${earn(p, won)} monedas`);
+    this.menus?.toast(`+${earn(p, won)} coins`);
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1737,7 +1737,7 @@ class Game {
       else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low water! Hold SHIFT in your water to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
       else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your water and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : 'Soak the ground — most ground wins!';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : m.mode === 'boss' ? 'Spray HULLBREAKER before time runs out!' : m.mode === 'tide' ? 'Shoot the wave to flood their castle!' : 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }

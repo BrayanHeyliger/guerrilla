@@ -29,6 +29,7 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
+import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
 import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
@@ -1062,11 +1063,12 @@ export class Menus {
 
   _scr_setup() {
     const s = this._settings();
-    const maps = this._maps().filter((m) => !m.onlineOnly);   // (online-only stages live in the online lobby's picker)
     const diffs = this._diffs();
-    const byId = (id) => maps.find((m) => m.id === id);
     const st = this._setup || (this._setup = { times: {} });
     st.mode = modeOf(st.mode || s.lastMode);   // picked on the mode screen (Play › mode), else the last one played
+    // (online-only stages live in the online lobby's picker; Tide War only plays on the two-castle beach)
+    const maps = this._maps().filter((m) => (st.mode === 'tide' ? m.id === TIDE.mapId : !m.onlineOnly));
+    const byId = (id) => maps.find((m) => m.id === id);
     const boss = st.mode === 'boss';
     const durations = boss ? BOSS_DURATIONS : (MATCH.durations || [90, 180]);
     const diffText = (v) => (boss ? BOSS_DIFF_INFO[v] : DIFF_INFO[v]?.text) || '';
