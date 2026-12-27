@@ -967,7 +967,17 @@ export class Character {
     if (!this.dodge) return;
     const R = this.dodge; R.t += dt;
     const u = R.t / (R.dur || 0.3);
-    if (u >= 1) { this.dodge = null; m.quaternion.identity(); m.position.set(0, 0, 0); return; }
+    if (u >= 1 || (R.kind && this.form !== 'kid')) { this.dodge = null; m.quaternion.identity(); m.position.set(0, 0, 0); return; }
+    if (R.kind) {   // acrobatics (see trigger): one full turn about the body centre, in the kid's own axes
+      const e = u * u * (3 - 2 * u);
+      if (R.kind === 'spin') _dAxis.set(0, 1, 0);
+      else if (R.kind === 'flip') _dAxis.set(-1, 0, 0);
+      else _dAxis.set(0, 0, R.side);                     // barrel roll toward the side you are moving
+      _dQ.setFromAxisAngle(_dAxis, TAU * e);
+      m.quaternion.copy(_dQ);
+      _dC.set(0, 0.62, 0); m.position.copy(_dC).sub(_dC.clone().applyQuaternion(_dQ)); m.position.y += Math.sin(Math.PI * u) * 0.3;
+      return;
+    }
     // roll direction into root space (the engine sets root.rotation.y to the facing)
     const ry = this.root.rotation.y, c = Math.cos(-ry), s = Math.sin(-ry);
     const lx = R.dir.x * c + R.dir.z * s, lz = -R.dir.x * s + R.dir.z * c;
@@ -1238,6 +1248,14 @@ export class Character {
 
   trigger(name, arg) {
     const tr = this.tr, sp = this.sp;
+    // anime acrobatics: a jump while shooting turns into a side roll (moving sideways), a backflip (backing away) or a
+    // spin jump. Picture only: physics and aim are unchanged, and it works for bots and online players alike.
+    if (name === 'jump' && this.kidForm !== false && !this.dual && !this.weaponHidden && !this.dodge && (this.firingNow || this.lastShot < 0.25)) {
+      const m = this.moveNow, x = m ? m.x : 0, z = m ? m.z : 0;
+      const kind = z < -0.45 && -z >= Math.abs(x) ? 'flip' : Math.abs(x) > 0.45 ? 'side' : 'spin';
+      this.dodge = { t: 0, kind, side: x < 0 ? -1 : 1, dur: kind === 'spin' ? 0.55 : 0.6 };
+      this._hairKick(0, 1.6, 0);
+    }
     switch (name) {
       case 'shoot': {
         if (this.animKind === 'roller') { tr[T_FLICK] = 0; break; }
@@ -1437,6 +1455,7 @@ export class Character {
 
     // ---- inputs ----
     const form = s.form || 'kid';
+    this.firingNow = !!s.firing; this.moveNow = s.localMove;
     this.grounded = s.grounded ?? true;
     if (form !== this.form) {
       const k0 = this.form === 'kid', k1 = form === 'kid';

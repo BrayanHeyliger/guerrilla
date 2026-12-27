@@ -553,6 +553,30 @@ A starfish that sprays from the middle.|Una estrella de mar que dispara por el c
 Puffed up and full of water.|Inflado y lleno de agua.
 The sea shell that shoots the sea.|La caracola que dispara el mar.
 None|Ninguno
+Keep pushing!|¡Sigue empujando!
+Shoot the wave!|¡Dispara a la ola!
+Shoot the wave to push it back!|¡Dispara a la ola para devolverla!
+Hold the MAP button to plan a Super Jump|Mantén el botón del mapa para el súper salto
+Special ready! Press the WAVE button|¡Especial listo! Toca el botón de la ola
+Low water! Hold the SURF button in your water to refill|¡Poca agua! Mantén SURF en tu agua para recargar
+Hold the SURF button to swim in your water and refill|Mantén SURF para bucear en tu agua y recargar
+A teammate is charging a Cheer Orb — press the HORN button to cheer it on!|Un compañero carga una esfera: ¡anímalo!
+Practice · L to change loadout · ESC for the practice menu|Práctica
+Tap a teammate to Super Jump · tap the map button to close|Toca a un compañero para saltar · cierra con el mapa
+PLAN YOUR SUPER JUMP|Elige tu súper salto
+Plan a jump to a teammate|Planear salto a un compañero
+Super Jump to a teammate|Saltar hacia un compañero
+STAGE MAP|Mapa
+BASE|Base
+BEACON|Baliza
+ON RESPAWN|Al volver
+Lagoon|Laguna
+Deep Sea|Mar azul
+Ocean|Océano
+Turquoise|Turquesa
+Violet|Violeta
+Sea|Mar
+Beacons|Balizas
 Sign in to Game Center to play online|Inicia sesión en Game Center para jugar online
 Game Center is not available|Game Center no está disponible
 Nobody joined — try again|No entró nadie: inténtalo otra vez
@@ -795,7 +819,8 @@ const PATTERNS = [
   [/^(\d+) weak-point hits$/i, '$1 golpes débiles'],
   [/^Soaked (\d+)×$/i, 'Mojado $1×'],
   [/^(\d[\d,.]*)p · 0 soaks$/i, '$1 p · 0 mojados'],
-  [/^(.+) WINS!$/i, '¡Gana $1!'],
+  [/^(.+) WINS!$/i, (m, a) => `¡Gana ${es(a) ?? a}!`],
+  [/^SUPER JUMP → (.+)$/i, 'Súper salto → $1'],
   [/^(\d+) bots? join (the squad|in)$/i, 'Entran $1 bots'],
   [/^(\d+) of (\d+) ready$/i, '$1 de $2 listos'],
   [/^(.+) joined the room$/i, '$1 entró a la sala'],
