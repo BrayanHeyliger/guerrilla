@@ -870,12 +870,6 @@ function previewLink() {
   return { el, set() {} };
 }
 
-function previewTab(ctx) {
-  const t = ctx.tab || {};
-  const el = h('div', { class: 'iw-pv iw-pv--tab', html: `<div class="iw-pv-tab__icon">${GLYPHS[t.icon] || GLYPHS.gear}</div>
-    <div class="iw-pv-tab__list">${(t.rows || []).map((r) => `<span>${r.label}</span>`).join('')}</div>` });
-  return { el, set() {} };
-}
 function previewReset() {
   const el = h('div', { class: 'iw-pv iw-pv--tab', html: `<div class="iw-pv-tab__icon iw-pv-tab__icon--reset">${GLYPHS.reset}</div>
     <div class="iw-pv-cap">Press twice to restore <b>every setting</b> on every tab</div>` });
@@ -883,8 +877,21 @@ function previewReset() {
 }
 
 /** ctx: { value, settings, qualityTable, palettes, cbPalette, diffs, diffInfo, durations, tab } */
+// a real picture from the game
+function previewShot(src) {
+  const el = document.createElement('div');
+  el.className = 'iw-pv iw-pv--shot';
+  const img = document.createElement('img');
+  img.src = src; img.alt = ''; img.decoding = 'async';
+  el.appendChild(img);
+  return { el, set() {} };
+}
+
 export function createPreview(key, ctx = {}) {
   switch (key) {
+    case 'firstPerson': return previewShot('assets/ui/pv-firstperson.jpg');
+    case 'touchSensitivity': return previewLook(ctx, false);
+    case 'touchInvertY': return previewInvert(ctx);
     case 'sensitivity': return previewLook(ctx, false);
     case 'padSensitivity': return previewLook(ctx, true);
     case 'invertY': return previewInvert(ctx);
@@ -904,7 +911,8 @@ export function createPreview(key, ctx = {}) {
     case 'matchLength': return previewLength(ctx);
     case '_howto': return previewLink(ctx);
     case '_reset': return previewReset(ctx);
-    default: return previewTab(ctx);
+    case 'touchAutoFire': return previewAimAssist({ ...ctx, value: ctx.value ? 1 : 0 });
+    default: return previewShot('assets/ui/pv-firstperson.jpg');
   }
 }
 

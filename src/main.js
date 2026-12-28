@@ -1467,7 +1467,7 @@ class Game {
       if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
       this.events?.update(dt);
       if (m.attract) this._updateAttract(dt);
-      else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && this.rig.mode !== 'path') this.rig.follow(m.local, true);
+      else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && (this.rig.mode !== 'path' || !m.boss)) this.rig.follow(m.local, true);
     }
     if (!m || !m.paused) G.fx.update(dt, G.camera);
     if (!m || !m.paused) this.fxHooks?.update?.(dt);

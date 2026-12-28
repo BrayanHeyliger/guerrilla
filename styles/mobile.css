@@ -8,6 +8,7 @@
 .is-touchui .iw-sp, .is-touchui .iw-sb { display: none; }
 .is-touchui .iw-turf { right: auto; left: calc(50% + 0px); translate: -50% 0; top: calc(var(--u) * 7.4); }
 .is-touchui .iw-sp.is-ready ~ .iw-turf { translate: -50% 0; }
+.is-touchui .iw-hud.is-zones .iw-turf { top: calc(var(--u) * 10.6); }
 .is-touchui .iw-turf b { font-size: 14px; } .is-touchui .iw-turf small { font-size: 10px; } .is-touchui .iw-turf i { width: 14px; height: 14px; }
 .is-touchui .iw-feed { right: auto; left: calc(env(safe-area-inset-left) + 14px); top: 46%; align-items: flex-start; }
 .is-touchui .iw-feed__item { font-size: 12px; }
