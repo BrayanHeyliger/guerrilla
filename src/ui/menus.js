@@ -33,7 +33,7 @@ import { installHome } from './home.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
-import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
+import { SHOP_HELMETS, wearable, priceOf, levelNeeded } from '../game/shop.js';
 import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
@@ -1557,6 +1557,14 @@ export class Menus {
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
       if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
+      if (sec.key === '_presets') {
+        const toon = presets[i].style.toon;
+        if (!this._owns('surfer', toon)) {
+          const lv = levelNeeded(G.game?.profile, toon);
+          t.classList.add('is-locked');
+          t.appendChild(lv ? h('span', { class: 'wr-price wr-price--lv' }, `LEVEL ${lv}`) : this._priceTag(priceOf('surfer', toon)));
+        }
+      }
       this._fx(t, { tilt: 12 });
       this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
       return t;
@@ -1637,9 +1645,10 @@ export class Menus {
     const bar = this._buyBar(wallet);
     el.append(wallet, bar.el);
     // back to what is really worn (after trying something on)
-    const untry = () => { if (!bar.item) return; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
+    let peek = false;   // trying on a surfer that is still locked by level (no BUY bar to remember it)
+    const untry = () => { if (!bar.item && !peek) return; peek = false; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
     const apply = (next, cause, fromEl) => {
-      bar.hide();
+      bar.hide(); peek = false;
       next = resolve(next);
       if (same(next, style)) { this._sfx('ui_click'); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause)); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
       style = next;
@@ -1653,7 +1662,16 @@ export class Menus {
       return true;
     };
     const wear = (t) => {
-      if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
+      if (t._sec.key === '_presets') {
+        const look = dressed(presets[t._i].style), toon = presets[t._i].style.toon;
+        if (this._owns('surfer', toon)) { apply(look, 'preset', t); return; }
+        // locked: show it on the big surfer; coins are spent only with the BUY button
+        this._sfx('ui_click'); restartAnim(t, 'is-pick');
+        if (sc && sc.setStyle) safeCall(() => sc.setStyle(resolve(look), 'preset'));
+        const lv = levelNeeded(G.game?.profile, toon);
+        if (lv) { bar.hide(); peek = true; this.toast(`Reach level ${lv} to unlock`); return; }
+        bar.show('surfer', toon, presets[t._i].name, () => { apply(look, 'preset', t); t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove(); });
+      }
       else if (!this._owns(t._sec.key, t._i)) {
         // try it on the big surfer; the BUY bar does the spending
         const { key, cause } = t._sec, i = t._i;

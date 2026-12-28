@@ -5,7 +5,7 @@ import { installSpanish } from './ui/i18n.js';
 installSpanish();   // Spanish phones: every UI text, including the loading screen and the in-match HUD
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
-import { initShop, earn, owns, buy } from './game/shop.js';
+import { initShop, initSurfers, earn, owns, buy } from './game/shop.js';
 import { resolveStyle } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
@@ -162,8 +162,10 @@ class Game {
     if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
     // one surfer everywhere: fill in the whole look once. A half-filled look was completed from the name of each
     // model (home, locker, match), so the same player showed up with different faces and clothes.
+    const played = this.profile.style?.toon != null || (this.profile.matches || 0) > 0;
     const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
     if (JSON.stringify(look) !== JSON.stringify(this.profile.style)) { this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
+    if (initSurfers(this.profile, played)) saveJSON('inkwave.profile', this.profile);
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');

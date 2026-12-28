@@ -41,6 +41,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
 import { buildHelmet, addCrabGear, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
+import { bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS } from './shop.js';
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -584,6 +585,7 @@ export class Character {
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
     if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
+    this.body = INK_ON ? bodyTypeOf(this.style) : null;   // the surfer's body type (looks only)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -755,6 +757,12 @@ export class Character {
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
     if (this.crabSuit) addCrabGear(this.bones);
+    // body type: wider shoulders / hips and a bigger or smaller head (the girth is in the meshes, the height in the pose)
+    if (this.body) {
+      for (const n of ['uArmL', 'uArmR']) this.bones[n].position.x *= this.body.sh;
+      for (const n of ['thighL', 'thighR']) this.bones[n].position.x *= this.body.hw;
+      this.bones.head.scale.multiplyScalar(this.body.head);
+    }
     // limb constants for IK (rest directions / lengths)
     const lim = (up, lo, end, h0) => {
       const a = this.bones[lo].position.length(), b = this.bones[end].position.length();
@@ -853,6 +861,8 @@ export class Character {
     (this.xb.tank || this.bones.chest).add(g);
     if (this.xb.tank) g.position.sub(this.xb.tank.position);
     if (this.toon?.tank) { g.position.z += this.toon.tank[0]; g.position.y += this.toon.tank[1]; }
+    const back = this.body?.f.chest?.[1];
+    if (back && this.xb.tank) this.xb.tank.position.z *= 1 + (back - 1) * 1.6;   // the tank sits on a deeper back
     // twin tanks: [0] the kid's left = water to shoot (team colour), [1] right = propulsor charge (clear aqua)
     const glasses = [], fills = [], jets = [];
     for (let i = 0; i < 2; i++) {
@@ -1008,6 +1018,7 @@ export class Character {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }
+    if (this.body) for (const p of parts) if (p.key !== 'hair' && p.key !== 'eyes') p.geo = bodyGeometry(p.geo, this.body, this.rest);
     if (t === T_FAR) {
       const gp = this._tierParts(T_GAME), byKey = {};
       for (const p of gp) byKey[p.key] = p.geo;
@@ -3477,7 +3488,7 @@ export class Character {
       if (on) this.bomb.group.scale.setScalar(Math.max(0.05, backOut(clamp(this.bombT / 0.14, 0, 1), 2.6)));
     }
     // ---- kid group transform: squash/stretch, model offsets, rotation about the hips, form-change pop
-    const sq = this.kidScale;
+    const sq = this.kidScale * (this.body ? this.body.h : 1);
     let sqY = P[SQY] * this.kidSY * sq, sqX = P[SQXZ] * this.kidSXZ * sq;
     sqX = Math.max(1e-3, sqX); sqY = Math.max(1e-3, sqY);
     this.kid.scale.set(sqX, sqY, sqX);
