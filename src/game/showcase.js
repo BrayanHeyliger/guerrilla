@@ -3070,7 +3070,30 @@ export class Showcase {
     if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }))); g.add(m); }
     if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })));
     g.userData.box = new THREE.Box3().setFromObject(g);
+    // a pair of pistols shows as a pair, the second one tucked low behind the first (as on its card)
+    if (d.dual || d.mirrorDual) {
+      const size = g.userData.box.getSize(new THREE.Vector3()), two = g.clone();
+      two.position.set(-size.x * 1.2, -size.y * 0.36, -size.z * 0.34);
+      const pair = new THREE.Group(); pair.add(g, two); pair.userData.box = new THREE.Box3().setFromObject(pair);
+      return pair;
+    }
     return g;
+  }
+
+  // The big gun picture is lit like a product photo: bright neutral light, a matte-toy finish and next to no sky in the
+  // reflections, so its colours read as true as the card art (the arena's sea and sky washed them out on phones).
+  _gunStudio(gun) {
+    const was = { hemi: [this.hemi.intensity, this.hemi.color.getHex(), this.hemi.groundColor.getHex()], lights: [this.key.intensity, this.fill.intensity, this.rimA.intensity, this.rimB.intensity], env: this.scene.environmentIntensity, mats: new Map() };
+    gun.traverse((o) => { const m = o.material; if (m && !was.mats.has(m)) { was.mats.set(m, [m.clearcoat, m.roughness]); if (m.clearcoat) m.clearcoat = 0.05; if (m.roughness !== undefined) m.roughness = 0.7; } });
+    this.hemi.intensity = 3.2; this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x9a9aa8);
+    this.key.intensity = 2.0; this.fill.intensity = 1.4; this.rimA.intensity = this.rimB.intensity = 0.8;
+    this.scene.environmentIntensity = 0.1;
+    return () => {
+      for (const [m, [cc, ro]] of was.mats) { if (cc !== undefined) m.clearcoat = cc; if (ro !== undefined) m.roughness = ro; }
+      [this.hemi.intensity] = was.hemi; this.hemi.color.setHex(was.hemi[1]); this.hemi.groundColor.setHex(was.hemi[2]);
+      [this.key.intensity, this.fill.intensity, this.rimA.intensity, this.rimB.intensity] = was.lights;
+      this.scene.environmentIntensity = was.env;
+    };
   }
 
   _renderPortraitSetup(S) {
@@ -3166,10 +3189,12 @@ export class Showcase {
     this.scene.environment = G.env?.envMap || null;
     this.scene.environmentIntensity = MOODS.loadout.env;
     r.shadowMap.needsUpdate = true;
+    const unstudio = gun ? this._gunStudio(gun) : null;
     r.setRenderTarget(this._prt);
     r.setClearColor(0x000000, 0);
     r.clear(true, true, false);
     r.render(this.scene, cam);
+    unstudio?.();
     this._pres.uniforms.tMap.value = this._prt.texture;
     this._pres.uniforms.uExposure.value = r.toneMappingExposure;
     r.setRenderTarget(this._prt8);

@@ -697,6 +697,21 @@ Bee|Abeja
 King|Rey
 Fish|Pez
 Footballer|Futbolista
+Spritzer|Rociador
+Swell Roller|Rodillo Ola
+Glint Charger|Destello
+Popper Blaster|Cañón Globo
+Bilge Bucket|Cubo Marino
+Squall Spinner|Molinillo
+Twinfire Pistols|Pistolas Gemelas
+Swish Brush|Cepillo Chapoteo
+Canopy Brolly|Sombrilla
+Tideline Bow|Arco Marea
+Brine Cutlass|Sable de Mar
+Sponge Mitts|Guantes Esponja
+Twinfin Duo|Dúo Aletas
+Tidebucket Heaver|Gran Balde
+Gyre Hydrant|Hidrante
 Candy Stripes|Rayas dulces
 Tartan Shorts|Cuadros
 Hibiscus|Hibisco

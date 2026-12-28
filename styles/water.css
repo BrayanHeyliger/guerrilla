@@ -642,3 +642,5 @@ html:not(.is-touchui) .iw-results .iw-prompts { top: 18px; bottom: auto; }
 .iw-loadout.wr-mod > .iw-wd__kits .iw-kit { padding: 6px 8px; gap: 6px; }
 .iw-loadout.wr-mod > .iw-wd__kits b { font-size: clamp(11px, 1.6vh, 13px); overflow-wrap: break-word; }
 .iw-loadout.wr-mod .iw-stat { grid-template-columns: 8.4em minmax(0, 1fr); }
+/* phones: the gun's name keeps to one line, so the COLOR button under the stats is never squeezed */
+@media (orientation: landscape) { html.is-touchui .iw-loadout.wr-mod .iw-wd__name { font-size: clamp(19px, 6vh, 28px); white-space: nowrap; } }
