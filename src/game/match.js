@@ -5,6 +5,7 @@ import { MATCH, PLAYER, WEAPON_ORDER, SUB_ORDER, SPECIAL_ORDER, BOT_NAMES, TEAM_
 import { ZoneControl } from './zones.js';
 import { TideRules, TIDE } from './tide.js';
 import { Traps } from './traps.js';
+import { Maleta } from './maleta.js';
 import { randomStyle, presetStyle, ACTIVE_TOONS as LOOK_ACTIVE_TOONS } from './character-style.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
@@ -146,6 +147,8 @@ export class Match {
   _setupTraps() {
     this.traps?.dispose(); this.traps = null;
     if (!this.attract && !this.practice && this.mode !== 'boss' && G.nav) this.traps = new Traps(this);
+    this.maleta?.dispose(); this.maleta = null;
+    if (this.traps && !G.netm && !G.net?.match) this.maleta = new Maleta(this);
   }
 
   // Zone Control: ink laid while standing on (or aiming into) the live zone counts as objective play (results / XP)
@@ -173,6 +176,7 @@ export class Match {
 
   dispose() {
     this.tide?.dispose(); this.tide = null;
+    this.maleta?.dispose(); this.maleta = null;
     this.traps?.dispose(); this.traps = null;
     this.bossMode?.dispose(); this.bossMode = null; this.boss = null;
     for (const a of this.actors) { G.scene.remove(a.character.root); a.weaponRunner.reset(); a.character.dispose?.(); }
@@ -248,6 +252,7 @@ export class Match {
     this.tide?.update(dt);
     this.tide?._view(dt);
     this.traps?.update(dt);
+    this.maleta?.update(dt);
     // soft push between actors
     for (let i = 0; i < this.actors.length; i++) for (let j = i + 1; j < this.actors.length; j++) {
       const a = this.actors[i], b = this.actors[j];
