@@ -2,7 +2,7 @@
 // every outfit, weapon, animation, body type and hood keeps working. It replaces the old procedural head and eyes.
 import * as THREE from 'three';
 import { BONE_NAMES } from './character-geo.js';
-import { NK_MESH, NK_FACE } from './newkid-data.js';
+import { NK_MESH, NK_FACE, NK_SHUT } from './newkid-data.js';
 
 const S = 0.00255;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
@@ -13,9 +13,9 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const BONE = (n) => BONE_NAMES.indexOf(n);
 
-function build(name, { paint = false, shade = null } = {}) {
+function build(name, { shade = null } = {}) {
   const M = NK_MESH[name], P = new Int16Array(bytes(M.p)), N = new Int8Array(bytes(M.n)), I = new Uint16Array(bytes(M.i));
-  const n = P.length / 3;
+  const n = P.length / 3, U = M.u ? new Uint16Array(bytes(M.u)) : null;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
   const pw = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   const head = BONE('head'), neck = BONE('neck'), chest = BONE('chest');
@@ -25,8 +25,8 @@ function build(name, { paint = false, shade = null } = {}) {
     pos.set([x, y, z], i * 3);
     const nx = N[i * 3] / 127, ny = N[i * 3 + 1] / 127, nz = N[i * 3 + 2] / 127;
     nor.set([nx, ny, nz], i * 3);
-    uv.set([(px - 390) / 145, 1 - (py - 255) / 145], i * 2);
-    pw[i] = paint ? 1 - sstep(452, 468, d) : 0;      // the painting covers the front; back of head and nape stay plain
+    if (U) uv.set([U[i * 2] / 65535, U[i * 2 + 1] / 65535], i * 2);
+    pw[i] = U ? 1 : 0;                               // the head wears the painting, wrapped all the way round
     const c = shade ? shade(px, py, d, ny) : 1;
     col.set(Array.isArray(c) ? c : [c, c, c], i * 3);
     // same split as the old head: the neck base follows the chest, the neck the neck bone, everything else the head
@@ -52,7 +52,9 @@ let _geo = null;
 /** Shared meshes of the new head. */
 export function newKidGeometry() {
   return _geo || (_geo = {
-    head: build('head', { paint: true }),
+    head: build('head'),
+    // the neck matches the painted skin, shaded under the chin
+    neck: build('neck', { shade: (px, py) => { const k = 0.8 + 0.2 * sstep(378, 396, py); return [0.945 * k, 0.892 * k, 0.926 * k]; } }),
     // ears a touch rosier than the face, darker inside the bowl
     ears: build('ears', { shade: (px, py) => { const k = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [k, 0.9 * k, 0.9 * k]; } }),
     hair: build('hair'),
@@ -95,8 +97,8 @@ export function stripOldHead(geo) {
 
 // ---- textures: the painted face, re-tinted per skin tone, open and blinking ----------------------------------------
 // decoded as soon as the game loads, so portraits taken on the first frame already have a face
-const _img = typeof Image === 'undefined' ? null : new Image();
-if (_img) _img.src = NK_FACE;
+const load = (src) => { if (typeof Image === 'undefined') return null; const i = new Image(); i.src = src; return i; };
+const _img = { open: load(NK_FACE), shut: load(NK_SHUT) };
 const _tex = new Map();
 
 function texOf(canvas) {
@@ -107,36 +109,29 @@ function texOf(canvas) {
 function faceTextures(skinHex) {
   let T = _tex.get(skinHex);
   if (T) return T;
-  const size = 580, mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, size, size); return c; };
-  const open = mk(), shut = mk();
-  T = { open: texOf(open), shut: texOf(shut) };
+  const mk = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, 1024, 512); return c; };
+  const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
+  const k = tone.map((v, c) => v / [163, 83, 68][c]);
+  const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
+  const canvases = { open: mk(), shut: mk() };
+  T = { open: texOf(canvases.open), shut: texOf(canvases.shut) };
   _tex.set(skinHex, T);
-  const paintFace = () => {
-    const img = _img, g = open.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0, size, size);
-    const D = g.getImageData(0, 0, size, size), a = D.data;
-    const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
-    const k = tone.map((v, c) => v / [163, 83, 68][c]);
-    const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
-    for (let p = 0; p < a.length; p += 4) {
-      const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
-      const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes, brows, hair
-      a[p] = r * (1 + w * (k[0] - 1)); a[p + 1] = gg * (1 + w * (k[1] - 1)); a[p + 2] = b * (1 + w * (k[2] - 1));
-    }
-    g.putImageData(D, 0, 0);
-    // eyes shut: skin lids over both eyes with a soft lash line
-    const s2 = shut.getContext('2d');
-    s2.drawImage(open, 0, 0);
-    const lid = `rgb(${Math.round(148 * k[0])},${Math.round(70 * k[1])},${Math.round(60 * k[2])})`;
-    for (const [cx, side] of [[190, -1], [400, 1]]) {
-      s2.save(); s2.filter = 'blur(3px)'; s2.fillStyle = lid;
-      s2.beginPath(); s2.ellipse(cx, 284, 70, 39, side * -0.06, 0, Math.PI * 2); s2.fill(); s2.restore();
-      s2.strokeStyle = '#241112'; s2.lineWidth = 7; s2.lineCap = 'round';
-      s2.beginPath(); s2.moveTo(cx - 60, 286 - (side < 0 ? 6 : 0)); s2.quadraticCurveTo(cx, 314, cx + 60, 286 - (side > 0 ? 6 : 0)); s2.stroke();
-    }
-    T.open.needsUpdate = T.shut.needsUpdate = true;
-  };
-  if (_img?.complete && _img.naturalWidth) paintFace(); else _img?.addEventListener('load', paintFace, { once: true });
+  for (const key of ['open', 'shut']) {
+    const img = _img[key];
+    const paint = () => {
+      const g = canvases[key].getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 1024, 512);
+      const D = g.getImageData(0, 0, 1024, 512), a = D.data;
+      for (let p = 0; p < a.length; p += 4) {
+        const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
+        const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes or brows
+        a[p] = r * (1 + w * (k[0] - 1)); a[p + 1] = gg * (1 + w * (k[1] - 1)); a[p + 2] = b * (1 + w * (k[2] - 1));
+      }
+      g.putImageData(D, 0, 0);
+      T[key].needsUpdate = true;
+    };
+    if (img?.complete && img.naturalWidth) paint(); else img?.addEventListener('load', paint, { once: true });
+  }
   return T;
 }
 
@@ -176,7 +171,7 @@ export function newKidMaterials(skinHex, hairHex, blink) {
   return {
     nkFace: head,
     nkSkin: Object.assign(soften(skinMat(skinHex)), { customProgramCacheKey: () => 'nkSoft' }),
-    nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true }),
-    nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true }),
+    nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }),
+    nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }),
   };
 }
