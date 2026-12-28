@@ -126,8 +126,18 @@ export const SUITS = [
   { theme: 'beach', a: '#15161b', b: '#1fd0ff', c: '#1fd0ff', shorts: '#15161b', shoe: '#15161b', sole: '#1fd0ff', strap: '#1fd0ff', legs: '#15161b', legs2: '#1fd0ff', lp: 8, arms: '#15161b', arms2: '#1fd0ff', ap: 8 }, // 14 wetsuit (full)
   { theme: 'fun',  a: '#4fbf5a', b: '#e9f5c8', c: '#2f8a3a', shorts: '#4fbf5a', shoe: '#2f8a3a', sole: '#e9f5c8', strap: '#2f8a3a', legs: '#4fbf5a', legs2: '#4fbf5a', lp: 0, arms: '#4fbf5a', arms2: '#4fbf5a', ap: 0 }, // 15 dino pyjamas (full)
   { theme: 'hero', a: '#2253d6', b: '#e5252a', c: '#ffd23f', shorts: '#e5252a', shoe: '#e5252a', sole: '#ffd23f', strap: '#ffd23f', legs: '#2253d6', legs2: '#e5252a', lp: 0, arms: '#2253d6', arms2: '#2253d6', ap: 0 }, // 16 superhero (full)
+  { theme: 'job', hood: 'h_poli', a: '#1f3566', b: '#ffd23f', c: '#101522', shorts: '#16223f', shoe: '#14161c', sole: '#2a2e38', strap: '#101522', legs: '#16223f', legs2: '#16223f', lp: 0, arms: '#1f3566', arms2: '#1f3566', ap: 0 },   // 17 police
+  { theme: 'job', hood: 'h_chef', a: '#f7f6f2', b: '#c81e2b', c: '#1d1f26', shorts: '#2a2d36', shoe: '#1d1f26', sole: '#3a3d46', strap: '#c81e2b', legs: '#23252e', legs2: '#e9e9ee', lp: 2, arms: '#f7f6f2', arms2: '#f7f6f2', ap: 0 },   // 18 chef
+  { theme: 'job', hood: 'h_doc', a: '#f4f7fa', b: '#19a6a0', c: '#e5486a', shorts: '#19a6a0', shoe: '#f4f7fa', sole: '#19a6a0', strap: '#19a6a0', legs: '#19a6a0', legs2: '#19a6a0', lp: 0, arms: '#f4f7fa', arms2: '#f4f7fa', ap: 0 },   // 19 doctor
+  { theme: 'job', hood: 'h_obra', a: '#6c737d', b: '#ff7a1a', c: '#e8f04a', shorts: '#33558a', shoe: '#8a5a2a', sole: '#3a2a1a', strap: '#ff7a1a', legs: '#33558a', legs2: '#d9a441', lp: 1 },   // 20 builder
+  { theme: 'job', hood: 'h_piloto', a: '#1b2338', b: '#f2c14e', c: '#f4f1ea', shorts: '#1b2338', shoe: '#111318', sole: '#f2c14e', strap: '#f2c14e', legs: '#1b2338', legs2: '#f2c14e', lp: 0, arms: '#1b2338', arms2: '#1b2338', ap: 0 },   // 21 pilot
+  { theme: 'job', hood: 'h_robot', a: '#b9c2cd', b: '#3fe0ff', c: '#4a5361', shorts: '#8d97a5', shoe: '#4a5361', sole: '#3fe0ff', strap: '#4a5361', legs: '#b9c2cd', legs2: '#4a5361', lp: 5, arms: '#8d97a5', arms2: '#4a5361', ap: 0 },   // 22 robot
+  { theme: 'job', hood: 'h_abeja', a: '#ffc81e', b: '#17161a', c: '#ffffff', shorts: '#17161a', shoe: '#17161a', sole: '#ffc81e', strap: '#17161a', legs: '#17161a', legs2: '#ffc81e', lp: 2, arms: '#17161a', arms2: '#ffc81e', ap: 4 },   // 23 bee
+  { theme: 'job', hood: 'h_corona', a: '#5b2a9d', b: '#f2c14e', c: '#fbf8f2', shorts: '#5b2a9d', shoe: '#f2c14e', sole: '#5b2a9d', strap: '#f2c14e', legs: '#5b2a9d', legs2: '#f2c14e', lp: 0, arms: '#5b2a9d', arms2: '#5b2a9d', ap: 0 },   // 24 king
+  { theme: 'job', hood: 'h_pez', a: '#1aa7b8', b: '#7ff0d0', c: '#ff8a3d', shorts: '#147d96', shoe: '#ff8a3d', sole: '#147d96', strap: '#ff8a3d', legs: '#147d96', legs2: '#7ff0d0', lp: 2, arms: '#1aa7b8', arms2: '#1aa7b8', ap: 0 },   // 25 fish
+  { theme: 'job', hood: 'h_gol', a: '#f4f4f6', b: '#1d6fe0', c: '#ffd23f', shorts: '#1d2a6b', shoe: '#111318', sole: '#1d6fe0', strap: '#1d6fe0', legs: '#f4f4f6', legs2: '#1d6fe0', lp: 2, hem: 0.3 },   // 26 striker
 ];
-export const SUIT_NAMES = ['None', 'Vampire', 'Skeleton', 'Goth Punk', 'Santa', 'Elf', 'Sweater', 'Firefighter', 'Lifeguard', 'Pirate', 'Astronaut', 'Clown', 'Hawaiian', 'Ninja', 'Wetsuit', 'Dino PJs', 'Superhero'];
+export const SUIT_NAMES = ['None', 'Vampire', 'Skeleton', 'Goth Punk', 'Santa', 'Elf', 'Sweater', 'Firefighter', 'Lifeguard', 'Pirate', 'Astronaut', 'Clown', 'Hawaiian', 'Ninja', 'Wetsuit', 'Dino PJs', 'Superhero', 'Police', 'Chef', 'Doctor', 'Builder', 'Pilot', 'Robot', 'Bee', 'King', 'Fish', 'Footballer'];
 
 // ---- bottoms (locker BOTTOMS): shorts prints and long pants painted down the legs (no extra geometry). 0 = own shorts.
 // print: shorts pattern (1 stripes, 2 tartan, 3 hibiscus, 4 camo, 5 checker, 6 denim); legs: pants colour + pattern

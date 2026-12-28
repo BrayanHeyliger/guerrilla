@@ -16,7 +16,7 @@ export const SHOP_HELMETS = [
 ].map(([id, name, price, c1, c2]) => ({ id, name, price, c1, c2 }));
 
 // clothes are indices into the character-style.js tables
-const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500];
+const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500, 600, 600, 600, 600, 800, 1200, 800, 2000, 1000, 800];
 const FLAT = { pants: 150, top: 150, shoe: 100 };
 export const WEAPON_PRICES = { pinza: 800, pez: 900, caracola: 1200, bow: 500, blade: 600, mitts: 500 };
 export const COINS_WIN = 60, COINS_LOSS = 40;

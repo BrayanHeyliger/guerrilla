@@ -700,7 +700,7 @@ vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
       vec2 g = vec2(uv.x * 10.0, p.y / 0.05); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
       c = mix(c, C, (1.0 - fr) * iwFill(length(f) * 0.05 - 0.011) * step(0.4, iwHash21(id)));
     } else c = mix(c, B, cuffK);
-  } else {                                 // SUPERHERO: blue suit, yellow chest shield with a red star, red belt
+  } else if (pat < 15.5) {                 // SUPERHERO: blue suit, yellow chest shield with a red star, red belt
     if (body) {
       vec2 q = vec2(p.x, p.y - 0.86);
       float sh = fr * iwFill(iwSdBox(vec2(q.x, q.y + abs(q.x) * 0.6), vec2(0.03, 0.022), 0.006));
@@ -710,6 +710,85 @@ vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
       c = mix(c, B, sh * star);
       c = mix(c, B, step(0.012, hy) * step(hy, 0.036));
       c = mix(c, C, fr * iwFill(iwSdBox(vec2(p.x, hy - 0.024), vec2(0.01, 0.008), 0.002)));
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 16.5) {                 // POLICE: navy shirt, gold star badge, black tie and duty belt
+    if (body) {
+      vec2 q = vec2(p.x - 0.036, p.y - 0.875);
+      float a = atan(q.y, q.x);
+      c = mix(c, B, fr * iwFill(length(q) - (0.015 + 0.006 * cos(a * 5.0 - 1.5708))));
+      c = mix(c, C, fr * iwFill(ax - 0.008 - (0.93 - p.y) * 0.02) * step(0.78, p.y) * step(p.y, 0.93));
+      float belt = step(0.012, hy) * step(hy, 0.042);
+      c = mix(c, C, belt);
+      c = mix(c, B, fr * belt * iwFill(iwSdBox(vec2(p.x, hy - 0.027), vec2(0.012, 0.009), 0.002)));
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 17.5) {                 // CHEF: white double-breasted jacket, black buttons, red neckerchief
+    if (body) {
+      for (int i = 0; i < 4; i++) c = mix(c, C, fr * iwFill(length(vec2(ax - 0.03, p.y - 0.77 - float(i) * 0.038)) - 0.0065));
+      c = mix(c, B, fr * step(0.87, p.y) * iwFill(ax - (p.y - 0.87) * 0.75));
+      c = mix(c, A * 0.8, fr * iwFill(abs(p.x - 0.052) - 0.0025) * step(p.y, 0.91));
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 18.5) {                 // DOCTOR: open white coat over teal scrubs, pink heart, pockets
+    if (body) {
+      c = mix(c, B, fr * iwFill(ax - 0.012 - max(0.0, p.y - 0.82) * 0.34));
+      vec2 q = vec2(p.x - 0.04, p.y - 0.865) / 0.016; q.y -= sqrt(abs(q.x)) * 0.6;
+      c = mix(c, C, fr * iwFill((length(q) - 0.9) * 0.016));
+      c = mix(c, A * 0.82, fr * iwFill(abs(iwSdBox(vec2(ax - 0.038, hy - 0.035), vec2(0.018, 0.016), 0.003)) - 0.0018));
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 19.5) {                 // BUILDER: grey tee under an orange vest with yellow reflective bands
+    if (body) {
+      float vest = max(1.0 - fr, step(0.022, ax - max(0.0, p.y - 0.86) * 0.35));
+      c = mix(c, B, vest);
+      c = mix(c, C, vest * max(iwFill(abs(p.y - 0.8) - 0.009), iwFill(abs(ax - 0.045) - 0.007)));
+    }
+  } else if (pat < 20.5) {                 // PILOT: navy jacket, gold wings, gold cuff stripes, white collar and tie
+    if (body) {
+      float v = fr * step(0.855, p.y) * iwFill(ax - (p.y - 0.855) * 0.6);
+      c = mix(c, C, v);
+      c = mix(c, A * 0.5, v * iwFill(ax - 0.006));
+      vec2 q = vec2(ax - 0.038, p.y - 0.87);
+      c = mix(c, B, fr * step(p.x, 0.0) * max(iwFill(length(vec2(p.x + 0.038, q.y)) - 0.008), iwFill(iwSdBox(vec2(p.x + 0.038, q.y), vec2(0.028, 0.0035), 0.002))));
+      for (int i = 0; i < 2; i++) c = mix(c, B, fr * iwFill(length(vec2(ax - 0.018, p.y - 0.765 - float(i) * 0.04)) - 0.0055));
+    } else for (int i = 0; i < 3; i++) c = mix(c, B, iwFill(abs(sl - vCloth.z + 0.01 + float(i) * 0.012) - 0.0035));
+  } else if (pat < 21.5) {                 // ROBOT: silver plates, a chest screen and coloured lights
+    float yy = body ? p.y : sl;
+    c = mix(c, C, iwFill(abs(fract(yy / 0.045) - 0.5) * 0.045 - 0.002));
+    if (body) {
+      float scr = fr * iwFill(iwSdBox(vec2(p.x, p.y - 0.855), vec2(0.038, 0.026), 0.006));
+      c = mix(c, C, scr);
+      c = mix(c, B, scr * iwFill(abs(p.y - 0.857 - 0.008 * sin(p.x * 260.0)) - 0.0022));
+      for (int i = 0; i < 3; i++) c = mix(c, i == 0 ? vec3(1.0, 0.25, 0.25) : i == 1 ? vec3(1.0, 0.82, 0.2) : vec3(0.25, 0.9, 0.4), fr * iwFill(length(vec2(p.x - float(i - 1) * 0.022, p.y - 0.79)) - 0.0065));
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 22.5) {                 // BEE: fat yellow and black stripes, fuzzy collar
+    float yy = body ? p.y : sl;
+    float fz = 0.9 + 0.1 * iwHash21(floor(p.xy * 700.0));
+    c = mix(A, B, step(0.5, fract(yy / 0.062 + 0.1))) * fz;
+    if (body) c = mix(c, C * fz, step(0.925, p.y));
+  } else if (pat < 23.5) {                 // KING: purple robe, ermine collar and hem, gold chain and buttons
+    float fz = 0.93 + 0.07 * iwHash21(floor(p.xy * 900.0));
+    if (body) {
+      float erm = max(step(0.9 - 0.02 * (1.0 - smoothstep(0.0, 0.05, ax)), p.y), 1.0 - step(0.03, hy));
+      erm = max(erm, fr * iwFill(ax - 0.016));
+      c = mix(c, C * fz, erm);
+      vec2 g = vec2(uv.x * 22.0, p.y / 0.026); vec2 f = fract(g) - 0.5;
+      c = mix(c, vec3(0.08), erm * iwFill(length(f * vec2(1.0, 1.7)) * 0.03 - 0.0045) * step(0.55, iwHash21(floor(g))));
+      c = mix(c, B, fr * iwFill(abs(length(vec2(p.x, (p.y - 0.93) * 0.9)) - 0.075) - 0.0045) * step(p.y, 0.9));
+      c = mix(c, B, fr * iwFill(length(vec2(p.x, p.y - 0.85)) - 0.012));
+    } else c = mix(c, C * fz, cuffK);
+  } else if (pat < 24.5) {                 // FISH: overlapping scales and an orange fin stripe
+    vec2 g = body ? vec2(uv.x * 26.0, p.y / 0.022) : vec2(uv.x * 9.0, sl / 0.022);
+    g.x += mod(floor(g.y), 2.0) * 0.5;
+    vec2 f = fract(g) - vec2(0.5, 1.0);
+    c = mix(A, B, smoothstep(0.55, 0.85, length(f * vec2(1.0, 0.75))));
+    if (body) c = mix(c, C, (1.0 - fr) * iwFill(ax - 0.014));
+    else c = mix(c, C, max(cuffK, iwFill(abs(sdx) - 0.006)));
+  } else {                                 // FOOTBALLER: white shirt, blue side panels and the number 10
+    if (body) {
+      float th = uv.x;
+      c = mix(c, B, iwFill(min(abs(th - 0.25), abs(th - 0.75)) * 0.68 - 0.016));
+      vec2 q = vec2(p.x, p.y - 0.835);
+      float d = min(iwDigitSD((q - vec2(-0.018, 0.0)) / vec2(0.022, 0.028), 1), iwDigitSD((q - vec2(0.016, 0.0)) / vec2(0.022, 0.028), 0));
+      c = mix(c, B, fr * iwFill(d * 0.022));
+      c = mix(c, C, step(0.925, p.y));
     } else c = mix(c, B, cuffK);
   }
   if (!body) c = mix(c, uTeamC, step(0.0, p.x) * iwFill(abs(sl - 0.045) - 0.009));   // team armband, left sleeve

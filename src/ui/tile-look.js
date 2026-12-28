@@ -20,5 +20,6 @@ export function pickLook(key, i, style) {
   if (CLOTHES.has(key)) s.suit = 0;
   if (key === 'outfit') { s.top = 0; s.pants = 0; }
   if (key === 'hood' || (key === 'suit' && i) || CLOTHES.has(key)) s.helm = 0;
+  if (key === 'suit' && i) s.hood = 0;   // the costume comes with its own hat, as on its card
   return s;
 }

@@ -687,6 +687,16 @@ Ninja|Ninja
 Wetsuit|Traje de buzo
 Dino PJs|Pijama dino
 Superhero|Superhéroe
+Police|Policía
+Chef|Chef
+Doctor|Doctor
+Builder|Obrero
+Pilot|Piloto
+Robot|Robot
+Bee|Abeja
+King|Rey
+Fish|Pez
+Footballer|Futbolista
 Candy Stripes|Rayas dulces
 Tartan Shorts|Cuadros
 Hibiscus|Hibisco

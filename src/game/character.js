@@ -40,7 +40,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { buildHelmet, addCrabGear, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
+import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS } from './shop.js';
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
@@ -580,6 +580,10 @@ export class Character {
     if (this.hoodKind) this.helmetKind = this.hoodKind;
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
+    // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
+    const hat = !this.shopHelmet && !(this.style.hood > 0) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
+    this.costumeHat = !!hat;
+    if (hat) this.shopHelmet = { id: hat };
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
     // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
@@ -754,6 +758,7 @@ export class Character {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
       const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
+      if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
     if (this.crabSuit) addCrabGear(this.bones);
