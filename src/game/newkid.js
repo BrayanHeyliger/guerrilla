@@ -206,7 +206,7 @@ export function newKidMaterials(skinHex, hairHex, blink) {
     sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform sampler2D uFade; uniform vec3 uHairC; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
         ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n float nkCrop = vPaint > 0.001 ? texture2D(uFade, vFaceUv).r : 0.0; material.sheenColor *= 1.0 - nkCrop; material.specularColor *= 1.0 - 0.85 * nkCrop; material.specularF90 *= 1.0 - 0.85 * nkCrop;');
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n float nkCrop = vPaint > 0.001 ? max(texture2D(uFade, vFaceUv).r, 1.0 - smoothstep(0.02, 0.07, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)))) : 0.0; material.sheenColor *= 1.0 - nkCrop; material.specularColor *= 1.0 - 0.85 * nkCrop; material.specularF90 *= 1.0 - 0.85 * nkCrop;');
   };
   soften(head);
   inkEdge(trueHue(head, 0.65, 'nkFace'), 0.5, 'nkFaceInk');
