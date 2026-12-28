@@ -625,3 +625,6 @@ html:not(.is-touchui) .iw-results .iw-prompts { top: 18px; bottom: auto; }
 .is-touchui .iw-results .iw-res__teams .iw-ttable { padding: 4px 8px; zoom: .82; }
 .is-touchui .iw-results .iw-res__cover { zoom: .8; }
 .is-touchui .iw-results .iw-res__head { top: 8px; scale: .82; transform-origin: 0 0; }
+
+/* vestidor name box: the leftover drop behind "NAME" stuck out of the box */
+.iw-ltag__blob { display: none; }
