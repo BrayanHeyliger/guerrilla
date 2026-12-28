@@ -96,7 +96,7 @@ export const WEAPONS = {
     id: 'shooter', name: 'Spritzer', kind: 'shooter', class: 'Shooter',
     blurb: 'Rapid-fire all-rounder. Sprays a steady stream of water blobs.',
     stats: { range: 0.65, damage: 0.45, rate: 0.85, mobility: 0.7, paint: 0.6 },
-    fireInterval: 0.1, damage: 36, inkPerShot: 0.95,
+    fireInterval: 0.1, damage: 27, inkPerShot: 0.95,
     projSpeed: 42, straightTime: 0.24, range: 19,
     spreadGround: 5.5, spreadAir: 11,   // degrees
     impactRadius: 0.85, trailRadius: 0.44, trailEvery: 1.05,
@@ -107,25 +107,25 @@ export const WEAPONS = {
     id: 'roller', name: 'Swell Roller', kind: 'roller', class: 'Roller',
     blurb: 'Roll out wide stripes of ground. Flick for a crushing splash.',
     stats: { range: 0.35, damage: 0.95, rate: 0.3, mobility: 0.55, paint: 0.95 },
-    rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 170,   // rolling over a kid still splats (was 140)
+    rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 100,   // no one-hit splats (was 170)
     flickInterval: 0.62, flickWindup: 0.22, flickInk: 9, flickDrops: 9,
-    flickDamageNear: 125, flickDamageFar: 30, flickSpeed: 17, flickSpreadDeg: 34,
+    flickDamageNear: 90, flickDamageFar: 30, flickSpeed: 17, flickSpreadDeg: 34,
     impactRadius: 1.0,
     moveSpeedFiring: 4.4,
     special: 'kraken', specialCost: 170, sub: 'sticky',
   },
   charger: {
     id: 'charger', name: 'Glint Charger', kind: 'charger', class: 'Charger',
-    blurb: 'Hold to charge, release for a long piercing line. Full charge soaks.',
+    blurb: 'Hold to charge, release for a long piercing line. A full charge takes most of their health.',
     stats: { range: 1.0, damage: 1.0, rate: 0.25, mobility: 0.35, paint: 0.45 },
-    chargeTime: 1.0, rangeMin: 11, rangeMax: 27, damageMin: 40, damageMax: 160,
+    chargeTime: 0.85, rangeMin: 11, rangeMax: 27, damageMin: 40, damageMax: 120,
     inkFull: 18, lineSplatEvery: 1.2, lineRadius: 0.55, impactRadius: 1.2,
     moveSpeedFiring: 1.8,
     special: 'sonar', specialCost: 180, sub: 'mine',
   },
   blaster: {
     id: 'blaster', name: 'Popper Blaster', kind: 'blaster', class: 'Blaster',
-    blurb: 'Slow shots that burst mid-air. Direct hits soak instantly.',
+    blurb: 'Slow shots that burst mid-air. Two direct hits soak.',
     stats: { range: 0.55, damage: 0.9, rate: 0.3, mobility: 0.6, paint: 0.5 },
     fireInterval: 0.78, directDamage: 125, splashDamageMax: 70, splashDamageMin: 30,
     splashRadius: 2.6, inkPerShot: 9, projSpeed: 23, range: 10.5,
@@ -136,11 +136,11 @@ export const WEAPONS = {
   // `anim` = the pose family the character animates with (kind otherwise)
   bucket: {
     id: 'bucket', name: 'Bilge Bucket', kind: 'bucket', class: 'Bucket', anim: 'blaster',
-    blurb: 'Hurl a wave of water in an arc: aim higher to throw farther, lob it over cover. Full damage at any distance; two hits soak.',
+    blurb: 'Hurl a wave of water in an arc: aim higher to throw farther, lob it over cover. Full damage at any distance; three hits soak.',
     stats: { range: 0.5, damage: 0.8, rate: 0.35, mobility: 0.6, paint: 0.7 },
-    fireInterval: 0.6, windup: 0.12, inkPerShot: 6,
+    fireInterval: 0.5, windup: 0.12, inkPerShot: 6,
     throwSpeed: 15.5, lob: 0.3, blobs: 5, gravity: 20, drag: 0.25, reach: 9.5,
-    damage: 80, impactRadius: 1.05,       // two hits still soak at 160 hp (was 55); no distance falloff; only targets below you take less (belowFalloff per m, capped)
+    damage: 55, impactRadius: 1.05,       // three hits soak at 160 hp (was 80); no distance falloff; only targets below you take less (belowFalloff per m, capped)
     belowFalloff: 0.12, belowFalloffMax: 0.35,
     moveSpeedFiring: 4.2,
     special: 'blower', specialCost: 180, sub: 'sprinkler',
@@ -150,7 +150,7 @@ export const WEAPONS = {
     blurb: 'Spin up, then unleash a stream of water. A full spin reaches farthest and fires longest.',
     stats: { range: 0.88, damage: 0.55, rate: 1.0, mobility: 0.4, paint: 0.7 },
     chargeTime: 1.0, inkFull: 24, burstMin: 0.35, burstMax: 1.8, fireInterval: 0.05,
-    damage: 22, speedMin: 25,   // (was 26: the fastest stream, 8 hits / 0.35 s at 160 hp)
+    damage: 24, speedMin: 25,   // (was 26: the fastest stream, 8 hits / 0.35 s at 160 hp)
     speedMax: 46, straightMin: 0.16, straightMax: 0.34, rangeMin: 15, rangeMax: 26,
     spreadGround: 2.8, spreadAir: 6, impactRadius: 0.72, trailRadius: 0.38, trailEvery: 1.25,
     moveSpeedCharging: 3.3, moveSpeedFiring: 3.0,
@@ -160,7 +160,7 @@ export const WEAPONS = {
     id: 'twins', name: 'Twinfire Pistols', kind: 'twins', class: 'Pistols', anim: 'shooter',
     blurb: 'Paired pistols. Jump while firing to dodge-roll; stand still after a roll for rapid, longer-range fire. Walking returns to dual mode.',
     stats: { range: 0.4, damage: 0.4, rate: 0.95, mobility: 0.9, paint: 0.55 },
-    fireInterval: 0.085, damage: 30, inkPerShot: 0.85, projSpeed: 39, straightTime: 0.21, range: 17,
+    fireInterval: 0.085, damage: 27, inkPerShot: 0.85, projSpeed: 39, straightTime: 0.21, range: 17,
     spreadGround: 6, spreadAir: 11, impactRadius: 0.78, trailRadius: 0.4, trailEvery: 1.1,
     moveSpeedFiring: 5.2,
     rollDist: 3.4, rollTime: 0.3, rollInk: 7, rollCharges: 2, rollLockout: 2.6, rollReset: 1.4,
@@ -203,14 +203,15 @@ export const WEAPONS = {
     blurb: 'Draw to fill two rings, then loose three arrows at once: a flat fan on the ground, an upright one in the air. Past the first ring the arrows stick where they land and burst.',
     stats: { range: 0.85, damage: 0.6, rate: 0.45, mobility: 0.5, paint: 0.6 },
     // (kits/bow.js) draw time to full; ring 1 is this share of it. Charge < ring1 = a tap: short, weak, no lodge
-    chargeTime: 1.0, ring1: 0.45,
+    chargeTime: 0.85, ring1: 0.45,
     inkFull: 16, inkMin: 0.15,                              // ink per shot = inkFull × max(inkMin, charge)
     range: 25,                                              // full-draw reach where a level shot lands (aim assist, bots, reticle)
     flightTap: [5, 7.5], flightRing: [12.5, 16.5], flightFull: 21,   // straight flight per tier (m), then the arrow dives
     speedTap: 32, speedRing: [42, 48], speedFull: 58,       // arrow speed (m/s): fast, with a light arc
     straight: 0.05, grav: 6, diveGrav: 140, diveDrag: 6,    // past its flight an arrow noses down into the ground (~3-4 m)
     damageTap: [14, 20], damageRing: [30, 38], damageFull: 90,   // direct hit, centre arrow (was 55)
-    sideMul: 0.8, sideFull: 70,                             // side arrows (full draw: centre + side = a splat; was 45)
+    volleyMax: 130,   // most one volley (arrows + bursts) can take from one enemy: never a one-shot
+    sideMul: 0.8, sideFull: 70,                             // side arrows (full draw: volleyMax keeps one volley under 160; was 45)
     fanTap: 8, fanRing: 6, fanFull: 4.5,                    // degrees between neighbouring arrows
     fuseRing: 0.7, fuseFull: 0.55,                          // lodged arrow → burst (s)
     burstRadius: [1.35, 1.8], burstInner: 0.6,              // [ring, full] (m); full damage inside burstInner
@@ -221,7 +222,7 @@ export const WEAPONS = {
   },
   blade: {
     id: 'blade', name: 'Brine Cutlass', kind: 'blade', class: 'Cutlass', anim: 'blade',
-    blurb: 'Tap for quick slashes that fling a crescent of water. Hold to charge an overhead cut that sends a long water wave. The blade itself hits hard: a charged cut soaks in one hit.',
+    blurb: 'Tap for quick slashes that fling a crescent of water. Hold to charge an overhead cut that sends a long water wave. The blade itself hits hard: a charged cut takes most of their health.',
     stats: { range: 0.35, damage: 0.85, rate: 0.75, mobility: 0.85, paint: 0.55 },
     // (kits/blade.js; pose family HOLD.blade in character.js) range = the quick cut's droplet reach (aim assist, bots)
     range: 6.5, projSpeed: 17,
@@ -230,8 +231,8 @@ export const WEAPONS = {
     tapDamageNear: 40, tapDamageFar: 20, tapDropRadius: 0.64, tapMelee: 35,
     // charged cut: hold past the swing to charge; release at full → overhead cut + lunge + a straight ink wave
     chargeDelay: 0.14, chargeTime: 0.62, chargeStore: 1.0, heavyInk: 9, heavyInterval: 0.46,
-    heavyMelee: 130, lungeDist: 1.05, lungeTime: 0.13, strokeRadius: 0.6,
-    waveDamage: 70, waveDamageFar: 50, waveSpeed: 26, waveRange: 12, waveWidth: 0.7, waveHeight: 1.7,
+    heavyMelee: 100, lungeDist: 1.05, lungeTime: 0.13, strokeRadius: 0.6,
+    waveDamage: 55, waveDamageFar: 50, waveSpeed: 26, waveRange: 12, waveWidth: 0.7, waveHeight: 1.7,
     wavePaintEvery: 0.7, wavePaintRadius: 0.62, waveEndRadius: 1.05,
     // the blade's own hitbox: an arc in front of the kid, `reach` m (plus the victim's body radius)
     reach: 1.5, meleeArcDeg: 150, heavyArcDeg: 110,
@@ -249,7 +250,7 @@ export const WEAPONS = {
     // sponge guard: while punching (and a beat after), a hit from within guardArc° of where you face takes × guardArmor
     guardArmor: 0.5, guardArc: 70, guardAfter: 0.25,
     botApproach: 1,          // bots: swim / weave / punch their way in (kits/mitts.js botTactics); 0 = the plain melee walk (A/B tests)
-    punchDamage: 38,         // direct: three fists splat
+    punchDamage: 32,         // direct: five fists splat
     splashRadius: 1.4, splashMax: 22, splashMin: 10, fistPaint: 0.95,
     moveSpeedFiring: 5.4,
     // charged leap: hold fire, press jump (hold to charge, release to leap along the aim; aim higher = higher arc)

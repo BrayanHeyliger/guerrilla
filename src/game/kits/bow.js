@@ -97,13 +97,14 @@ export function looseVolley(a, c) {
 function volley(a, S, m, dir, air, ghost = false) {
   if (air) { _ax.crossVectors(dir, UP); if (_ax.lengthSq() < 1e-4) _ax.set(1, 0, 0); _ax.normalize(); } else _ax.copy(UP);
   const col = G.teamColors[a.team];
+  const dealt = new Map();   // damage each enemy has taken from this volley (capped at W.volleyMax)
   for (let i = -1; i <= 1; i++) {
     if (arrows.length >= MAX) kill(0);
     const p = newArrow();
     const d = _v2.copy(dir); if (i) d.applyAxisAngle(_ax, i * S.fan * DEG);
     p.pos.copy(m); p.prev.copy(m); p.vel.copy(d).multiplyScalar(S.speed); p.dir.copy(d); p.fdir.copy(d);
     Object.assign(p, { owner: a, team: a.team, st: 0, age: 0, dist: 0, t: 0, range: S.range, speed: S.speed, tier: S.tier, dmg: i ? S.side : S.dmg, lodge: S.lodge, fuse: S.fuse,
-      br: S.br, bd: S.bd, be: S.be, bp: S.bp, trail: -1.8, seed: Math.random(), noHit: false, ticks: 0, spawnT: G.time, center: i === 0, ghost });
+      br: S.br, bd: S.bd, be: S.be, bp: S.bp, trail: -1.8, seed: Math.random(), noHit: false, ticks: 0, spawnT: G.time, center: i === 0, ghost, dealt });
     arrows.push(p);
   }
   if (a.isLocal || a._nearCamera?.()) {
@@ -117,6 +118,14 @@ function ghost(a, d) {
   volley(a, S, _gm.set(d[0], d[1], d[2]), _gd.set(d[3], d[4], d[5]).normalize(), !!d[7], true);
 }
 const _gm = new THREE.Vector3(), _gd = new THREE.Vector3();
+
+// a volley's damage to one enemy (direct arrows + bursts) never passes W.volleyMax
+function hurt(p, owner, e, dmg) {
+  const had = p.dealt.get(e) || 0, d = Math.min(dmg, W.volleyMax - had);
+  if (d <= 0) return;
+  p.dealt.set(e, had + d);
+  G.projectiles.applyHit(owner, e, d, W.id);
+}
 
 // stick arrow p into a surface at `point` (normal n); `d` = the direction it sinks in
 function lodge(p, point, n, d) {
@@ -154,7 +163,7 @@ function burst(p) {
     if (d > p.br) continue;
     if (!G.physics.los(c, _v)) continue;
     const dmg = d <= inner ? p.bd : lerp(p.bd, p.be, (d - inner) / Math.max(0.01, p.br - inner));
-    G.projectiles.applyHit(owner, e, dmg, W.id);
+    hurt(p, owner, e, dmg);
   }
   G.subs?.damageArea(c, p.br, p.be, p.team);
   G.boss?.splash(owner, c, p.br, p.bd, p.be, W.id);   // Boss Battle
@@ -202,7 +211,7 @@ function stepArrow(p, i, dt) {
       Physics.segmentCapsuleDist(p.prev, p.pos, hitBase(e), hr, h, _res);
       if (_res.dist < hr * 0.95 + ARROW_R) {
         _v.copy(p.prev).lerp(p.pos, _res.t);
-        if (!p.ghost) G.projectiles.applyHit(p.owner, e, p.dmg, W.id);
+        if (!p.ghost) hurt(p, p.owner, e, p.dmg);
         G.fx?.burst(_v, _v3.copy(p.dir).negate(), G.teamColors[p.team], { count: 6, speed: 3, size: 0.07 });
         emit('weapon:impact', { pos: _v.clone(), normal: _v3.clone(), team: p.team, kind: 'shot', radius: 0.3, victim: e });
         if (!p.lodge) { kill(i); return; }
