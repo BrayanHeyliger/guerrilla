@@ -644,3 +644,11 @@ html:not(.is-touchui) .iw-results .iw-prompts { top: 18px; bottom: auto; }
 .iw-loadout.wr-mod .iw-stat { grid-template-columns: 8.4em minmax(0, 1fr); }
 /* phones: the gun's name keeps to one line, so the COLOR button under the stats is never squeezed */
 @media (orientation: landscape) { html.is-touchui .iw-loadout.wr-mod .iw-wd__name { font-size: clamp(19px, 6vh, 28px); white-space: nowrap; } }
+/* eight lessons: the bar only spells out the one you are on; the practice score stays out of its way */
+.wr-guide__steps li span { display: none; }
+.wr-guide__steps li.is-now span { display: inline; }
+body.wr-guiding:has(.wr-guide:not(.is-battle)) .iw-turf { visibility: hidden; }
+.wr-guide.is-battle .wr-guide__steps { display: none; }
+.wr-guide__on { pointer-events: auto; margin-top: .6em; min-height: 34px; padding: 0 1.4em; border: 0; border-radius: 999px; background: #0a2c5e; color: #fff; font: 800 max(12px, calc(var(--g) * 2.8)) 'Rubik', sans-serif; cursor: pointer; }
+body.wr-guiding:has(.wr-guide:not(.is-battle)) .iw-prompt { display: none; }
+html.is-touchui .wr-guide:not(.is-modal) .wr-guide__skip { top: 148px; }   /* under the minimap */
