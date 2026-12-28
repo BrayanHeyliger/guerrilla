@@ -126,7 +126,7 @@ function texOf(canvas) {
 function faceTextures(skinHex) {
   let T = _tex.get(skinHex);
   if (T) return T;
-  const mk = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, 1024, 512); return c; };
+  const mk = () => { const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, 768, 384); return c; };
   const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
   const k = tone.map((v, c) => v / [163, 83, 68][c]);
   const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
@@ -137,8 +137,8 @@ function faceTextures(skinHex) {
     const img = _img[key];
     const paint = () => {
       const g = canvases[key].getContext('2d', { willReadFrequently: true });
-      g.drawImage(img, 0, 0, 1024, 512);
-      const D = g.getImageData(0, 0, 1024, 512), a = D.data;
+      g.drawImage(img, 0, 0, 768, 384);
+      const D = g.getImageData(0, 0, 768, 384), a = D.data;
       for (let p = 0; p < a.length; p += 4) {
         const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
         const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes or brows
