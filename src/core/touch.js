@@ -177,7 +177,7 @@ export class TouchControls {
     const sr = Math.max(m, inset('padding-right') + 6), sb = Math.max(u * 0.8, inset('padding-bottom') + 6), stp = Math.max(8, inset('padding-top'));
     for (const b of this.buttons) {
       b.cx = w - sr - b.ux * u;
-      b.cy = b.top ? stp + (this.portrait ? 48 : 0) + b.uy * u : h - sb - b.uy * u;   // upright: below the team bar
+      b.cy = b.top ? stp + (this.portrait ? 48 : Math.max(40, w * 0.05)) + b.uy * u : h - sb - b.uy * u;   // below the team bar, so the row never covers the squad drops
       b.r = b.ur * u;
       b.el.style.width = b.el.style.height = `${(b.r * 2).toFixed(1)}px`;
       b.el.style.translate = `${(b.cx - b.r).toFixed(1)}px ${(b.cy - b.r).toFixed(1)}px`;   // `translate` is not scaled by .is-down's `scale`
