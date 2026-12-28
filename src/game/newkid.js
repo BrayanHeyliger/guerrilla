@@ -2,9 +2,9 @@
 // every outfit, weapon, animation, body type and hood keeps working. It replaces the old procedural head and eyes.
 import * as THREE from 'three';
 import { BONE_NAMES } from './character-geo.js';
-import { NK_MESH, NK_FACE } from './newkid-data.js';
+import { NK_MESH, NK_FACE, NK_SHUT, NK_FADE } from './newkid-data.js';
 
-const S = 0.00255;                                   // model px → metres
+const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
 const CHIN_Y = 1.055, Z0 = 0.011;                    // where those land on the rig
 const BASE = [154, 74, 63];                          // the skin colour the face was painted on
@@ -13,9 +13,9 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const BONE = (n) => BONE_NAMES.indexOf(n);
 
-function build(name, { paint = false, shade = null } = {}) {
+function build(name, { shade = null } = {}) {
   const M = NK_MESH[name], P = new Int16Array(bytes(M.p)), N = new Int8Array(bytes(M.n)), I = new Uint16Array(bytes(M.i));
-  const n = P.length / 3;
+  const n = P.length / 3, U = M.u ? new Uint16Array(bytes(M.u)) : null;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
   const pw = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   const head = BONE('head'), neck = BONE('neck'), chest = BONE('chest');
@@ -25,8 +25,8 @@ function build(name, { paint = false, shade = null } = {}) {
     pos.set([x, y, z], i * 3);
     const nx = N[i * 3] / 127, ny = N[i * 3 + 1] / 127, nz = N[i * 3 + 2] / 127;
     nor.set([nx, ny, nz], i * 3);
-    uv.set([(px - 390) / 145, 1 - (py - 255) / 145], i * 2);
-    pw[i] = paint ? 1 - sstep(452, 468, d) : 0;      // the painting covers the front; back of head and nape stay plain
+    if (U) uv.set([U[i * 2] / 65535, U[i * 2 + 1] / 65535], i * 2);
+    pw[i] = U ? 1 : 0;                               // the head wears the painting, wrapped all the way round
     const c = shade ? shade(px, py, d, ny) : 1;
     col.set(Array.isArray(c) ? c : [c, c, c], i * 3);
     // same split as the old head: the neck base follows the chest, the neck the neck bone, everything else the head
@@ -52,22 +52,32 @@ let _geo = null;
 /** Shared meshes of the new head. */
 export function newKidGeometry() {
   return _geo || (_geo = {
-    head: build('head', { paint: true }),
+    head: build('head'),
+    // the neck matches the painted skin, shaded under the chin
+    neck: build('neck', { shade: (px, py) => { const k = 0.8 + 0.2 * sstep(378, 396, py); return [0.945 * k, 0.892 * k, 0.926 * k]; } }),
     // ears a touch rosier than the face, darker inside the bowl
-    ears: build('ears', { shade: (px, py) => { const k = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [k, 0.9 * k, 0.9 * k]; } }),
+    ears: build('ears', { shade: (px, py) => { const q = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [1.22 * q, 0.78 * q, 0.76 * q]; } }),
     hair: build('hair'),
-    fade: build('fade', { shade: (px, py) => 1 + 1.3 * sstep(300, 345, py) }),
   });
 }
 
 const _hooded = new WeakMap();
-/** Under a hood or helmet the head fills the opening the way the old, wider one did. */
-export function hoodFit(geo) {
+/** Under a hood or helmet the face sits centred in the opening, a little smaller, with room round it. */
+export function hoodFit(geo, neck = false) {
   let g = _hooded.get(geo);
-  if (!g) { g = geo.clone(); g.translate(0, -1.2, -0.011); g.scale(1.14, 1.04, 1.1); g.translate(0, 1.2, 0.028);
-    const P = g.attributes.position;                  // flatten the crown so it stays inside the hood
-    for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.33) P.setY(i, 1.33 + (P.getY(i) - 1.33) * 0.3);
-    _hooded.set(geo, g); }
+  if (!g) {
+    g = geo.clone();
+    if (neck) { g.translate(0, -0.99, 0); g.scale(0.95, 1.3, 0.95); g.translate(0, 0.99, 0.045); }   // reaches up to the raised chin
+    else {
+      g.translate(0, -1.135, -0.011); g.scale(1.06, 1.06, 1.0); g.translate(0, 1.186, 0.07);   // close to the window, behind the rim
+      const P = g.attributes.position;                // the forehead tucks under the top of the hood
+      for (let i = 0; i < P.count; i++) {
+        const over = P.getY(i) - 1.27;
+        if (over > 0) { P.setY(i, 1.27 + over * 0.45); P.setZ(i, P.getZ(i) - over * 0.55); }
+      }
+    }
+    _hooded.set(geo, g);
+  }
   return g;
 }
 
@@ -95,8 +105,17 @@ export function stripOldHead(geo) {
 
 // ---- textures: the painted face, re-tinted per skin tone, open and blinking ----------------------------------------
 // decoded as soon as the game loads, so portraits taken on the first frame already have a face
-const _img = typeof Image === 'undefined' ? null : new Image();
-if (_img) _img.src = NK_FACE;
+const load = (src) => { if (typeof Image === 'undefined') return null; const i = new Image(); i.src = src; return i; };
+const _img = { open: load(NK_FACE), shut: load(NK_SHUT) };
+let _fade = null;
+function fadeTexture() {
+  if (_fade) return _fade;
+  const img = load(NK_FADE);
+  _fade = new THREE.Texture(img); _fade.colorSpace = THREE.NoColorSpace; _fade.anisotropy = 4;
+  const ready = () => { _fade.needsUpdate = true; };
+  if (img?.complete && img.naturalWidth) ready(); else img?.addEventListener('load', ready, { once: true });
+  return _fade;
+}
 const _tex = new Map();
 
 function texOf(canvas) {
@@ -107,37 +126,66 @@ function texOf(canvas) {
 function faceTextures(skinHex) {
   let T = _tex.get(skinHex);
   if (T) return T;
-  const size = 580, mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, size, size); return c; };
-  const open = mk(), shut = mk();
-  T = { open: texOf(open), shut: texOf(shut) };
+  const mk = () => { const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, 768, 384); return c; };
+  const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
+  const k = tone.map((v, c) => v / [163, 83, 68][c]);
+  const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
+  const canvases = { open: mk(), shut: mk() };
+  T = { open: texOf(canvases.open), shut: texOf(canvases.shut) };
   _tex.set(skinHex, T);
-  const paintFace = () => {
-    const img = _img, g = open.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0, size, size);
-    const D = g.getImageData(0, 0, size, size), a = D.data;
-    const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
-    const k = tone.map((v, c) => v / [163, 83, 68][c]);
-    const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
-    for (let p = 0; p < a.length; p += 4) {
-      const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
-      const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes, brows, hair
-      a[p] = r * (1 + w * (k[0] - 1)); a[p + 1] = gg * (1 + w * (k[1] - 1)); a[p + 2] = b * (1 + w * (k[2] - 1));
-    }
-    g.putImageData(D, 0, 0);
-    // eyes shut: skin lids over both eyes with a soft lash line
-    const s2 = shut.getContext('2d');
-    s2.drawImage(open, 0, 0);
-    const lid = `rgb(${Math.round(148 * k[0])},${Math.round(70 * k[1])},${Math.round(60 * k[2])})`;
-    for (const [cx, side] of [[190, -1], [400, 1]]) {
-      s2.save(); s2.filter = 'blur(3px)'; s2.fillStyle = lid;
-      s2.beginPath(); s2.ellipse(cx, 284, 70, 39, side * -0.06, 0, Math.PI * 2); s2.fill(); s2.restore();
-      s2.strokeStyle = '#241112'; s2.lineWidth = 7; s2.lineCap = 'round';
-      s2.beginPath(); s2.moveTo(cx - 60, 286 - (side < 0 ? 6 : 0)); s2.quadraticCurveTo(cx, 314, cx + 60, 286 - (side > 0 ? 6 : 0)); s2.stroke();
-    }
-    T.open.needsUpdate = T.shut.needsUpdate = true;
-  };
-  if (_img?.complete && _img.naturalWidth) paintFace(); else _img?.addEventListener('load', paintFace, { once: true });
+  for (const key of ['open', 'shut']) {
+    const img = _img[key];
+    const paint = () => {
+      const g = canvases[key].getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, 768, 384);
+      const D = g.getImageData(0, 0, 768, 384), a = D.data;
+      for (let p = 0; p < a.length; p += 4) {
+        const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
+        const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes or brows
+        a[p] = r * (1 + w * (k[0] - 1)); a[p + 1] = gg * (1 + w * (k[1] - 1)); a[p + 2] = b * (1 + w * (k[2] - 1));
+      }
+      g.putImageData(D, 0, 0);
+      T[key].needsUpdate = true;
+    };
+    if (img?.complete && img.naturalWidth) paint(); else img?.addEventListener('load', paint, { once: true });
+  }
   return T;
+}
+
+// soft fill so the face reads like the drawing: no hard terminator across cheek and nose
+const FILL = 0.3;
+const TRUE_HUE = `
+  { vec3 lw = vec3(0.3, 0.59, 0.11); float l = dot(outgoingLight, lw), a = max(dot(diffuseColor.rgb, lw), 1e-4);
+    outgoingLight = mix(outgoingLight, diffuseColor.rgb * (l / a), HUE_K); }
+`;
+function trueHue(m, k, key) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', TRUE_HUE.replace('HUE_K', k.toFixed(2)) + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+// a soft drawn edge round the silhouette, as in the reference drawing (no extra meshes or draw calls)
+function inkEdge(m, depth, key) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+      `outgoingLight *= mix(${(1 - depth).toFixed(2)}, 1.0, smoothstep(0.16, 0.42, abs(dot(normalize(vNormal), normalize(vViewPosition)))));\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+function soften(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' +
+      ` reflectedLight.directDiffuse *= ${(1 - FILL).toFixed(2)}; reflectedLight.indirectDiffuse += diffuseColor.rgb * ${FILL.toFixed(2)};`);
+  };
+  return m;
 }
 
 function skinMat(skinHex, extra = {}) {
@@ -149,21 +197,22 @@ function skinMat(skinHex, extra = {}) {
 export function newKidMaterials(skinHex, hairHex, blink) {
   const T = faceTextures(skinHex);
   const head = skinMat(skinHex);
+  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
+  const crop = hair.clone().lerp(new THREE.Color('#2b100b'), 0.65);   // the cropped hair painted on the head
   head.onBeforeCompile = (sh) => {
-    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink;
+    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: crop };
     sh.vertexShader = 'attribute float aPaint; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPaint = aPaint; vFaceUv = uv;');
-    sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
+    sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform sampler2D uFade; uniform vec3 uHairC; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
-        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); }');
+        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n float nkCrop = vPaint > 0.001 ? max(texture2D(uFade, vFaceUv).r, 1.0 - smoothstep(0.02, 0.07, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)))) : 0.0; material.sheenColor *= 1.0 - nkCrop; material.specularColor *= 1.0 - 0.85 * nkCrop; material.specularF90 *= 1.0 - 0.85 * nkCrop;');
   };
-  head.customProgramCacheKey = () => 'nkFace';
-  // the fade: cropped hair, a shade lighter than the puff
-  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
+  soften(head);
+  inkEdge(trueHue(head, 0.65, 'nkFace'), 0.5, 'nkFaceInk');
   return {
     nkFace: head,
-    nkSkin: skinMat(skinHex),
-    nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true }),
-    nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true }),
+    nkSkin: inkEdge(trueHue(soften(skinMat(skinHex)), 0.65, 'nkSoft'), 0.5, 'nkSoftInk'),
+    nkHair: inkEdge(trueHue(new THREE.MeshStandardMaterial({ color: hair, roughness: 0.78, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }), 0.85, 'nkPuff'), 0.6, 'nkPuffInk'),
   };
 }

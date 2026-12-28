@@ -3016,7 +3016,7 @@ export class Showcase {
   // compiled, and portraits match the pedestal look), rendered into a small MSAA HDR target, tone mapped + sRGB encoded
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
-    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '',
+    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '', req.yaw ?? '',
       ...Object.keys(req.style || {}).sort().map((k) => `${k}:${JSON.stringify(req.style[k])}`)].join('|');
     const hit = this._pcache.get(key);
     if (hit) {
@@ -3177,6 +3177,7 @@ export class Showcase {
     }
     const dist = span / 2 / Math.tan((fov * Math.PI) / 360);
     cam.fov = fov; cam.aspect = 1; cam.clearViewOffset();
+    if (req.yaw != null) yaw = req.yaw;   // a chosen viewing angle (used to check a look from every side)
     cam.position.set(fx + Math.sin(yaw) * Math.cos(pitch) * dist, fy - Math.sin(pitch) * dist, fz + Math.cos(yaw) * Math.cos(pitch) * dist);
     cam.up.set(0, 1, 0);
     cam.lookAt(fx, fy, fz);

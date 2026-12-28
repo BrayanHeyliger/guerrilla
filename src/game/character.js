@@ -1032,8 +1032,7 @@ export class Character {
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
       ...(this.helmetKind || (NK && this.style.hair === STYLE.AFRO) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
-      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'ears', geo: fit(NK.ears), mat: 'nkSkin', shadow: false },
-        ...(this.helmetKind ? [] : [{ key: 'fade', geo: NK.fade, mat: 'nkFade', shadow: false }]),
+      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
         ...(this.helmetKind || this.style.hair !== STYLE.AFRO ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
@@ -1061,7 +1060,7 @@ export class Character {
     for (const p of this._tierParts(t)) {
       const m = new THREE.SkinnedMesh(p.geo, this._matFor(p.mat));
       m.bind(this.skeleton, IDENT);
-      m.castShadow = p.shadow; m.receiveShadow = true;
+      m.castShadow = p.shadow; m.receiveShadow = !(p.key === 'face' || p.key === 'ears');   // no cast shadows across the face
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.75, 0), 1.3);
       m.frustumCulled = true; m.renderOrder = p.order || 0; m.visible = false;
       m.name = 'kid:' + p.key + ':' + TIERS[t];
