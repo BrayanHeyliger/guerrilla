@@ -12,10 +12,10 @@ CX, CY, CD = 462.0, 320.0, 455.0                                   # head centre
 def yz(rows, sign=1): return [(CY - py, (CD - d) * sign) for py, d in rows]
 FRONT = yz([(236, 455), (241, 428), (250, 409), (262, 400), (276, 396), (292, 393.2), (306, 391.5), (320, 392.8),
             (332, 393), (344, 392), (356, 391.6), (366, 391.8), (374, 394.5), (380, 401), (384, 414), (384.5, 432), (378, 455)])
-BACK = yz([(236, 455), (244, 497), (256, 512.5), (272, 519), (292, 521), (308, 520), (322, 513), (334, 505),
-           (346, 494), (356, 482), (366, 470), (374, 461), (378, 455)])
+BACK = yz([(236, 455), (244, 497), (256, 513), (270, 521.5), (285, 522.8), (300, 522.6), (310, 522), (320, 517), (327.5, 512),
+           (335, 507), (340, 501.5), (345, 495.5), (355, 489), (362, 485.5), (372, 481), (378, 455)])
 SIDE = [(CY - py, w) for py, w in [(236, 0), (240, 22), (248, 37), (256, 45.5), (268, 50.5), (280, 52.5), (292, 55), (304, 55.5),
-        (316, 53.5), (326, 51.5), (336, 51), (346, 48), (354, 43), (362, 36), (370, 27.5), (377, 18.5), (382, 10.5), (384.5, 0)]]
+        (316, 52), (326, 49.5), (336, 48), (346, 43.5), (354, 36.5), (362, 28.5), (370, 20), (377, 13), (382, 7.5), (384.5, 0)]]
 
 def radial(poly, el):
     """distance from the centre to the outline along elevation el (poly runs from the crown to the chin)"""
@@ -46,7 +46,7 @@ def base(az, el):
     """smooth head without features: az 0 = straight ahead, el up. Returns x, y, z (model px from the centre)."""
     c, s = np.cos(az), np.sin(az)
     rf = np.where(c >= 0, np.interp(el, ELS, RF), np.interp(el, ELS, RB)); rs = np.interp(el, ELS, RS)
-    n = 2.25
+    n = 2.25 - 0.3 * smooth01(-0.15, -0.75, el)                       # crisper jaw: the lower face is less round
     r = (np.abs(c / rf) ** n + np.abs(s / rs) ** n) ** (-1 / n)
     ce = np.cos(el)
     return r * ce * s, r * np.sin(el), r * ce * c
@@ -57,10 +57,14 @@ def surface(az, el):
     a = np.arctan2(np.sin(az), np.cos(az))
     g = lambda v, m, w: np.exp(-((v - m) / w) ** 2)
     front = smooth01(0.2, 0.8, np.cos(a))
+    rad = np.sqrt(x * x + y * y + z * z)
+    sculpt = (1.5 * g(py, 337, 7) * g(np.abs(a), 0.78, 0.28)           # cheekbone
+              - 2.2 * g(py, 355, 9) * g(np.abs(a), 0.72, 0.28))        # hollow under it
+    x, y, z = x * (1 + sculpt / rad), y * (1 + sculpt / rad), z * (1 + sculpt / rad)
     z = z + front * (
         6.4 * g(py, 345.5, 5.2) * g(a, 0, 0.15)                      # nose tip
         + 2.4 * g(py, 336, 9) * g(a, 0, 0.09)                        # bridge
-        + 1.7 * g(py, 347.5, 3.6) * g(np.abs(a), 0.16, 0.08)         # nostril wings
+        + 1.3 * g(py, 347.5, 3.4) * g(np.abs(a), 0.15, 0.075)         # nostril wings
         + 2.6 * g(py, 361.5, 3.0) * g(a, 0, 0.24)                    # upper lip
         + 2.1 * g(py, 369, 3.0) * g(a, 0, 0.20)                      # lower lip
         - 1.0 * g(py, 365.2, 1.3) * g(a, 0, 0.26)                    # mouth line
@@ -133,17 +137,19 @@ parts = []
 for side in (-1, 1):
     rr = np.linspace(0, 1, 11); th = np.linspace(-math.pi, math.pi, 33)
     R, T = np.meshgrid(rr, th, indexing='ij')
-    up = R * np.sin(T) * np.where(np.sin(T) > 0, 19.5, 17.5)
-    back = R * np.cos(T) * np.where(np.sin(T) > 0, 12.5, 10.0) + 0.22 * up
+    up = R * np.sin(T) * np.where(np.sin(T) > 0, 24.0, 21.0)
+    back = R * np.cos(T) * np.where(np.sin(T) > 0, 17.0, 12.5) + 0.22 * up
     g = lambda v, m, w: np.exp(-((v - m) / w) ** 2)
     front_h = 2.2 + 3.4 * g(R, 0.8, 0.17) - 2.6 * g(R, 0.3, 0.33) - 2.2 * smooth01(0.93, 1.0, R)
     back_h = -3.8 + 3.8 * smooth01(0.72, 1.0, R)
-    u_back = np.array([side * 0.46, 0, -0.89]); u_up = np.array([0.0, 1, 0]); nrm = np.array([side * 0.89, 0, 0.46])
+    u_back = np.array([side * 0.62, 0, -0.785]); u_up = np.array([0.0, 1, 0]); nrm = np.array([side * 0.785, 0, 0.62])
     c = np.array([side * 56.0, CY - 331.0, CD - 472.0])
     for h, flip in ((front_h, 1), (back_h, -1)):
         P = c + back[..., None] * u_back + up[..., None] * u_up + h[..., None] * nrm
         V, I, N = grid_mesh(P, wrap_dup=False)
-        N[:] = N.reshape(P.shape).reshape(-1, 3)
+        G = N.reshape(P.shape)                                   # one normal along the join and at the centre
+        j = G[:, 0] + G[:, -1]; G[:, 0] = j; G[:, -1] = j; G[0] = G[0].sum(0)
+        N = G.reshape(-1, 3); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
         if (N * nrm).sum() * flip < 0: N = -N
         fn = np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]])
         if (fn * N[I[:, 0]]).sum() < 0: I = I[:, ::-1]
@@ -151,25 +157,13 @@ for side in (-1, 1):
 off = np.cumsum([0] + [len(p[0]) for p in parts])
 meshes['ears'] = pack(np.vstack([p[0] for p in parts]), np.vstack([p[1] + off[k] for k, p in enumerate(parts)]), np.vstack([p[2] for p in parts]))
 
-# ---- cropped hair (fade): the head itself, a hair above the skin, down to a drawn hairline --------------------------
-AZF = np.linspace(-math.pi, math.pi, 181)
-deg = np.degrees(np.abs(AZF))
-hl = np.interp(deg, [0, 30, 46, 60, 70, 78, 84, 92, 104, 120, 140, 160, 180], [272, 271, 274, 283, 296, 309, 310, 302, 309, 336, 353, 361, 362])
-k9 = np.exp(-0.5 * (np.arange(-6, 7) / 2.6) ** 2); hl = np.convolve(np.pad(hl, 6, mode='wrap'), k9 / k9.sum(), 'valid')
-def el_at(az, py):                                                   # elevation where this column reaches height py
-    e = np.linspace(-1.4, 1.5, 600); _, y, _ = base(np.full_like(e, az), e)
-    return np.interp(CY - py, y, e)
-lo = np.array([el_at(a, p) for a, p in zip(AZF, hl)])
-tv = np.linspace(0, 1, 18)
-E = lo[None, :] + (math.pi / 2 - lo[None, :]) * tv[:, None]
-A = np.repeat(AZF[None, :], len(tv), 0)
-X, Y, Z = surface(A, E)
-P = np.stack([X, Y, Z], 2)
-grow = 0.05 + 1.6 * smooth01(0.0, 0.4, tv)[:, None, None]
-P = P + P / np.linalg.norm(P, axis=2, keepdims=True) * grow
-meshes['fade'] = pack(*finish(P))
-
-meshes['hair'] = json.load(open(HAIR_JSON))['hair']
+def shrink_hair(m):
+    P = np.frombuffer(base64.b64decode(m['p']), '<i2').reshape(-1, 3).astype(float) / 32
+    P[:, 0] = CX + (P[:, 0] - CX) * 0.98
+    P[:, 1] = np.where(P[:, 1] < 282, 282 + (P[:, 1] - 282) * 1.02, P[:, 1])
+    P[:, 2] = CD + (P[:, 2] - CD) * 0.95
+    return {**m, 'p': base64.b64encode(np.round(P * 32).astype('<i2').tobytes()).decode()}
+meshes['hair'] = shrink_hair(json.load(open(HAIR_JSON))['hair'])
 
 # ---- the painting, wrapped round the surface ------------------------------------------------------------------------
 im = np.array(Image.open(FACE).convert('RGB')).astype(float)                  # 8 px per model px, window 390..535 x 255..400
@@ -187,6 +181,19 @@ m = Image.fromarray((((im[..., 0] < 95) | (dist > 0.12)) & ~keep).astype(np.uint
 m = np.array(m.filter(ImageFilter.MaxFilter(29)).filter(ImageFilter.GaussianBlur(14)))[..., None] / 255.0
 m[keep] = 0
 open_ = im * (1 - m) + BASE * m
+# as in the video: heavier brows and a touch bigger eyes
+face = Image.fromarray(open_.clip(0, 255).astype(np.uint8))
+brows = Image.new('L', (580, 580), 0); D = ImageDraw.Draw(brows)
+D.polygon([(96, 232), (120, 190), (162, 176), (218, 184), (278, 220), (270, 244), (198, 224), (132, 222), (106, 240)], fill=255)
+D.polygon([(484, 232), (460, 190), (422, 176), (372, 186), (320, 224), (330, 246), (392, 222), (450, 220), (474, 240)], fill=255)
+face.paste(face.filter(ImageFilter.MinFilter(13)), (0, 0), brows.resize(face.size).filter(ImageFilter.GaussianBlur(6)))
+for cx in (190, 400):
+    box = ((cx - 90) * 2, (284 - 62) * 2, (cx + 90) * 2, (284 + 62) * 2); part = face.crop(box)
+    w, h = part.size; big = part.resize((int(w * 1.12), int(h * 1.12)), Image.LANCZOS)
+    big = big.crop(((big.width - w) // 2, (big.height - h) // 2, (big.width - w) // 2 + w, (big.height - h) // 2 + h))
+    m2 = Image.new('L', (w, h), 0); ImageDraw.Draw(m2).ellipse((22, 26, w - 22, h - 26), fill=255)
+    face.paste(big, box[:2], m2.filter(ImageFilter.GaussianBlur(12)))
+open_ = np.array(face).astype(float)
 # the same face with the eyes shut
 sh = Image.fromarray(open_.clip(0, 255).astype(np.uint8))
 lid = Image.new('L', sh.size, 0); D = ImageDraw.Draw(lid)
@@ -214,12 +221,21 @@ def sample(img):
     fx = np.clip(sx - x0, 0, 1)[..., None]; fy = np.clip(sy - y0, 0, 1)[..., None]
     c = (img[y0, x0] * (1 - fx) + img[y0, x0 + 1] * fx) * (1 - fy) + (img[y0 + 1, x0] * (1 - fx) + img[y0 + 1, x0 + 1] * fx) * fy
     out = BASE + (c - BASE) * fade_out[..., None]
+    gg = lambda v, m, w: np.exp(-((v - m) / w) ** 2)
+    shade = 0.13 * gg(py, 357, 8) * gg(np.abs(A), 0.82, 0.3) + 0.14 * gg(py, 381, 7) * (1 - smooth01(1.2, 1.7, np.abs(A)))
+    out = out * (1 - shade[..., None])
     return Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS)
 tex = {'open': sample(open_), 'shut': sample(shut)}
+deg = np.degrees(np.abs(A))
+hl = np.interp(deg, [0, 30, 46, 60, 68, 76, 82, 90, 100, 115, 135, 150, 165, 180], [272, 271, 275, 281, 291, 308, 324, 332, 336, 345, 350, 355, 362, 366])
+cover = 1 - smooth01(-1.1, 1.1, py - hl)
+back = smooth01(92, 140, deg)
+cover = cover * (1 - 0.82 * back * smooth01(300, 362, py))
+fade = Image.fromarray((cover * 255).clip(0, 255).astype(np.uint8)).resize((1024, 512), Image.LANCZOS)
 def url(i):
-    b = io.BytesIO(); i.save(b, 'JPEG', quality=90); return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
+    b = io.BytesIO(); i.save(b, 'JPEG', quality=92); return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
 open(OUT, 'w').write('// Generated by tools/newkid/head.py (smooth head fitted to the approved outlines; hand painting wrapped on it).\n'
     '// Positions: int16 x1/32 model px; normals int8; uv uint16.\n'
-    'export const NK_MESH = %s;\nexport const NK_FACE = \'%s\';\nexport const NK_SHUT = \'%s\';\n' % (json.dumps(meshes, separators=(',', ':')), url(tex['open']), url(tex['shut'])))
+    'export const NK_MESH = %s;\nexport const NK_FACE = \'%s\';\nexport const NK_SHUT = \'%s\';\nexport const NK_FADE = \'%s\';\n' % (json.dumps(meshes, separators=(',', ':')), url(tex['open']), url(tex['shut']), url(fade)))
 if len(sys.argv) > 4:
-    tex['open'].save(sys.argv[4] + '/tex.png'); json.dump(meshes, open(sys.argv[4] + '/mesh.json', 'w'))
+    Image.composite(Image.new('RGB', fade.size, (36, 24, 26)), tex['open'], fade).save(sys.argv[4] + '/tex.png'); json.dump(meshes, open(sys.argv[4] + '/mesh.json', 'w'))

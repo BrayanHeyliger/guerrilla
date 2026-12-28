@@ -2,9 +2,9 @@
 // every outfit, weapon, animation, body type and hood keeps working. It replaces the old procedural head and eyes.
 import * as THREE from 'three';
 import { BONE_NAMES } from './character-geo.js';
-import { NK_MESH, NK_FACE, NK_SHUT } from './newkid-data.js';
+import { NK_MESH, NK_FACE, NK_SHUT, NK_FADE } from './newkid-data.js';
 
-const S = 0.00255;                                   // model px → metres
+const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
 const CHIN_Y = 1.055, Z0 = 0.011;                    // where those land on the rig
 const BASE = [154, 74, 63];                          // the skin colour the face was painted on
@@ -56,20 +56,25 @@ export function newKidGeometry() {
     // the neck matches the painted skin, shaded under the chin
     neck: build('neck', { shade: (px, py) => { const k = 0.8 + 0.2 * sstep(378, 396, py); return [0.945 * k, 0.892 * k, 0.926 * k]; } }),
     // ears a touch rosier than the face, darker inside the bowl
-    ears: build('ears', { shade: (px, py) => { const k = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [k, 0.9 * k, 0.9 * k]; } }),
+    ears: build('ears', { shade: (px, py) => { const q = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [1.22 * q, 0.78 * q, 0.76 * q]; } }),
     hair: build('hair'),
-    fade: build('fade', { shade: (px, py) => 1 + 1.3 * sstep(300, 345, py) }),
   });
 }
 
 const _hooded = new WeakMap();
-/** Under a hood or helmet the head fills the opening the way the old, wider one did. */
-export function hoodFit(geo) {
+/** Under a hood or helmet the face sits centred in the opening, a little smaller, with room round it. */
+export function hoodFit(geo, neck = false) {
   let g = _hooded.get(geo);
-  if (!g) { g = geo.clone(); g.translate(0, -1.2, -0.011); g.scale(1.14, 1.04, 1.1); g.translate(0, 1.2, 0.028);
-    const P = g.attributes.position;                  // flatten the crown so it stays inside the hood
-    for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.33) P.setY(i, 1.33 + (P.getY(i) - 1.33) * 0.3);
-    _hooded.set(geo, g); }
+  if (!g) {
+    g = geo.clone();
+    if (neck) { g.translate(0, -0.99, 0); g.scale(0.92, 1.3, 0.92); g.translate(0, 0.99, 0.03); }   // reaches up to the raised chin
+    else {
+      g.translate(0, -1.135, -0.011); g.scale(0.98, 0.98, 0.98); g.translate(0, 1.194, 0.052);
+      const P = g.attributes.position;                // the forehead tucks under the top of the hood
+      for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.335) { P.setY(i, 1.335 + (P.getY(i) - 1.335) * 0.22); }
+    }
+    _hooded.set(geo, g);
+  }
   return g;
 }
 
@@ -99,6 +104,15 @@ export function stripOldHead(geo) {
 // decoded as soon as the game loads, so portraits taken on the first frame already have a face
 const load = (src) => { if (typeof Image === 'undefined') return null; const i = new Image(); i.src = src; return i; };
 const _img = { open: load(NK_FACE), shut: load(NK_SHUT) };
+let _fade = null;
+function fadeTexture() {
+  if (_fade) return _fade;
+  const img = load(NK_FADE);
+  _fade = new THREE.Texture(img); _fade.colorSpace = THREE.NoColorSpace; _fade.anisotropy = 4;
+  const ready = () => { _fade.needsUpdate = true; };
+  if (img?.complete && img.naturalWidth) ready(); else img?.addEventListener('load', ready, { once: true });
+  return _fade;
+}
 const _tex = new Map();
 
 function texOf(canvas) {
@@ -156,22 +170,20 @@ function skinMat(skinHex, extra = {}) {
 export function newKidMaterials(skinHex, hairHex, blink) {
   const T = faceTextures(skinHex);
   const head = skinMat(skinHex);
+  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);   // also the cropped hair painted on the head
   head.onBeforeCompile = (sh) => {
-    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink;
+    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: hair };
     sh.vertexShader = 'attribute float aPaint; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPaint = aPaint; vFaceUv = uv;');
-    sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
+    sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform sampler2D uFade; uniform vec3 uHairC; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
-        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); }');
+        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }');
   };
   soften(head);
   head.customProgramCacheKey = () => 'nkFace';
-  // the fade: cropped hair, a shade lighter than the puff
-  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
   return {
     nkFace: head,
     nkSkin: Object.assign(soften(skinMat(skinHex)), { customProgramCacheKey: () => 'nkSoft' }),
     nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }),
-    nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }),
   };
 }
