@@ -27,6 +27,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, damp, lerp, rng } from '../core/ctx.js';
+import { isTouchDevice } from '../core/touch.js';
 import { WEAPONS } from '../config.js';
 import { weaponKeyColor } from './character.js';
 import { getWeaponDef } from './character-weapons.js';
@@ -1079,7 +1080,7 @@ export class Showcase {
     const s = this.scene;
     const key = (this.key = new THREE.DirectionalLight(0xfff0de, 2.7));
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.mapSize.setScalar(isTouchDevice() ? 1024 : 2048);
     key.shadow.bias = -0.0003; key.shadow.normalBias = 0.012; key.shadow.radius = 3;
     this.rimA = new THREE.DirectionalLight(0xffffff, 3);
     this.rimB = new THREE.DirectionalLight(0xd4e8ff, 1.8);
@@ -3263,11 +3264,11 @@ export class Showcase {
     // the composer's buffers are single-sampled on Apple GPUs (SMAA runs there instead), but the showcase is composited
     // after the post chain, so it keeps its own 4× target to stay anti-aliased
     const want = (G.post?.q?.msaa ?? 4) > 0 ? G.post?.samples || 4 : 0;
-    if (b && b.isWebGLRenderTarget && b.depthBuffer && (b.samples || 0) >= want && b.texture.type !== THREE.UnsignedByteType && Math.abs(b.width - w) <= 1 && Math.abs(b.height - h) <= 1) {
+    if (b && b.isWebGLRenderTarget && b.depthBuffer && (b.samples || 0) >= (isTouchDevice() ? Math.min(want, 2) : want) && b.texture.type !== THREE.UnsignedByteType && Math.abs(b.width - w) <= 1 && Math.abs(b.height - h) <= 1) {
       if (this._rt) { this._rt.dispose(); this._rt = null; }
       return b;
     }
-    if (!this._rt) this._rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: want ? 4 : 0 });
+    if (!this._rt) this._rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: want ? (isTouchDevice() ? 2 : 4) : 0 });
     else if (this._rt.width !== w || this._rt.height !== h) this._rt.setSize(w, h);
     return this._rt;
   }

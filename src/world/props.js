@@ -13,6 +13,7 @@
 // blinking lights, bunting flags, banners) plus their shadow passes. update() touches only instance matrices/colours
 // and one time uniform; it never allocates.
 import * as THREE from 'three';
+import { isTouchDevice } from '../core/touch.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { registerMarinaVessels } from './props-marina-vessels.js';
 import { registerMarinaDock } from './props-marina-dock.js';
@@ -3109,10 +3110,21 @@ export class PropKit {
   }
 
   _makeMaterials() {
-    const cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
+    // phones keep the sign art at half size (a quarter of the memory); it is drawn full size and shrunk
+    const k = isTouchDevice() ? 0.5 : 1;
+    const cv = document.createElement('canvas'); cv.width = AW * k; cv.height = AH * k;
     const atlas = new THREE.CanvasTexture(cv);
     atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8;
-    const redraw = () => { drawAtlas(cv.getContext('2d')); atlas.needsUpdate = true; };
+    const redraw = () => {
+      if (k === 1) drawAtlas(cv.getContext('2d'));
+      else {
+        const big = document.createElement('canvas'); big.width = AW; big.height = AH;
+        drawAtlas(big.getContext('2d'));
+        const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(big, 0, 0, cv.width, cv.height);
+        big.width = big.height = 0;
+      }
+      atlas.needsUpdate = true;
+    };
     redraw();
     loadFonts().then(() => { if (!this._disposed) redraw(); });
     this.atlas = atlas;
