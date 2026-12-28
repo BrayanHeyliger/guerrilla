@@ -271,6 +271,28 @@ const PZ_ICON = {
   special: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#ffd36b" stroke-width="2.4"/><path fill="#ffd36b" d="M13.500 5 7 13.500h4L10.500 19 17 10.500h-4Z"/></svg>`,
 };
 
+// one short line per sub and special, so the two buttons in Armas say what they do
+// a clothes card is a close-up of the piece on the real 3D surfer: [x, y, width, height] of the body picture
+const GARMENT_CROP = { top: [0.32, 0.33, 0.36, 0.3], pants: [0.32, 0.5, 0.36, 0.26], shoe: [0.29, 0.77, 0.42, 0.22] };
+const cropGarment = (cv, key) => {
+  const [x, y, w, ht] = GARMENT_CROP[key];
+  const out = document.createElement('canvas');
+  out.width = Math.round(cv.width * w); out.height = Math.round(cv.height * ht);
+  out.getContext('2d').drawImage(cv, x * cv.width, y * cv.height, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+};
+const KIT_LINES = {
+  bomb: 'Bounces, then bursts.', sticky: 'Sticks, then blows up.', burst: 'Pops on impact.', seeker: 'Chases the nearest rival.',
+  scan: 'Marks rivals for your team.', curtain: 'A wall that stops shots.', sprinkler: 'Sprays all around.', mine: 'A hidden trap.',
+  beacon: 'A jump point for your team.', mist: 'A mist that slows rivals.', shaker: 'Shake it, then throw.', waddle: 'Walks up to rivals.',
+  torpedo: 'Homes in on rivals.', tracer: 'Marks whoever it hits.', boomerang: 'Flies out and comes back.',
+  slam: 'Jump and slam down.', storm: 'A rain cloud that soaks.', barrage: 'Endless bombs for a moment.', barrage_sticky: 'Endless charges for a moment.',
+  barrage_burst: 'Endless pellets for a moment.', barrage_seeker: 'They chase rivals. No water used.', barrage_mist: 'Endless mist for a moment.',
+  bubbler: 'Hits push you, no damage.', sonar: 'Shows every rival.', strike: 'A missile anywhere on the map.', zooka: 'Long range twisters.',
+  wail: 'Sound that crosses walls.', kraken: 'Become a giant wave.', blower: 'Giant bubbles that burst.', jetpack: 'Fly and fire.',
+  stamp: 'Charge with a giant stamp.', booyah: 'Charge it and throw it.', zipcaster: 'Zip around the map.', crab: 'A suit with cannons.',
+};
+
 export class Menus {
   constructor(rootEl, api = {}) {
     this.root = rootEl || document.body;
@@ -1556,6 +1578,7 @@ export class Menus {
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
+      if (sec.art === 'garment') t.classList.add('wr-garment');
       if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
       if (sec.key === '_presets') {
         const toon = presets[i].style.toon;
@@ -1600,9 +1623,13 @@ export class Menus {
       const col = teamColor();
       for (const t of tiles) {
         const sec = t._sec;
-        if (sec.art !== 'portrait') continue;
-        const hd = safeCall(() => sc.portrait({ style: tileStyle(t), color: col, kind: sec.kind, size: sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
+        if (sec.art !== 'portrait' && sec.art !== 'garment') continue;
+        const cloth = sec.art === 'garment';
+        // clothes: your surfer without hood, helmet or costume, so nothing hides or cuts the piece
+        const look = cloth ? { ...tileStyle(t), toon: 99, hood: 0, helm: 0, suit: 0 } : tileStyle(t);
+        const hd = safeCall(() => sc.portrait({ style: look, color: col, kind: sec.kind, size: cloth ? 512 : sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
           if (!cv || g !== gen || !t.isConnected) return;
+          if (cloth) cv = cropGarment(cv, sec.key);
           const art = t.querySelector('.iw-ltile__art');
           const wrap = h('span', { class: 'iw-ltile__pic' + (t.classList.contains('has-pic') ? ' is-swap' : '') });
           wrap.appendChild(cv);
@@ -1615,7 +1642,7 @@ export class Menus {
       }
       // a card still showing the droplet after a few seconds asks again (twice at most)
       if (retry < 2) setTimeout(() => {
-        if (g !== gen || !tiles.some((t) => t.isConnected && t._sec.art === 'portrait' && !t.classList.contains('has-pic'))) return;
+        if (g !== gen || !tiles.some((t) => t.isConnected && (t._sec.art === 'portrait' || t._sec.art === 'garment') && !t.classList.contains('has-pic'))) return;
         requestPortraits(retry + 1);
       }, 6000);
     };
@@ -1822,14 +1849,15 @@ export class Menus {
       return { k, row, bar, num, delta, cur: 0, target: 0, shownInt: -1 };
     });
     // sub picker: Enter / click cycles, ← → steps through every sub (saved to the profile)
-    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span');
+    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span'), subLine = h('em', { class: 'wr-kit__line' });
     const subChip = h('div', { class: 'iw-kit iw-kit--pick' }, subIcon,
-      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subBlurb));
+      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subLine, subBlurb));
     const subOrder = this.api.subOrder || ['bomb'];
     const renderSub = () => {
       const sb = this._sub();
       subIcon.innerHTML = SUB_ICONS[sb.id] || SUB_ICONS.bomb;
       subName.textContent = sb.name;
+      subLine.textContent = KIT_LINES[sb.id] || '';
       subBlurb.textContent = `${sb.blurb || ''} Uses ${Math.round(sb.inkCost)}% of your water.`;
     };
     const cycleSub = (d) => {
@@ -1842,13 +1870,14 @@ export class Menus {
     this._bind(subChip, { id: 'subpick', type: 'row', accept: () => cycleSub(1), adjust: (d) => cycleSub(d) });
     renderSub();
     const spIcon = h('span', { class: 'iw-kit__icon' });
-    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' });
-    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spBlurb));
+    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' }), spLine = h('em', { class: 'wr-kit__line' });
+    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spLine, spBlurb));
     const spOrder = this.api.specialOrder || Object.keys(specials);
     const renderSp = () => {
       const sp = this._special();
       spIcon.innerHTML = specialIcon(sp.id);
       spName.textContent = sp.name;
+      spLine.textContent = KIT_LINES[sp.id] || '';
       spBlurb.textContent = sp.blurb || '';
     };
     const cycleSp = (d) => {
@@ -1980,8 +2009,14 @@ export class Menus {
       this._portraitInto(lookAv, { kind: 'head', size: 128 });
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
+    // there are more weapons than fit: arrows at both ends of the bar and a note that goes once you have scrolled
+    const slide = (d) => { this._sfx('ui_click'); grid.scrollBy({ left: d * grid.clientWidth * 0.8, behavior: 'smooth' }); };
+    const arrow = (d, cls, glyph, label) => h('button', { class: 'wr-warrow ' + cls, 'aria-label': label, onclick: () => slide(d) }, glyph);
+    const more = h('button', { class: 'wr-wmore', onclick: () => slide(1) }, `Swipe to see all ${n} weapons ›`);
+    grid.addEventListener('scroll', () => { if (grid.scrollLeft > 40) more.classList.add('is-gone'); }, { passive: true });
+    const arrows = [arrow(-1, 'wr-warrow--l', '‹', 'Previous weapons'), arrow(1, 'wr-warrow--r', '›', 'More weapons'), more];
     const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl,
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl, ...arrows,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
       practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },

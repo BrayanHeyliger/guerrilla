@@ -628,3 +628,17 @@ html:not(.is-touchui) .iw-results .iw-prompts { top: 18px; bottom: auto; }
 
 /* vestidor name box: the leftover drop behind "NAME" stuck out of the box */
 .iw-ltag__blob { display: none; }
+
+/* Armas: more weapons than fit (arrows and a note), and what the sub and special buttons do */
+.iw-loadout.wr-mod .iw-wgrid { margin: 0 50px; }
+.wr-warrow { grid-column: 1 / 3; grid-row: 4; align-self: center; z-index: 5; width: 44px; height: 44px; padding: 0 0 4px; border: 0; border-radius: 50%; background: #fff; color: #0b2a55; font: 800 28px / 1 'Rubik', sans-serif; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); cursor: pointer; pointer-events: auto; }
+.wr-warrow--l { justify-self: start; }
+.wr-warrow--r { justify-self: end; }
+.wr-warrow:active { transform: scale(.92); }
+.wr-wmore { grid-column: 2; grid-row: 3; align-self: end; justify-self: center; z-index: 5; min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffd23f; color: #201400; font: 800 13px 'Rubik', sans-serif; white-space: nowrap; cursor: pointer; pointer-events: auto; transition: opacity .3s; }
+.wr-wmore.is-gone { opacity: 0; pointer-events: none; }
+.iw-loadout.wr-mod > .iw-wd__kits .iw-kit em.wr-kit__line { display: block; margin-top: 2px; font: 500 clamp(9.5px, 1.5vh, 12px) / 1.2 'Rubik', sans-serif; font-style: normal; color: #c4e2fa; white-space: normal; }
+.iw-loadout.wr-mod > .iw-wd__kits small { display: none; }
+.iw-loadout.wr-mod > .iw-wd__kits .iw-kit { padding: 6px 8px; gap: 6px; }
+.iw-loadout.wr-mod > .iw-wd__kits b { font-size: clamp(11px, 1.6vh, 13px); overflow-wrap: break-word; }
+.iw-loadout.wr-mod .iw-stat { grid-template-columns: 8.4em minmax(0, 1fr); }

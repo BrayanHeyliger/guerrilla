@@ -5,6 +5,76 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+Bounces, then bursts.|Rebota y explota.
+Sticks, then blows up.|Se pega y explota.
+Pops on impact.|Explota al tocar.
+Chases the nearest rival.|Persigue al rival.
+Marks rivals for your team.|Marca rivales.
+A wall that stops shots.|Muro que frena disparos.
+Sprays all around.|Moja alrededor.
+A hidden trap.|Trampa escondida.
+A jump point for your team.|Punto de salto.
+A mist that slows rivals.|Niebla que frena.
+Shake it, then throw.|Agítala y lánzala.
+Walks up to rivals.|Camina al rival.
+Homes in on rivals.|Busca rivales.
+Marks whoever it hits.|Marca al que toca.
+Flies out and comes back.|Va y vuelve.
+Jump and slam down.|Salta y golpea.
+A rain cloud that soaks.|Nube que moja.
+Endless bombs for a moment.|Bombas sin límite.
+Endless charges for a moment.|Cargas sin límite.
+Endless pellets for a moment.|Globos sin límite.
+They chase rivals. No water used.|Persiguen rivales.
+Endless mist for a moment.|Niebla sin límite.
+Hits push you, no damage.|Escudo de burbuja.
+Shows every rival.|Muestra a los rivales.
+A missile anywhere on the map.|Misil en el mapa.
+Long range twisters.|Chorros de largo alcance.
+Sound that crosses walls.|Sonido tras paredes.
+Become a giant wave.|Conviértete en ola.
+Giant bubbles that burst.|Burbujas gigantes.
+Fly and fire.|Vuela y dispara.
+Charge with a giant stamp.|Embiste con un sello.
+Charge it and throw it.|Cárgalo y lánzalo.
+Zip around the map.|Cruza el mapa.
+A suit with cannons.|Traje con cañones.
+Soak Bomb|Globo bomba
+Cling Charge|Carga pegajosa
+Pop Pellet|Globo relámpago
+Skitter Bomb|Rastreador
+Echo Orb|Esfera eco
+Drip Curtain|Cortina de agua
+Twirl Sprinkler|Aspersor
+Lurk Mine|Mina oculta
+Hop Beacon|Baliza de salto
+Murk Bomb|Bomba niebla
+Shaker Bomb|Coctelera
+Waddle Bomb|Bomba andante
+Tide Torpedo|Torpedo
+Tracer Bolt|Dardo marcador
+Whirl Boomerang|Bumerán
+Tidal Slam|Golpe de marea
+Water Tempest|Tormenta de agua
+Soak Bomb Barrage|Lluvia de globos
+Cling Charge Barrage|Lluvia de cargas
+Pop Pellet Barrage|Lluvia relámpago
+Skitter Bomb Barrage|Lluvia de rastreadores
+Murk Bomb Barrage|Lluvia de niebla
+Bubble Guard|Escudo burbuja
+Deep Sonar|Sonar
+Vortex Strike|Remolino
+Twister Zooka|Bazuca tornado
+Howl Box|Altavoz
+Rogue Wave|Ola salvaje
+Bubble Blower|Pompero
+Water Jet|Jet de agua
+Mega Stamp|Megasello
+Cheer Orb|Esfera de ánimo
+Zipline|Tirolina
+Crab Rig|Traje cangrejo
+Previous weapons|Armas anteriores
+More weapons|Más armas
 A beach trap|Una trampa de la playa
 The clam got you!|¡La almeja te atrapó!
 Giant ball!|¡Pelota gigante!
@@ -821,6 +891,7 @@ const PATTERNS = [
   [/^(\d+) OPTIONS$/i, '$1 opciones'],
   [/^(\d+) LOOKS$/i, '$1 estilos'],
   [/^NEED (.*) MORE$/i, 'Faltan $1'],
+  [/^Swipe to see all (\d+) weapons ›$/i, 'Desliza para ver las $1 armas ›'],
   [/^([\d.,]+) MORE$/i, '$1 más'],
   [/^BUY$/i, 'Comprar'],
   [/^BUY (.+)$/i, 'Comprar $1'],
