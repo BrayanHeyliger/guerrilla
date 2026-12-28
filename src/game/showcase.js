@@ -3064,8 +3064,10 @@ export class Showcase {
     const d = getWeaponDef(kind), skin = GUN_SKINS[skinIndex | 0];
     const g = new THREE.Group();
     g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })), new THREE.Mesh(d.ink, getInkMaterial(color)));
-    d.body.computeBoundingBox();
-    g.userData.box = d.body.boundingBox.clone();
+    // the turning parts some weapons keep apart from their shell
+    if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }))); g.add(m); }
+    if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })));
+    g.userData.box = new THREE.Box3().setFromObject(g);
     return g;
   }
 
@@ -3132,7 +3134,7 @@ export class Showcase {
     // the subject sits a little high in frame
     let fy, span, yaw = -0.4, pitch = -0.06, fx = 0, fz = 0;
     const fov = 18;
-    if (gun) { const b = gun.userData.box; fy = (b.min.y + b.max.y) / 2; fz = (b.min.z + b.max.z) / 2; span = Math.max(b.max.z - b.min.z, b.max.y - b.min.y) * 1.08; yaw = 1.25; pitch = -0.16; }
+    if (gun) { const b = gun.userData.box; fy = (b.min.y + b.max.y) / 2; fz = (b.min.z + b.max.z) / 2; span = Math.max(b.max.z - b.min.z, b.max.y - b.min.y) * 1.24; yaw = 1.25; pitch = -0.16; }
     else if (kind === 'body') { fy = 0.72; span = 1.74; yaw = -0.3; pitch = -0.07; }
     else {
       c.getHeadPosition(this._pv);

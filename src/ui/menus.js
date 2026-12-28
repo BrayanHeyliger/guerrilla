@@ -1878,20 +1878,21 @@ export class Menus {
     const bar = this._buyBar(wallet);
     // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
     const word = h('div', { class: 'wr-mod__word' });
-    const bigImg = h('img', { class: 'wr-mod__gun', alt: '', draggable: 'false' });
     const heroEl = h('div', { class: 'wr-mod__hero' });
-    // the surfer in that column is the live 3D one (showcase). The big gun: the studio render, or for a picked colour
-    // a picture taken in-engine with that colour
+    // the surfer in that column is the live 3D one (showcase). The big gun is one in-engine picture for every colour,
+    // so changing colour never moves, resizes or restyles it; the old picture stays up until the new one is ready
     const gunTint = h('div', { class: 'wr-mod__gun wr-mod__gun--tint' });
-    let tintFor = null;
+    let tintFor = null, tintSeq = 0, onScreen = null;
     const paintGun = (id) => {
-      const skin = colorOf(id), key = `${id}|${skin}`;
+      const key = `${id}|${colorOf(id)}`;
       if (key === tintFor) return;
       tintFor = key;
-      bigImg.style.visibility = skin ? 'hidden' : '';
-      gunTint.replaceChildren();
-      gunTint.hidden = !skin;
-      if (skin) this._portraitInto(gunTint, { kind: 'gun', size: 512, weapon: id });
+      const seq = ++tintSeq;
+      safeCall(() => G.game.showcase.portrait({ style: this._style(), color: this._accent()[0], kind: 'gun', size: 512, weapon: id }, (cv) => {
+        if (!cv || seq !== tintSeq) return;
+        gunTint.replaceChildren(h('span', { class: 'iw-portrait' }, cv));
+        if (onScreen !== id) { onScreen = id; restartAnim(gunTint, 'is-in'); }
+      }));
     };
     let entered = false;
     const render = (id) => {
@@ -1901,8 +1902,6 @@ export class Menus {
       kind.textContent = classOf(w).toUpperCase();
       nm.textContent = w.name;
       word.textContent = w.name.split(' ')[0].toUpperCase();
-      const big = `assets/weapons/big/${id}.webp`;
-      if (bigImg.getAttribute('src') !== big) { bigImg.setAttribute('src', big); restartAnim(bigImg, 'is-in'); }
       paintGun(id);
       blurb.textContent = w.blurb || '';
       detail.classList.toggle('is-equipped', id === equipped);
@@ -1964,7 +1963,7 @@ export class Menus {
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
     const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, gunTint, heroEl,
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
       practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },
