@@ -14,7 +14,7 @@ export function hasVariant(layout, dressing, mode) {
 
 // the layout as built in `mode` (pieces filtered; zones, bounds, spawns … shared)
 export function layoutFor(layout, mode) {
-  return { ...layout, single: layout.single.filter((d) => inMode(d, mode)), half: layout.half.filter((d) => inMode(d, mode)), slide: mode === 'tide' ? null : layout.slide };
+  return { ...layout, single: layout.single.filter((d) => inMode(d, mode)), half: layout.half.filter((d) => inMode(d, mode)) };
 }
 
 // world / lightmap key: '<id>' for the shared build, '<id>.<mode>' for a mode variant

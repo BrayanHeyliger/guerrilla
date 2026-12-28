@@ -108,7 +108,8 @@ export class TideRules {
     // the wave sweeps whoever it runs into on the losing side (only squidkids this device owns)
     if (Math.abs(this.v) > 0.25) {
       const s = Math.sign(this.v), losing = s > 0 ? 1 : 0;
-      for (const a of M.actors) if (!a.remote && a.alive && a.team === losing && a.pos.y < 2 && Math.abs(a.pos.z - this.z) < 0.8) a.pos.z = this.z + s * 0.8;
+      for (const a of M.actors) if (!a.remote && a.alive && a.team === losing && a.pos.y < 2 && Math.abs(a.pos.z - this.z) < 0.8
+        && !(Math.abs(a.pos.x) < 7.6 && Math.abs(a.pos.z) < 6.6)) a.pos.z   // not inside the castle: its walls are there = this.z + s * 0.8;
     }
   }
 

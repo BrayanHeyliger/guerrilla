@@ -16,9 +16,8 @@ const K = {
 };
 const sand = (o = {}) => ({ color: K.sand, pattern: SURF.sand, ...o });
 const pier = (o = {}) => ({ color: K.wood, pattern: PATTERN.planks, ...o });
-const TIDE = { onlyIn: 'tide' };
-const cas = (x0, x1, y0, y1, z0, z1, tag, o = {}) => B(x0, x1, y0, y1, z0, z1, { tag, color: K.castle, pattern: SURF.sand, notIn: 'tide', ...o });
-const ramp = (lo, hi, w, o) => R(lo, hi, w, { tag: 'castle-stair', color: K.ramp, pattern: SURF.sand, notIn: 'tide', ...o });
+const cas = (x0, x1, y0, y1, z0, z1, tag, o = {}) => B(x0, x1, y0, y1, z0, z1, { tag, color: K.castle, pattern: SURF.sand, ...o });
+const ramp = (lo, hi, w, o) => R(lo, hi, w, { tag: 'castle-stair', color: K.ramp, pattern: SURF.sand, ...o });
 const house = (x0, x1, h, c) => B(x0, x1, 0, h, -44, -41.6, { tag: 'house', roof: true, color: c, pattern: PATTERN.render });
 
 export const LAYOUT = {
@@ -26,14 +25,12 @@ export const LAYOUT = {
   bounds: { minX: -26, maxX: 26, minZ: -44, maxZ: 44 },
   spawnPads: [[0, 2.4, -39.6], [0, 2.4, 39.6]],
   spawnBarrier: 4.2,
-  slide: SLIDE,             // start on a tower, ride down (not in Tide War)
+  slide: SLIDE,             // start on a tower, ride down
   intro: { from: [15, 9, 12], lookFrom: [0, 2.5, 0], toBack: 3.0 },
   art: { from: [30, 17, -40], look: [-3, 0, -6], fov: 56 },
   single: [
-    // ---- the isthmus, with the great sand castle on it (Tide War keeps the low lifeguard deck: its wave crosses here)
+    // ---- the isthmus, with the great sand castle on it (in Tide War the wave washes right through it)
     B(-10, 10, -2, 0, -8, 8, sand({ tag: 'isthmus' })),
-    B(-3.6, 3.6, 0, 2.4, -3.4, 3.4, pier({ tag: 'guard-deck', ...TIDE })),
-    B(-1.2, 1.2, 2.4, 4.5, -1.2, 1.2, { tag: 'guard-hut', roof: true, color: K.white, pattern: PATTERN.weatherboard, ...TIDE }),
     // first floor, middle span
     cas(-4.5, 4.5, 3.0, 3.2, -5.5, 5.5, 'castle-floor1'),
     // roof terrace, middle band
@@ -87,11 +84,10 @@ export const LAYOUT = {
     B(-7.4, -3.6, 2.4, 3.1, -35.9, -35.4, { tag: 'parapet', color: K.white, pattern: PATTERN.render }),
     B(3.6, 7.4, 2.4, 3.1, -35.9, -35.4, { tag: 'parapet', color: K.white, pattern: PATTERN.render }),
 
-    // ================= centre: the sand castle and the ramp onto the lifeguard deck
+    // ================= Tide War only: each team's own little sand castle, the wave's goal
     B(-3.2, 3.2, 0, 1.2, -23, -17.4, sand({ onlyIn: 'tide', tag: 'castle', color: K.castle })),
     B(-1.5, 1.5, 1.2, 2.9, -21.3, -19, { onlyIn: 'tide', tag: 'castle-keep', roof: true, color: K.castle, pattern: SURF.sand }),
     R([0, 0, -26.4], [0, 1.2, -23], 2.6, sand({ onlyIn: 'tide', tag: 'castle-ramp', color: K.castle })),
-    R([0, 0, -9.4], [0, 2.4, -3.4], 2.8, { onlyIn: 'tide', tag: 'guard-ramp', color: K.wood, pattern: PATTERN.rampboard }),
 
     // ================= right lane: the surf club with its roof deck
     B(-22.4, -13.4, 0, 2.6, -25.6, -17.2, { tag: 'club', color: K.club, pattern: PATTERN.weatherboard }),
