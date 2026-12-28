@@ -477,8 +477,11 @@ class Game {
   }
   async _buildWorldNow(map, scene, layoutId, mode = 'turf', worldKey = layoutId) {
     this.zoneMarks?.clear();   // zone markings belong to the old stage's faces
-    if (this.levelMesh) { scene.remove(this.levelMesh, this.grateMesh); this.levelMesh.geometry.dispose(); this.grateMesh?.geometry.dispose(); this.levelMat.dispose(); this.grateMat?.dispose(); }
-    if (this.decor) { scene.remove(this.decor.group); }
+    if (this.levelMesh) { scene.remove(this.levelMesh, this.grateMesh); this.levelMesh.geometry.dispose(); this.grateMesh?.geometry.dispose();
+      // material.dispose() leaves textures on the chip: free this stage's own ones (baked shade, texture table)
+      const u = this.levelMat.userData.uniforms; u.uLight?.value?.dispose?.(); u.uTLTex?.value?.dispose(); this.grateMat?.userData.uniforms.uTLTex?.value?.dispose();
+      this.levelMat.dispose(); this.grateMat?.dispose(); }
+    if (this.decor) { scene.remove(this.decor.group); this.decor.dispose(); this.decor = null; }
     if (this.props) { this.props.dispose?.(); this.props = null; }
     G.paint?.dispose();
     this.layoutId = layoutId; this.worldKey = worldKey;
@@ -616,7 +619,7 @@ class Game {
     // warm/low light mutes saturated ink: give it more self-glow at dusk so team colours stay the loudest thing on screen
     // ink self-light: more at dusk, a touch more in golden hour's long shadows
     this.levelMat.userData.uniforms.uInkGlow.value = { sunset: 0.2, golden: 0.1 }[this.theme] ?? 0.07;
-    this.decor.setTeamColors(G.teamColors);
+    this.decor?.setTeamColors(G.teamColors);
     this.props?.setTeamColors?.(G.teamColors[0], G.teamColors[1]);
     G.projectiles.refreshColors();
     for (const a of G.actors) a.character.setColor(G.teamColors[a.team]);

@@ -218,6 +218,12 @@ export class Decor {
     this._buildFlags();
   }
 
+  // free the old stage's decor from the graphics chip (phones run out of memory and close the app otherwise)
+  dispose() {
+    this.group.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) m.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    this.emblem.dispose(); this.flagTex?.dispose();
+  }
+
   // ------------------------------------------------------------------ spawn pads
   _buildPads() {
     const L = this.level;
