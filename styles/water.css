@@ -652,3 +652,6 @@ body.wr-guiding:has(.wr-guide:not(.is-battle)) .iw-turf { visibility: hidden; }
 .wr-guide__on { pointer-events: auto; margin-top: .6em; min-height: 34px; padding: 0 1.4em; border: 0; border-radius: 999px; background: #0a2c5e; color: #fff; font: 800 max(12px, calc(var(--g) * 2.8)) 'Rubik', sans-serif; cursor: pointer; }
 body.wr-guiding:has(.wr-guide:not(.is-battle)) .iw-prompt { display: none; }
 html.is-touchui .wr-guide:not(.is-modal) .wr-guide__skip { top: 148px; }   /* under the minimap */
+
+/* the player pill is light glass: its text stays dark on phones too */
+.wr-app .wr-pill.wr-glass { color: #12264a; }

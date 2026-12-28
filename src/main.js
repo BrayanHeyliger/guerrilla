@@ -6,7 +6,7 @@ installSpanish();   // Spanish phones: every UI text, including the loading scre
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
 import { initShop, initSurfers, earn, owns, buy } from './game/shop.js';
-import { resolveStyle } from './game/character-style.js';
+import { resolveStyle, NO_HOOD, AFRO } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -164,7 +164,9 @@ class Game {
     // model (home, locker, match), so the same player showed up with different faces and clothes.
     const played = this.profile.style?.toon != null || (this.profile.matches || 0) > 0;
     const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
-    if (JSON.stringify(look) !== JSON.stringify(this.profile.style)) { this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
+    // the new kid arrives once: players switch to him the first time, and can change back in the locker
+    if (!this.profile.newKid) { Object.assign(look, { hood: NO_HOOD, hair: AFRO, hairCol: 2, skin: 9, helm: 0 }); this.profile.newKid = 1; }
+    if (JSON.stringify(look) !== JSON.stringify(this.profile.style) || this.profile.newKid === 1) { this.profile.newKid = 2; this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
     if (initSurfers(this.profile, played)) saveJSON('inkwave.profile', this.profile);
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');

@@ -1558,8 +1558,10 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0,
+      // a bare-headed surfer keeps no hood; picking a hooded one gives that surfer's own hood back
+      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: presets[t._i].style.hood || 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {

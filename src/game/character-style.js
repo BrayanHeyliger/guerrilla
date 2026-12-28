@@ -22,6 +22,7 @@ export const SKIN_TONES = [
   '#c29a72', // 6 olive, green-gold undertone
   '#8f5a3a', // 7 chestnut, warm red undertone
   '#4a2c20', // 8 ebony, deep cool undertone
+  '#a35344', // 9 warm mahogany (the new kid)
 ];
 export const SKIN_NAMES = ['Rosy', 'Peach', 'Tan', 'Cocoa', 'Porcelain', 'Honey', 'Olive', 'Chestnut', 'Ebony'];
 
@@ -61,7 +62,8 @@ export const IRIS = [
 export const IRIS_NAMES = ['Amber', 'Lagoon', 'Violet', 'Lime', 'Rose', 'Hazel', 'Frost', 'Ember'];
 
 // ---- hair: built by character-geo.js (STYLES, same order). Tentacle hair always takes the team ink colour. ----------
-export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop'];
+export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop', 'Afro'];
+export const AFRO = HAIR_STYLE_NAMES.length - 1;
 export const HAIR_STYLES = HAIR_STYLE_NAMES.length;
 
 // ---- headgear (optional, `hat`): built into the hair mesh by character-geo.js (HAT_KINDS, same order). Every style's
@@ -161,6 +163,7 @@ export const BOTTOM_NAMES = ['Own', 'Candy Stripes', 'Tartan Shorts', 'Hibiscus'
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
+  { id: 'tito', name: 'Tito', blurb: 'Curly puff, eyes on the waves.', style: { toon: 0, hair: 8, hairCol: 2, hat: 0, skin: 9, outfit: 0, eyes: 1, brows: 1, hood: 21 } },
   { id: 'kai', name: 'Kai', blurb: 'Shark hood, first in the water.', style: { toon: 0, hair: 1, hairCol: 2, hat: 0, skin: 1, outfit: 0, eyes: 1, brows: 1 } },
   { id: 'luna', name: 'Luna', blurb: 'Starfish hood, always shining.', style: { toon: 1, hair: 2, hairCol: 6, hat: 0, skin: 2, outfit: 4, eyes: 4, brows: 2 } },
   { id: 'rio', name: 'Rio', blurb: 'Crab hood, side-steps every shot.', style: { toon: 2, hair: 0, hairCol: 3, hat: 1, skin: 4, outfit: 1, eyes: 1, brows: 0 } },
@@ -187,12 +190,13 @@ export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length
 /** the kids that play: the 12 doodle kids + the 8 beach snacks (toonkid.js TOON_SETS.playa). The other sets stay drawable in the lab only. */
 export const ACTIVE_TOONS = [...Array(12).keys(), 28, 29, 30, 31, 32, 33, 34, 35];
 // locker HOODS: 0 = the surfer's own hood, then every hood in ACTIVE_TOONS order
-export const HOOD_NAMES = ['Own', 'Shark', 'Starfish', 'Crab', 'Strawberry', 'Turtle', 'Orange', 'Kiwi', 'Grape', 'Avocado', 'Seashell', 'Doughnut', 'Mango', 'Watermelon', 'Pineapple', 'Coconut', 'Ice Cream', 'Sun', 'Cloud', 'Popsicle', 'Lemon'];
+export const NO_HOOD = ACTIVE_TOONS.length + 1;   // bare head: the hair shows
+export const HOOD_NAMES = ['Own', 'Shark', 'Starfish', 'Crab', 'Strawberry', 'Turtle', 'Orange', 'Kiwi', 'Grape', 'Avocado', 'Seashell', 'Doughnut', 'Mango', 'Watermelon', 'Pineapple', 'Coconut', 'Ice Cream', 'Sun', 'Cloud', 'Popsicle', 'Lemon', 'No hood'];
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
 /** Normalise a (possibly partial / out-of-range) style to valid indices; unspecified fields derive from the seed. */
 export function resolveStyle(st = {}, seed = 0) {
-  const hair = wrap(st.hair ?? seed % HAIR_STYLES, HAIR_STYLES);
-  const skin = wrap(st.skin ?? (seed >> 3) % SKIN_TONES.length, SKIN_TONES.length);
+  const hair = wrap(st.hair ?? seed % AFRO, HAIR_STYLES);
+  const skin = wrap(st.skin ?? (seed >> 3) % 9, SKIN_TONES.length);
   const outfit = wrap(st.outfit ?? (hair + skin + (seed >> 6)) % OUTFITS.length, OUTFITS.length);
   const eyes = wrap(st.eyes ?? (seed >> 9) % IRIS.length, IRIS.length);
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
@@ -200,7 +204,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
   const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >>> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
-  const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, ACTIVE_TOONS.length + 1);
+  const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, NO_HOOD + 1);
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
   const helm = wrap(st.helm ?? 0, SHOP_HELMETS.length + 1);
   return { ...st, helm, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood };
