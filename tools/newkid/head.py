@@ -182,7 +182,46 @@ def front_hair(m):
     low = (P[:, 0] > 492) & (P[:, 0] < 530) & (P[:, 2] < 455) & (P[:, 1] > 289)   # one stray strand over the temple
     P[low, 1] = 289
     return {**m, 'p': base64.b64encode(np.round(P * 32).astype('<i2').tobytes()).decode()}
-meshes['hair'] = front_hair(shrink_hair(json.load(open(HAIR_JSON))['hair']))
+def curls(m, count=120):
+    """round curls set into the puff, so its surface and edge read as hair and not as one smooth lump"""
+    P = np.frombuffer(base64.b64decode(m['p']), '<i2').reshape(-1, 3).astype(float) / 32
+    N = np.frombuffer(base64.b64decode(m['n']), 'i1').reshape(-1, 3).astype(float) / 127
+    I = np.frombuffer(base64.b64decode(m['i']), '<u2').reshape(-1, 3).astype(int)
+    V = np.stack([P[:, 0] - CX, CY - P[:, 1], CD - P[:, 2]], 1)                     # same axes as the normals
+    rng = np.random.default_rng(7)
+    area = np.linalg.norm(np.cross(V[I[:, 1]] - V[I[:, 0]], V[I[:, 2]] - V[I[:, 0]]), axis=1); area /= area.sum()
+    t = rng.choice(len(I), 4000, p=area); a = np.sqrt(rng.random(len(t))); b = rng.random(len(t))
+    w = np.stack([1 - a, a * (1 - b), a * b], 1)
+    pts = (V[I[t]] * w[..., None]).sum(1); nrm = (N[I[t]] * w[..., None]).sum(1); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
+    ok = (nrm[:, 1] > -0.45) & ~((CY - pts[:, 1] > 291) & (pts[:, 2] > 0))           # none hanging over the brow
+    ok &= ~((pts[:, 0] > 82) & (CY - pts[:, 1] > 280))                               # no loose ball under the tuft
+    pts, nrm = pts[ok], nrm[ok]
+    pick = [0]; dist = np.linalg.norm(pts - pts[0], axis=1)
+    while len(pick) < count:
+        j = int(dist.argmax()); pick.append(j); dist = np.minimum(dist, np.linalg.norm(pts - pts[j], axis=1))
+    f = (1 + 5 ** 0.5) / 2
+    ico = [np.array(v, float) / np.linalg.norm(v) for v in [(-1, f, 0), (1, f, 0), (-1, -f, 0), (1, -f, 0), (0, -1, f), (0, 1, f), (0, -1, -f), (0, 1, -f), (f, 0, -1), (f, 0, 1), (-f, 0, -1), (-f, 0, 1)]]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    mid, tri = {}, []
+    def half(i, j):
+        key = (min(i, j), max(i, j))
+        if key not in mid:
+            v = ico[i] + ico[j]; mid[key] = len(ico); ico.append(v / np.linalg.norm(v))
+        return mid[key]
+    for x, y, z in faces:
+        a_, b_, c_ = half(x, y), half(y, z), half(z, x)
+        tri += [(x, a_, c_), (y, b_, a_), (z, c_, b_), (a_, b_, c_)]
+    ico, tri = np.array(ico), np.array(tri)
+    base = V - N * 2.0                                                              # the lump under them sits a touch lower
+    Vs, Ns, Is, off = [base], [N], [I], len(V)
+    for j in pick:
+        r = rng.uniform(9.0, 11.5); n = nrm[j]
+        flat = ico - np.outer(ico @ n, n) * 0.4                                      # flattened along the surface
+        Vs.append(pts[j] - n * r * 0.46 + flat * r)
+        nn = ico + np.outer(ico @ n, n) * 0.35; Ns.append(nn / np.linalg.norm(nn, axis=1, keepdims=True))
+        Is.append(tri + off); off += len(ico)
+    return pack(np.vstack(Vs), np.vstack(Is), np.vstack(Ns))
+meshes['hair'] = curls(front_hair(shrink_hair(json.load(open(HAIR_JSON))['hair'])))
 
 # ---- the painting, wrapped round the surface ------------------------------------------------------------------------
 im = np.array(Image.open(FACE).convert('RGB')).astype(float)                  # 8 px per model px, window 390..535 x 255..400

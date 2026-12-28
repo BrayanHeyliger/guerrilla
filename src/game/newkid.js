@@ -167,6 +167,17 @@ function trueHue(m, k, key) {
   m.customProgramCacheKey = () => key;
   return m;
 }
+// a soft drawn edge round the silhouette, as in the reference drawing (no extra meshes or draw calls)
+function inkEdge(m, depth, key) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
+      `outgoingLight *= mix(${(1 - depth).toFixed(2)}, 1.0, smoothstep(0.16, 0.42, abs(dot(normalize(vNormal), normalize(vViewPosition)))));\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
 function soften(m) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -186,20 +197,22 @@ function skinMat(skinHex, extra = {}) {
 export function newKidMaterials(skinHex, hairHex, blink) {
   const T = faceTextures(skinHex);
   const head = skinMat(skinHex);
-  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);   // also the cropped hair painted on the head
+  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
+  const crop = hair.clone().lerp(new THREE.Color('#2b100b'), 0.65);   // the cropped hair painted on the head
   head.onBeforeCompile = (sh) => {
-    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: hair };
+    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: crop };
     sh.vertexShader = 'attribute float aPaint; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPaint = aPaint; vFaceUv = uv;');
     sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform sampler2D uFade; uniform vec3 uHairC; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
       sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
-        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }');
+        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n float nkCrop = vPaint > 0.001 ? texture2D(uFade, vFaceUv).r : 0.0; material.sheenColor *= 1.0 - nkCrop; material.specularColor *= 1.0 - 0.85 * nkCrop; material.specularF90 *= 1.0 - 0.85 * nkCrop;');
   };
   soften(head);
-  trueHue(head, 0.65, 'nkFace');
+  inkEdge(trueHue(head, 0.65, 'nkFace'), 0.5, 'nkFaceInk');
   return {
     nkFace: head,
-    nkSkin: trueHue(soften(skinMat(skinHex)), 0.65, 'nkSoft'),
-    nkHair: trueHue(new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }), 0.85, 'nkPuff'),
+    nkSkin: inkEdge(trueHue(soften(skinMat(skinHex)), 0.65, 'nkSoft'), 0.5, 'nkSoftInk'),
+    nkHair: inkEdge(trueHue(new THREE.MeshStandardMaterial({ color: hair, roughness: 0.78, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }), 0.85, 'nkPuff'), 0.6, 'nkPuffInk'),
   };
 }
