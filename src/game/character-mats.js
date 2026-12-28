@@ -87,6 +87,8 @@ export function makeCharUniforms() {
     uSock: { value: new THREE.Color('#f7f7f4') },
     uStrap: { value: new THREE.Color('#33363f') },
     uPattern: { value: 0 },
+    // locker TOP: its own colours over the team jersey (x = on, y = striped, z = sleeveless)
+    uTopA: { value: new THREE.Color('#ffffff') }, uTopB: { value: new THREE.Color('#ffffff') }, uTopX: { value: new THREE.Vector3(0, 0, 0) },
     uSuitA: { value: new THREE.Color('#000000') }, uSuitB: { value: new THREE.Color('#000000') }, uSuitC: { value: new THREE.Color('#000000') }, uSuitX: { value: new THREE.Vector4(0, 0, 0, 0) },
     // locker BOTTOMS / full costumes: shorts print, and cloth painted onto the legs (pants) and arms (long sleeves)
     uShortsP: { value: new THREE.Vector4(0, 0, 0, 0) }, uShortsC2: { value: new THREE.Color('#ffffff') },
@@ -463,6 +465,7 @@ vec2 iwEmblem(vec2 q, float R) {
 const CLOTH_GLSL = /* glsl */`
 uniform vec3 uTeam; uniform vec3 uTeamC; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uShoe; uniform vec3 uSole; uniform vec3 uSock; uniform vec3 uStrap; uniform float uPattern;
 uniform vec3 uSuitA; uniform vec3 uSuitB; uniform vec3 uSuitC; uniform vec4 uSuitX; uniform vec4 uShortsP; uniform vec3 uShortsC2;
+uniform vec3 uTopA; uniform vec3 uTopB; uniform vec3 uTopX;
 varying vec3 vCloth; varying vec2 vIwUv; varying float vOcc;
 float iwLum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 iwContrast(vec3 c){ return iwLum(c) > 0.42 ? c * 0.74 : c * 1.55 + 0.05; }
@@ -741,6 +744,11 @@ vec3 iwShortsCol(vec3 p, vec2 uv) {
 }
 /** Base colour of shirt-slot fragments (tee body = part 1, sleeves = part 2). */
 vec3 iwShirtCol(vec3 p, vec2 uv, float part) {
+  if (uTopX.x > 0.5) {
+    if (part > 1.5 && uTopX.z > 0.5) return uSock;   // tank: bare arms (uSock carries the skin tone)
+    float y = part < 1.5 ? p.y : uv.y;
+    return uTopX.y > 0.5 && fract(y / 0.034) > 0.5 ? uTopB : uTopA;
+  }
   if (uPattern > 9.5) return iwSuitCol(p, uv, part);
   if (uPattern < 3.5) return mix(uShirt, uTeam, iwShirtPattern(p));
   float pat = floor(uPattern + 0.5);
@@ -838,7 +846,7 @@ export function makeClothMaterial(u) {
     sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 1, clearcoatRoughness: 0.3,
   });
   m.onBeforeCompile = (shader) => {
-    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern', 'uSuitA', 'uSuitB', 'uSuitC', 'uSuitX', 'uShortsP', 'uShortsC2']) shader.uniforms[k] = u[k];
+    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern', 'uSuitA', 'uSuitB', 'uSuitC', 'uSuitX', 'uShortsP', 'uShortsC2', 'uTopA', 'uTopB', 'uTopX']) shader.uniforms[k] = u[k];
     // heat jerseys: the rash guard is the TEAM colour; the outfit colour becomes its graphics
     shader.uniforms.uTeamC = u.uTeam; shader.uniforms.uShirt = u.uTeam; shader.uniforms.uTeam = u.uAccent;
     inject(shader, {
@@ -891,7 +899,7 @@ export function makeClothMaterial(u) {
             // crease fans, short vertical hem creases — per pixel, faded with footprint
             iwH += iwTeeCrease(p, th) * iwLod(p.y, 0.012);
             // chest emblem (pattern-dependent placement)
-            if (p.z > 0.0) {
+            if (p.z > 0.0 && uTopX.x < 0.5) {
               vec2 q; float R; float on = 1.0;
               if (uPattern < 0.5) { q = vec2(p.x, p.y - 0.826); R = 0.038; }
               else if (uPattern < 1.5) { q = vec2(p.x, p.y - 0.927); R = 0.0135; }
@@ -947,6 +955,7 @@ export function makeClothMaterial(u) {
             float s = uv.y, L = vCloth.z;
             float cuff = smoothstep(L - 0.02, L - 0.018, s);
             base = mix(base, slot == 2.0 ? iwCuffCol() : base, cuff);
+            if (uTopX.x > 0.5 && uTopX.z > 0.5 && slot != 0.0) base = uSock;
             float circ = 0.3;
             float st = iwStroke(s - (L - 0.024), 0.0005) * iwDash(uv.x * circ, 0.005, 0.6);
             float st2 = iwStroke(s - 0.012, 0.0005) * iwDash(uv.x * circ, 0.005, 0.6);

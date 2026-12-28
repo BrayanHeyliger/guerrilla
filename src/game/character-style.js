@@ -235,6 +235,13 @@ export function applyStyleUniforms(u, st) {
     u.uSuitX.value.set(su.stripe || 0, su.cuffC ? 1 : 0, su.stripeC ? 1 : 0, 0);
     u.uShorts.value.set(su.shorts); u.uShoe.value.set(su.shoe); u.uSole.value.set(su.sole); u.uStrap.value.set(su.strap);
   }
+  const tp = !su && TOPS[st.top | 0];
+  if (u.uTopX) {
+    u.uTopX.value.set(tp ? 1 : 0, tp && tp.b ? 1 : 0, tp && tp.kind === 'tank' ? 1 : 0);
+    if (tp) { u.uTopA.value.set(tp.a); u.uTopB.value.set(tp.b || tp.a); }
+  }
+  const shoe = SHOE_COLORS[st.shoe | 0];
+  if (shoe) { u.uShoe.value.set(shoe); u.uSole.value.set(shoe); u.uStrap.value.set(shoe); }
   if (u.uPants) {
     u.uShortsP.value.set(0, 0, 0, 0); u.uPants.value.set(0, 0, 0, 0); u.uSleeve.value.set(0, 0, 0, 0);
     const bo = BOTTOMS[st.pants | 0];
