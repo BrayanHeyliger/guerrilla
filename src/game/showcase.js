@@ -2897,6 +2897,8 @@ export class Showcase {
       } else {
         const tt = box('.iw-results:not(.is-leaving) .iw-res__title'), hd = box('.iw-results:not(.is-leaving) .iw-res__head'), bd = box('.iw-results:not(.is-leaving) .iw-res__body');
         if (tt && tt.r < W * 0.75) U.titleR = tt.r;
+        const badge = box('.iw-results:not(.is-leaving) .iw-res__tag');   // the yellow match badge must not sit on a surfer's head
+        if (badge && badge.r < W * 0.75) U.titleR = Math.max(U.titleR, badge.r);
         const tag = box('.iw-results:not(.is-leaving) .iw-res__metarow');
         if (hd && hd.b < H * 0.5) U.titleB = Math.min(hd.b, tag ? tag.b + 8 : hd.b);
         if (bd && bd.t > H * 0.25) U.bandB = bd.t;

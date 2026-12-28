@@ -375,7 +375,7 @@ html:not(.is-touchui) .iw-loadout__body .iw-wd { min-height: 0; overflow-y: auto
   .iw-screen.wr-mod { --m: min(calc(var(--vh, 1vh)), .4615vw); --sl: max(calc(var(--m) * 8), env(safe-area-inset-left)); --sr: max(calc(var(--m) * 7.5), env(safe-area-inset-right)); font-family: 'Rubik', sans-serif; }
   .iw-screen.wr-mod::after { content: none; }
   .wr-mod .iw-head { position: absolute; left: var(--sl); top: calc(var(--m) * 5); z-index: 4; display: flex; align-items: center; gap: calc(var(--m) * 3); padding: 0; margin: 0; }
-  .wr-mod .iw-head__sub, .wr-mod .iw-head__blob, .wr-mod .iw-backbtn .iw-padg, .wr-mod .iw-prompts { display: none; }
+  .wr-mod .iw-head__sub, .wr-mod .iw-head__blob, .wr-mod .iw-backbtn .iw-hint, .wr-mod .iw-prompts { display: none; }
   .wr-mod .iw-head .iw-backbtn { width: calc(var(--m) * 9); height: calc(var(--m) * 9); min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.4); box-shadow: none; display: grid; place-items: center; }
   .wr-mod .iw-head .iw-backbtn__arrow { width: 52%; height: 52%; margin: 0; }
   .wr-mod .iw-head .iw-head__title, .wr-mod .iw-head .iw-head__title .iw-display { font: 800 calc(var(--m) * 4.8) / 1 'Rubik', sans-serif; background: none; color: #fff; -webkit-text-fill-color: #fff; -webkit-text-stroke: 0; filter: none; text-shadow: none; transform: none; }
@@ -612,3 +612,16 @@ html:not(.is-touchui) .wr-home .wr-panel .wr-hplay__modes small { font-size: cal
   .is-touchui .iw-locker .iw-ltile--bust { aspect-ratio: auto; height: 43px; }
   .is-touchui .iw-locker .iw-lsaved { color: #fff; opacity: 1; background: rgba(8, 34, 66, .75); border-radius: 99px; padding: 3px 10px; justify-self: center; }
 }
+
+/* results: the figures sit on their own dark glass, not straight on the sand */
+.iw-results .iw-res__teams .iw-ttable { background: rgba(9,22,52,.78); border: 1px solid rgba(255,255,255,.2); border-radius: 18px; padding: 8px 10px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 26px rgba(0,10,30,.35); }
+.iw-results .iw-cover__names > * { background: rgba(9,22,52,.82); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 3px 14px; }
+.iw-results .iw-res__scrim { background: linear-gradient(180deg, transparent 45%, rgba(6,18,44,.35) 100%); }
+/* computer: key hints top right, clear of the buttons */
+html:not(.is-touchui) .iw-results .iw-res__body { bottom: 74px; }
+html:not(.is-touchui) .iw-results .iw-prompts { top: 18px; bottom: auto; }
+/* phone: a shorter board so it never covers the team */
+.is-touchui .iw-results .iw-res__body { top: auto; bottom: 8px; gap: 5px; }
+.is-touchui .iw-results .iw-res__teams .iw-ttable { padding: 4px 8px; zoom: .82; }
+.is-touchui .iw-results .iw-res__cover { zoom: .8; }
+.is-touchui .iw-results .iw-res__head { top: 8px; scale: .82; transform-origin: 0 0; }

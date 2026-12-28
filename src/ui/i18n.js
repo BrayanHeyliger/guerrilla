@@ -487,6 +487,8 @@ Hold [TAB] to plan a Super Jump|Mantén [TAB] para el súper salto
 IT'S A TIE!|¡Empate!
 JUDGING|Contando
 WIPEOUT!|¡Revolcón!
+PHOTO FINISH|Final de foto
+LANDSLIDE|Paliza
 The whole team is soaked|Todo el equipo está mojado
 FIRST SOAK!|¡Primer mojado!
 REVENGE!|¡Venganza!
@@ -812,6 +814,8 @@ Hold to spin up, release for a long high-speed stream. The more charge, the long
 
 // texts with a number or a name inside
 const PATTERNS = [
+  [/^\+(\d+) coins$/i, '+$1 monedas'],
+  [/^([\d.]+)% margin$/i, '$1% de diferencia'],
   [/^(\d+) SEC$/i, '$1 s'],
   [/^(\d+) of (\d+)$/i, '$1 de $2'],
   [/^(\d+) OPTIONS$/i, '$1 opciones'],
