@@ -599,3 +599,16 @@ html:not(.is-touchui) .wr-home .wr-panel .wr-hplay__modes small { font-size: cal
   .is-touchui .iw-settings__foot .iw-btn { font-size: 11px; padding-inline: 8px; }
   .is-touchui .iw-settings .iw-row { min-height: 28px; }
 }
+
+/* stage select on a phone: the choices sit under the blurb, and Spanish words fit their buttons */
+@media (orientation: landscape) and (max-height: 500px) {
+  .is-touchui .iw-setup .iw-ss__match, .is-touchui .iw-setup .iw-ss__time { translate: 0 22px; }
+  .is-touchui .iw-setup .iw-daytgl { width: 172px; }
+  .is-touchui .iw-setup .iw-daytgl__opt { font-size: 11px; letter-spacing: 0; }
+  .is-touchui .iw-setup .iw-btn--start { width: auto !important; padding-inline: 22px !important; right: calc(16px + env(safe-area-inset-right)); }
+  .is-touchui .iw-setup .iw-backbtn__arrow, .is-touchui .iw-setup .iw-backbtn__arrow svg { width: 20px; height: 20px; }
+  /* locker: all the surfers in view, and the saved note readable over the beach */
+  .is-touchui .iw-locker .iw-lgrid--bust { gap: 4px; }
+  .is-touchui .iw-locker .iw-ltile--bust { aspect-ratio: auto; height: 43px; }
+  .is-touchui .iw-locker .iw-lsaved { color: #fff; opacity: 1; background: rgba(8, 34, 66, .75); border-radius: 99px; padding: 3px 10px; justify-self: center; }
+}

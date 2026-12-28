@@ -277,11 +277,10 @@ export const PLACEMENTS = [
   { type: 'playa_house', pos: [0, 0, -41.6], width: 17.2, height: 7.4, accent: '#ff7a45', base: 2.4, flat: true },
   { type: 'playa_house', pos: [13.05, 0, -41.6], width: 8.9, height: 5.8, accent: '#d23c5a' },
   { type: 'playa_house', pos: [21.75, 0, -41.6], width: 8.5, height: 6.6, accent: '#ffc83d' },
-  { type: 'playa_guard', pos: [0, 2.4, 0], mirror: false, onlyIn: 'tide' },
   { type: 'playa_castle', pos: [0, 0, -20.2], onlyIn: 'tide' },
-  { type: 'playa_greatcastle', pos: [0, 0, 0], mirror: false, notIn: 'tide' },
-  { type: 'playa_slidetower', pos: [0, 0, 0], notIn: 'tide' },   // one per team (mirrored)
-  { type: 'playa_beachlife', pos: [0, 0, 0], mirror: false, notIn: 'tide' },
+  { type: 'playa_greatcastle', pos: [0, 0, 0], mirror: false },
+  { type: 'playa_slidetower', pos: [0, 0, 0] },   // one per team (mirrored)
+  { type: 'playa_beachlife', pos: [0, 0, 0], mirror: false },
   { type: 'playa_kioskroof', pos: [17.3, 0, -12.9], width: 2.4, depth: 3, height: 2.5 },
   { type: 'playa_sign', pos: [-19.6, 1.3, -17.2], text: 'SURF', color: '#1677d2', size: 0.17 },
   { type: 'playa_sign', pos: [-16.6, 1.3, -25.6], rotY: P, text: 'PLAYA', color: '#ff4f79', size: 0.15 },
