@@ -33,7 +33,7 @@ import { installHome } from './home.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
-import { SHOP_HELMETS, wearable, priceOf } from '../game/shop.js';
+import { SHOP_HELMETS, wearable, priceOf, levelNeeded } from '../game/shop.js';
 import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
@@ -269,6 +269,28 @@ const PZ_ICON = {
   soaks: `<svg viewBox="0 0 24 24" fill="#45bff5"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="3.500" r="2.2"/><circle cx="20" cy="8" r="2"/><circle cx="19" cy="18" r="2.4"/><circle cx="10" cy="21" r="1.8"/><circle cx="3.500" cy="15" r="2.2"/><circle cx="5" cy="6" r="1.7"/></svg>`,
   soaked: `<svg viewBox="0 0 24 24"><path stroke="#ff5d6c" stroke-width="2" stroke-linecap="round" d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3m0-16-3 3M7 17l-3 3"/><path fill="#fff" d="M12 6.500C14.500 10 16 12 16 14a4 4 0 0 1-8 0c0-2 1.500-4 4-7.500Z"/></svg>`,
   special: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="#ffd36b" stroke-width="2.4"/><path fill="#ffd36b" d="M13.500 5 7 13.500h4L10.500 19 17 10.500h-4Z"/></svg>`,
+};
+
+// one short line per sub and special, so the two buttons in Armas say what they do
+// a clothes card is a close-up of the piece on the real 3D surfer: [x, y, width, height] of the body picture
+const GARMENT_CROP = { top: [0.32, 0.33, 0.36, 0.3], pants: [0.32, 0.5, 0.36, 0.26], shoe: [0.29, 0.77, 0.42, 0.22] };
+const cropGarment = (cv, key) => {
+  const [x, y, w, ht] = GARMENT_CROP[key];
+  const out = document.createElement('canvas');
+  out.width = Math.round(cv.width * w); out.height = Math.round(cv.height * ht);
+  out.getContext('2d').drawImage(cv, x * cv.width, y * cv.height, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+};
+const KIT_LINES = {
+  bomb: 'Bounces, then bursts.', sticky: 'Sticks, then blows up.', burst: 'Pops on impact.', seeker: 'Chases the nearest rival.',
+  scan: 'Marks rivals for your team.', curtain: 'A wall that stops shots.', sprinkler: 'Sprays all around.', mine: 'A hidden trap.',
+  beacon: 'A jump point for your team.', mist: 'A mist that slows rivals.', shaker: 'Shake it, then throw.', waddle: 'Walks up to rivals.',
+  torpedo: 'Homes in on rivals.', tracer: 'Marks whoever it hits.', boomerang: 'Flies out and comes back.',
+  slam: 'Jump and slam down.', storm: 'A rain cloud that soaks.', barrage: 'Endless bombs for a moment.', barrage_sticky: 'Endless charges for a moment.',
+  barrage_burst: 'Endless pellets for a moment.', barrage_seeker: 'They chase rivals. No water used.', barrage_mist: 'Endless mist for a moment.',
+  bubbler: 'Hits push you, no damage.', sonar: 'Shows every rival.', strike: 'A missile anywhere on the map.', zooka: 'Long range twisters.',
+  wail: 'Sound that crosses walls.', kraken: 'Become a giant wave.', blower: 'Giant bubbles that burst.', jetpack: 'Fly and fire.',
+  stamp: 'Charge with a giant stamp.', booyah: 'Charge it and throw it.', zipcaster: 'Zip around the map.', crab: 'A suit with cannons.',
 };
 
 export class Menus {
@@ -1536,8 +1558,10 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0,
+      // a bare-headed surfer keeps no hood; picking a hooded one gives that surfer's own hood back
+      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: presets[t._i].style.hood || 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
@@ -1556,7 +1580,16 @@ export class Menus {
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
       t.dataset.cur = 'own';
+      if (sec.art === 'garment') t.classList.add('wr-garment');
       if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
+      if (sec.key === '_presets') {
+        const toon = presets[i].style.toon;
+        if (!this._owns('surfer', toon)) {
+          const lv = levelNeeded(G.game?.profile, toon);
+          t.classList.add('is-locked');
+          t.appendChild(lv ? h('span', { class: 'wr-price wr-price--lv' }, `LEVEL ${lv}`) : this._priceTag(priceOf('surfer', toon)));
+        }
+      }
       this._fx(t, { tilt: 12 });
       this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
       return t;
@@ -1592,9 +1625,13 @@ export class Menus {
       const col = teamColor();
       for (const t of tiles) {
         const sec = t._sec;
-        if (sec.art !== 'portrait') continue;
-        const hd = safeCall(() => sc.portrait({ style: tileStyle(t), color: col, kind: sec.kind, size: sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
+        if (sec.art !== 'portrait' && sec.art !== 'garment') continue;
+        const cloth = sec.art === 'garment';
+        // clothes: your surfer without hood, helmet or costume, so nothing hides or cuts the piece
+        const look = cloth ? { ...tileStyle(t), toon: 99, hood: 0, helm: 0, suit: 0 } : tileStyle(t);
+        const hd = safeCall(() => sc.portrait({ style: look, color: col, kind: sec.kind, size: cloth ? 512 : sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
           if (!cv || g !== gen || !t.isConnected) return;
+          if (cloth) cv = cropGarment(cv, sec.key);
           const art = t.querySelector('.iw-ltile__art');
           const wrap = h('span', { class: 'iw-ltile__pic' + (t.classList.contains('has-pic') ? ' is-swap' : '') });
           wrap.appendChild(cv);
@@ -1607,7 +1644,7 @@ export class Menus {
       }
       // a card still showing the droplet after a few seconds asks again (twice at most)
       if (retry < 2) setTimeout(() => {
-        if (g !== gen || !tiles.some((t) => t.isConnected && t._sec.art === 'portrait' && !t.classList.contains('has-pic'))) return;
+        if (g !== gen || !tiles.some((t) => t.isConnected && (t._sec.art === 'portrait' || t._sec.art === 'garment') && !t.classList.contains('has-pic'))) return;
         requestPortraits(retry + 1);
       }, 6000);
     };
@@ -1637,9 +1674,10 @@ export class Menus {
     const bar = this._buyBar(wallet);
     el.append(wallet, bar.el);
     // back to what is really worn (after trying something on)
-    const untry = () => { if (!bar.item) return; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
+    let peek = false;   // trying on a surfer that is still locked by level (no BUY bar to remember it)
+    const untry = () => { if (!bar.item && !peek) return; peek = false; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
     const apply = (next, cause, fromEl) => {
-      bar.hide();
+      bar.hide(); peek = false;
       next = resolve(next);
       if (same(next, style)) { this._sfx('ui_click'); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause)); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
       style = next;
@@ -1653,7 +1691,16 @@ export class Menus {
       return true;
     };
     const wear = (t) => {
-      if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
+      if (t._sec.key === '_presets') {
+        const look = dressed(presets[t._i].style), toon = presets[t._i].style.toon;
+        if (this._owns('surfer', toon)) { apply(look, 'preset', t); return; }
+        // locked: show it on the big surfer; coins are spent only with the BUY button
+        this._sfx('ui_click'); restartAnim(t, 'is-pick');
+        if (sc && sc.setStyle) safeCall(() => sc.setStyle(resolve(look), 'preset'));
+        const lv = levelNeeded(G.game?.profile, toon);
+        if (lv) { bar.hide(); peek = true; this.toast(`Reach level ${lv} to unlock`); return; }
+        bar.show('surfer', toon, presets[t._i].name, () => { apply(look, 'preset', t); t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove(); });
+      }
       else if (!this._owns(t._sec.key, t._i)) {
         // try it on the big surfer; the BUY bar does the spending
         const { key, cause } = t._sec, i = t._i;
@@ -1804,14 +1851,15 @@ export class Menus {
       return { k, row, bar, num, delta, cur: 0, target: 0, shownInt: -1 };
     });
     // sub picker: Enter / click cycles, ← → steps through every sub (saved to the profile)
-    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span');
+    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span'), subLine = h('em', { class: 'wr-kit__line' });
     const subChip = h('div', { class: 'iw-kit iw-kit--pick' }, subIcon,
-      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subBlurb));
+      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subLine, subBlurb));
     const subOrder = this.api.subOrder || ['bomb'];
     const renderSub = () => {
       const sb = this._sub();
       subIcon.innerHTML = SUB_ICONS[sb.id] || SUB_ICONS.bomb;
       subName.textContent = sb.name;
+      subLine.textContent = KIT_LINES[sb.id] || '';
       subBlurb.textContent = `${sb.blurb || ''} Uses ${Math.round(sb.inkCost)}% of your water.`;
     };
     const cycleSub = (d) => {
@@ -1824,13 +1872,14 @@ export class Menus {
     this._bind(subChip, { id: 'subpick', type: 'row', accept: () => cycleSub(1), adjust: (d) => cycleSub(d) });
     renderSub();
     const spIcon = h('span', { class: 'iw-kit__icon' });
-    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' });
-    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spBlurb));
+    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' }), spLine = h('em', { class: 'wr-kit__line' });
+    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spLine, spBlurb));
     const spOrder = this.api.specialOrder || Object.keys(specials);
     const renderSp = () => {
       const sp = this._special();
       spIcon.innerHTML = specialIcon(sp.id);
       spName.textContent = sp.name;
+      spLine.textContent = KIT_LINES[sp.id] || '';
       spBlurb.textContent = sp.blurb || '';
     };
     const cycleSp = (d) => {
@@ -1878,20 +1927,21 @@ export class Menus {
     const bar = this._buyBar(wallet);
     // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
     const word = h('div', { class: 'wr-mod__word' });
-    const bigImg = h('img', { class: 'wr-mod__gun', alt: '', draggable: 'false' });
     const heroEl = h('div', { class: 'wr-mod__hero' });
-    // the surfer in that column is the live 3D one (showcase). The big gun: the studio render, or for a picked colour
-    // a picture taken in-engine with that colour
+    // the surfer in that column is the live 3D one (showcase). The big gun is one in-engine picture for every colour,
+    // so changing colour never moves, resizes or restyles it; the old picture stays up until the new one is ready
     const gunTint = h('div', { class: 'wr-mod__gun wr-mod__gun--tint' });
-    let tintFor = null;
+    let tintFor = null, tintSeq = 0, onScreen = null;
     const paintGun = (id) => {
-      const skin = colorOf(id), key = `${id}|${skin}`;
+      const key = `${id}|${colorOf(id)}`;
       if (key === tintFor) return;
       tintFor = key;
-      bigImg.style.visibility = skin ? 'hidden' : '';
-      gunTint.replaceChildren();
-      gunTint.hidden = !skin;
-      if (skin) this._portraitInto(gunTint, { kind: 'gun', size: 512, weapon: id });
+      const seq = ++tintSeq;
+      safeCall(() => G.game.showcase.portrait({ style: this._style(), color: this._accent()[0], kind: 'gun', size: 512, weapon: id }, (cv) => {
+        if (!cv || seq !== tintSeq) return;
+        gunTint.replaceChildren(h('span', { class: 'iw-portrait' }, cv));
+        if (onScreen !== id) { onScreen = id; restartAnim(gunTint, 'is-in'); }
+      }));
     };
     let entered = false;
     const render = (id) => {
@@ -1901,8 +1951,6 @@ export class Menus {
       kind.textContent = classOf(w).toUpperCase();
       nm.textContent = w.name;
       word.textContent = w.name.split(' ')[0].toUpperCase();
-      const big = `assets/weapons/big/${id}.webp`;
-      if (bigImg.getAttribute('src') !== big) { bigImg.setAttribute('src', big); restartAnim(bigImg, 'is-in'); }
       paintGun(id);
       blurb.textContent = w.blurb || '';
       detail.classList.toggle('is-equipped', id === equipped);
@@ -1963,8 +2011,14 @@ export class Menus {
       this._portraitInto(lookAv, { kind: 'head', size: 128 });
     }
     const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
+    // there are more weapons than fit: arrows at both ends of the bar and a note that goes once you have scrolled
+    const slide = (d) => { this._sfx('ui_click'); grid.scrollBy({ left: d * grid.clientWidth * 0.8, behavior: 'smooth' }); };
+    const arrow = (d, cls, glyph, label) => h('button', { class: 'wr-warrow ' + cls, 'aria-label': label, onclick: () => slide(d) }, glyph);
+    const more = h('button', { class: 'wr-wmore', onclick: () => slide(1) }, `Swipe to see all ${n} weapons ›`);
+    grid.addEventListener('scroll', () => { if (grid.scrollLeft > 40) more.classList.add('is-gone'); }, { passive: true });
+    const arrows = [arrow(-1, 'wr-warrow--l', '‹', 'Previous weapons'), arrow(1, 'wr-warrow--r', '›', 'More weapons'), more];
     const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), bigImg, gunTint, heroEl,
+      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl, ...arrows,
       this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
       practiceBtn, kitsEl,
       h('div', { class: 'iw-loadout__body' },

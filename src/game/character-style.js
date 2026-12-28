@@ -22,6 +22,7 @@ export const SKIN_TONES = [
   '#c29a72', // 6 olive, green-gold undertone
   '#8f5a3a', // 7 chestnut, warm red undertone
   '#4a2c20', // 8 ebony, deep cool undertone
+  '#a35344', // 9 warm mahogany (the new kid)
 ];
 export const SKIN_NAMES = ['Rosy', 'Peach', 'Tan', 'Cocoa', 'Porcelain', 'Honey', 'Olive', 'Chestnut', 'Ebony'];
 
@@ -61,7 +62,8 @@ export const IRIS = [
 export const IRIS_NAMES = ['Amber', 'Lagoon', 'Violet', 'Lime', 'Rose', 'Hazel', 'Frost', 'Ember'];
 
 // ---- hair: built by character-geo.js (STYLES, same order). Tentacle hair always takes the team ink colour. ----------
-export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop'];
+export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop', 'Afro'];
+export const AFRO = HAIR_STYLE_NAMES.length - 1;
 export const HAIR_STYLES = HAIR_STYLE_NAMES.length;
 
 // ---- headgear (optional, `hat`): built into the hair mesh by character-geo.js (HAT_KINDS, same order). Every style's
@@ -126,8 +128,18 @@ export const SUITS = [
   { theme: 'beach', a: '#15161b', b: '#1fd0ff', c: '#1fd0ff', shorts: '#15161b', shoe: '#15161b', sole: '#1fd0ff', strap: '#1fd0ff', legs: '#15161b', legs2: '#1fd0ff', lp: 8, arms: '#15161b', arms2: '#1fd0ff', ap: 8 }, // 14 wetsuit (full)
   { theme: 'fun',  a: '#4fbf5a', b: '#e9f5c8', c: '#2f8a3a', shorts: '#4fbf5a', shoe: '#2f8a3a', sole: '#e9f5c8', strap: '#2f8a3a', legs: '#4fbf5a', legs2: '#4fbf5a', lp: 0, arms: '#4fbf5a', arms2: '#4fbf5a', ap: 0 }, // 15 dino pyjamas (full)
   { theme: 'hero', a: '#2253d6', b: '#e5252a', c: '#ffd23f', shorts: '#e5252a', shoe: '#e5252a', sole: '#ffd23f', strap: '#ffd23f', legs: '#2253d6', legs2: '#e5252a', lp: 0, arms: '#2253d6', arms2: '#2253d6', ap: 0 }, // 16 superhero (full)
+  { theme: 'job', hood: 'h_poli', a: '#1f3566', b: '#ffd23f', c: '#101522', shorts: '#16223f', shoe: '#14161c', sole: '#2a2e38', strap: '#101522', legs: '#16223f', legs2: '#16223f', lp: 0, arms: '#1f3566', arms2: '#1f3566', ap: 0 },   // 17 police
+  { theme: 'job', hood: 'h_chef', a: '#f7f6f2', b: '#c81e2b', c: '#1d1f26', shorts: '#2a2d36', shoe: '#1d1f26', sole: '#3a3d46', strap: '#c81e2b', legs: '#23252e', legs2: '#e9e9ee', lp: 2, arms: '#f7f6f2', arms2: '#f7f6f2', ap: 0 },   // 18 chef
+  { theme: 'job', hood: 'h_doc', a: '#f4f7fa', b: '#19a6a0', c: '#e5486a', shorts: '#19a6a0', shoe: '#f4f7fa', sole: '#19a6a0', strap: '#19a6a0', legs: '#19a6a0', legs2: '#19a6a0', lp: 0, arms: '#f4f7fa', arms2: '#f4f7fa', ap: 0 },   // 19 doctor
+  { theme: 'job', hood: 'h_obra', a: '#6c737d', b: '#ff7a1a', c: '#e8f04a', shorts: '#33558a', shoe: '#8a5a2a', sole: '#3a2a1a', strap: '#ff7a1a', legs: '#33558a', legs2: '#d9a441', lp: 1 },   // 20 builder
+  { theme: 'job', hood: 'h_piloto', a: '#1b2338', b: '#f2c14e', c: '#f4f1ea', shorts: '#1b2338', shoe: '#111318', sole: '#f2c14e', strap: '#f2c14e', legs: '#1b2338', legs2: '#f2c14e', lp: 0, arms: '#1b2338', arms2: '#1b2338', ap: 0 },   // 21 pilot
+  { theme: 'job', hood: 'h_robot', a: '#b9c2cd', b: '#3fe0ff', c: '#4a5361', shorts: '#8d97a5', shoe: '#4a5361', sole: '#3fe0ff', strap: '#4a5361', legs: '#b9c2cd', legs2: '#4a5361', lp: 5, arms: '#8d97a5', arms2: '#4a5361', ap: 0 },   // 22 robot
+  { theme: 'job', hood: 'h_abeja', a: '#ffc81e', b: '#17161a', c: '#ffffff', shorts: '#17161a', shoe: '#17161a', sole: '#ffc81e', strap: '#17161a', legs: '#17161a', legs2: '#ffc81e', lp: 2, arms: '#17161a', arms2: '#ffc81e', ap: 4 },   // 23 bee
+  { theme: 'job', hood: 'h_corona', a: '#5b2a9d', b: '#f2c14e', c: '#fbf8f2', shorts: '#5b2a9d', shoe: '#f2c14e', sole: '#5b2a9d', strap: '#f2c14e', legs: '#5b2a9d', legs2: '#f2c14e', lp: 0, arms: '#5b2a9d', arms2: '#5b2a9d', ap: 0 },   // 24 king
+  { theme: 'job', hood: 'h_pez', a: '#1aa7b8', b: '#7ff0d0', c: '#ff8a3d', shorts: '#147d96', shoe: '#ff8a3d', sole: '#147d96', strap: '#ff8a3d', legs: '#147d96', legs2: '#7ff0d0', lp: 2, arms: '#1aa7b8', arms2: '#1aa7b8', ap: 0 },   // 25 fish
+  { theme: 'job', hood: 'h_gol', a: '#f4f4f6', b: '#1d6fe0', c: '#ffd23f', shorts: '#1d2a6b', shoe: '#111318', sole: '#1d6fe0', strap: '#1d6fe0', legs: '#f4f4f6', legs2: '#1d6fe0', lp: 2, hem: 0.3 },   // 26 striker
 ];
-export const SUIT_NAMES = ['None', 'Vampire', 'Skeleton', 'Goth Punk', 'Santa', 'Elf', 'Sweater', 'Firefighter', 'Lifeguard', 'Pirate', 'Astronaut', 'Clown', 'Hawaiian', 'Ninja', 'Wetsuit', 'Dino PJs', 'Superhero'];
+export const SUIT_NAMES = ['None', 'Vampire', 'Skeleton', 'Goth Punk', 'Santa', 'Elf', 'Sweater', 'Firefighter', 'Lifeguard', 'Pirate', 'Astronaut', 'Clown', 'Hawaiian', 'Ninja', 'Wetsuit', 'Dino PJs', 'Superhero', 'Police', 'Chef', 'Doctor', 'Builder', 'Pilot', 'Robot', 'Bee', 'King', 'Fish', 'Footballer'];
 
 // ---- bottoms (locker BOTTOMS): shorts prints and long pants painted down the legs (no extra geometry). 0 = own shorts.
 // print: shorts pattern (1 stripes, 2 tartan, 3 hibiscus, 4 camo, 5 checker, 6 denim); legs: pants colour + pattern
@@ -151,6 +163,7 @@ export const BOTTOM_NAMES = ['Own', 'Candy Stripes', 'Tartan Shorts', 'Hibiscus'
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
+  { id: 'tito', name: 'Tito', blurb: 'Curly puff, eyes on the waves.', style: { toon: 0, hair: 8, hairCol: 2, hat: 0, skin: 9, outfit: 0, eyes: 1, brows: 1, hood: 21 } },
   { id: 'kai', name: 'Kai', blurb: 'Shark hood, first in the water.', style: { toon: 0, hair: 1, hairCol: 2, hat: 0, skin: 1, outfit: 0, eyes: 1, brows: 1 } },
   { id: 'luna', name: 'Luna', blurb: 'Starfish hood, always shining.', style: { toon: 1, hair: 2, hairCol: 6, hat: 0, skin: 2, outfit: 4, eyes: 4, brows: 2 } },
   { id: 'rio', name: 'Rio', blurb: 'Crab hood, side-steps every shot.', style: { toon: 2, hair: 0, hairCol: 3, hat: 1, skin: 4, outfit: 1, eyes: 1, brows: 0 } },
@@ -177,12 +190,13 @@ export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length
 /** the kids that play: the 12 doodle kids + the 8 beach snacks (toonkid.js TOON_SETS.playa). The other sets stay drawable in the lab only. */
 export const ACTIVE_TOONS = [...Array(12).keys(), 28, 29, 30, 31, 32, 33, 34, 35];
 // locker HOODS: 0 = the surfer's own hood, then every hood in ACTIVE_TOONS order
-export const HOOD_NAMES = ['Own', 'Shark', 'Starfish', 'Crab', 'Strawberry', 'Turtle', 'Orange', 'Kiwi', 'Grape', 'Avocado', 'Seashell', 'Doughnut', 'Mango', 'Watermelon', 'Pineapple', 'Coconut', 'Ice Cream', 'Sun', 'Cloud', 'Popsicle', 'Lemon'];
+export const NO_HOOD = ACTIVE_TOONS.length + 1;   // bare head: the hair shows
+export const HOOD_NAMES = ['Own', 'Shark', 'Starfish', 'Crab', 'Strawberry', 'Turtle', 'Orange', 'Kiwi', 'Grape', 'Avocado', 'Seashell', 'Doughnut', 'Mango', 'Watermelon', 'Pineapple', 'Coconut', 'Ice Cream', 'Sun', 'Cloud', 'Popsicle', 'Lemon', 'No hood'];
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
 /** Normalise a (possibly partial / out-of-range) style to valid indices; unspecified fields derive from the seed. */
 export function resolveStyle(st = {}, seed = 0) {
-  const hair = wrap(st.hair ?? seed % HAIR_STYLES, HAIR_STYLES);
-  const skin = wrap(st.skin ?? (seed >> 3) % SKIN_TONES.length, SKIN_TONES.length);
+  const hair = wrap(st.hair ?? seed % AFRO, HAIR_STYLES);
+  const skin = wrap(st.skin ?? (seed >> 3) % 9, SKIN_TONES.length);
   const outfit = wrap(st.outfit ?? (hair + skin + (seed >> 6)) % OUTFITS.length, OUTFITS.length);
   const eyes = wrap(st.eyes ?? (seed >> 9) % IRIS.length, IRIS.length);
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
@@ -190,7 +204,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
   const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >>> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
-  const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, ACTIVE_TOONS.length + 1);
+  const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, NO_HOOD + 1);
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
   const helm = wrap(st.helm ?? 0, SHOP_HELMETS.length + 1);
   return { ...st, helm, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood };
@@ -235,6 +249,13 @@ export function applyStyleUniforms(u, st) {
     u.uSuitX.value.set(su.stripe || 0, su.cuffC ? 1 : 0, su.stripeC ? 1 : 0, 0);
     u.uShorts.value.set(su.shorts); u.uShoe.value.set(su.shoe); u.uSole.value.set(su.sole); u.uStrap.value.set(su.strap);
   }
+  const tp = !su && TOPS[st.top | 0];
+  if (u.uTopX) {
+    u.uTopX.value.set(tp ? 1 : 0, tp && tp.b ? 1 : 0, tp && tp.kind === 'tank' ? 1 : 0);
+    if (tp) { u.uTopA.value.set(tp.a); u.uTopB.value.set(tp.b || tp.a); }
+  }
+  const shoe = SHOE_COLORS[st.shoe | 0];
+  if (shoe) { u.uShoe.value.set(shoe); u.uSole.value.set(shoe); u.uStrap.value.set(shoe); }
   if (u.uPants) {
     u.uShortsP.value.set(0, 0, 0, 0); u.uPants.value.set(0, 0, 0, 0); u.uSleeve.value.set(0, 0, 0, 0);
     const bo = BOTTOMS[st.pants | 0];

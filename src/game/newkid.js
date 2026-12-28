@@ -1,0 +1,169 @@
+// The new Water Rumble kid: one Blender head (ears, fade, curly puff) with a painted face, worn on the game's rig so
+// every outfit, weapon, animation, body type and hood keeps working. It replaces the old procedural head and eyes.
+import * as THREE from 'three';
+import { BONE_NAMES } from './character-geo.js';
+import { NK_MESH, NK_FACE } from './newkid-data.js';
+
+const S = 0.00255;                                   // model px → metres
+const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
+const CHIN_Y = 1.055, Z0 = 0.011;                    // where those land on the rig
+const BASE = [154, 74, 63];                          // the skin colour the face was painted on
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+const BONE = (n) => BONE_NAMES.indexOf(n);
+
+function build(name, { paint = false, shade = null } = {}) {
+  const M = NK_MESH[name], P = new Int16Array(bytes(M.p)), N = new Int8Array(bytes(M.n)), I = new Uint16Array(bytes(M.i));
+  const n = P.length / 3;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+  const pw = new Float32Array(n), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const head = BONE('head'), neck = BONE('neck'), chest = BONE('chest');
+  for (let i = 0; i < n; i++) {
+    const px = P[i * 3] / 32, py = P[i * 3 + 1] / 32, d = P[i * 3 + 2] / 32;
+    const x = (px - CX) * S, y = CHIN_Y + (CHIN_PY - py) * S, z = Z0 + (D0 - d) * S;
+    pos.set([x, y, z], i * 3);
+    const nx = N[i * 3] / 127, ny = N[i * 3 + 1] / 127, nz = N[i * 3 + 2] / 127;
+    nor.set([nx, ny, nz], i * 3);
+    uv.set([(px - 390) / 145, 1 - (py - 255) / 145], i * 2);
+    pw[i] = paint ? 1 - sstep(452, 468, d) : 0;      // the painting covers the front; back of head and nape stay plain
+    const c = shade ? shade(px, py, d, ny) : 1;
+    col.set(Array.isArray(c) ? c : [c, c, c], i * 3);
+    // same split as the old head: the neck base follows the chest, the neck the neck bone, everything else the head
+    const w1 = sstep(0.975, 1.02, y);
+    const w2 = Math.max(sstep(1.05, 1.1, y), sstep(0.05, 0.078, Math.hypot(x, z + 0.012)) * sstep(1.0, 1.05, y));
+    si.set([head, neck, chest, 0], i * 4);
+    sw.set([w1 * w2, w1 * (1 - w2), 1 - w1, 0], i * 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aPaint', new THREE.BufferAttribute(pw, 1));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+let _geo = null;
+/** Shared meshes of the new head. */
+export function newKidGeometry() {
+  return _geo || (_geo = {
+    head: build('head', { paint: true }),
+    // ears a touch rosier than the face, darker inside the bowl
+    ears: build('ears', { shade: (px, py) => { const k = 1 - 0.3 * Math.exp(-(((py - 331) / 9) ** 2)); return [k, 0.9 * k, 0.9 * k]; } }),
+    hair: build('hair'),
+    fade: build('fade', { shade: (px, py) => 1 + 1.3 * sstep(300, 345, py) }),
+  });
+}
+
+const _hooded = new WeakMap();
+/** Under a hood or helmet the head fills the opening the way the old, wider one did. */
+export function hoodFit(geo) {
+  let g = _hooded.get(geo);
+  if (!g) { g = geo.clone(); g.translate(0, -1.2, -0.011); g.scale(1.14, 1.04, 1.1); g.translate(0, 1.2, 0.028);
+    const P = g.attributes.position;                  // flatten the crown so it stays inside the hood
+    for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.33) P.setY(i, 1.33 + (P.getY(i) - 1.33) * 0.3);
+    _hooded.set(geo, g); }
+  return g;
+}
+
+/** The head's skin without the old procedural head (neck base, arms, legs, hands and feet stay). */
+const _body = new WeakMap();
+export function stripOldHead(geo) {
+  let out = _body.get(geo);
+  if (out) return out;
+  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, I = geo.index.array;
+  const face = new Set(['head', 'jaw', 'cheekL', 'cheekR', 'neck'].map(BONE).filter((b) => b >= 0));
+  const gone = new Uint8Array(P.count);
+  for (let i = 0; i < P.count; i++) {
+    let dom = 0, best = -1;
+    for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > best) { best = SW.getComponent(i, k); dom = SI.getComponent(i, k); }
+    // everything above the neck base goes (skin, lashes, ears), plus the mouth cavity, teeth and tongue below it
+    if (P.getY(i) > (face.has(dom) ? 1.035 : 1.07) || (face.has(dom) && dom !== BONE('neck'))) gone[i] = 1;
+  }
+  const keep = [];
+  for (let t = 0; t < I.length; t += 3) if (!gone[I[t]] && !gone[I[t + 1]] && !gone[I[t + 2]]) keep.push(I[t], I[t + 1], I[t + 2]);
+  out = geo.clone();
+  out.setIndex(keep);
+  _body.set(geo, out);
+  return out;
+}
+
+// ---- textures: the painted face, re-tinted per skin tone, open and blinking ----------------------------------------
+// decoded as soon as the game loads, so portraits taken on the first frame already have a face
+const _img = typeof Image === 'undefined' ? null : new Image();
+if (_img) _img.src = NK_FACE;
+const _tex = new Map();
+
+function texOf(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function faceTextures(skinHex) {
+  let T = _tex.get(skinHex);
+  if (T) return T;
+  const size = 580, mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, size, size); return c; };
+  const open = mk(), shut = mk();
+  T = { open: texOf(open), shut: texOf(shut) };
+  _tex.set(skinHex, T);
+  const paintFace = () => {
+    const img = _img, g = open.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, size, size);
+    const D = g.getImageData(0, 0, size, size), a = D.data;
+    const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
+    const k = tone.map((v, c) => v / [163, 83, 68][c]);
+    const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
+    for (let p = 0; p < a.length; p += 4) {
+      const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
+      const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes, brows, hair
+      a[p] = r * (1 + w * (k[0] - 1)); a[p + 1] = gg * (1 + w * (k[1] - 1)); a[p + 2] = b * (1 + w * (k[2] - 1));
+    }
+    g.putImageData(D, 0, 0);
+    // eyes shut: skin lids over both eyes with a soft lash line
+    const s2 = shut.getContext('2d');
+    s2.drawImage(open, 0, 0);
+    const lid = `rgb(${Math.round(148 * k[0])},${Math.round(70 * k[1])},${Math.round(60 * k[2])})`;
+    for (const [cx, side] of [[190, -1], [400, 1]]) {
+      s2.save(); s2.filter = 'blur(3px)'; s2.fillStyle = lid;
+      s2.beginPath(); s2.ellipse(cx, 284, 70, 39, side * -0.06, 0, Math.PI * 2); s2.fill(); s2.restore();
+      s2.strokeStyle = '#241112'; s2.lineWidth = 7; s2.lineCap = 'round';
+      s2.beginPath(); s2.moveTo(cx - 60, 286 - (side < 0 ? 6 : 0)); s2.quadraticCurveTo(cx, 314, cx + 60, 286 - (side > 0 ? 6 : 0)); s2.stroke();
+    }
+    T.open.needsUpdate = T.shut.needsUpdate = true;
+  };
+  if (_img?.complete && _img.naturalWidth) paintFace(); else _img?.addEventListener('load', paintFace, { once: true });
+  return T;
+}
+
+function skinMat(skinHex, extra = {}) {
+  return new THREE.MeshPhysicalMaterial({ color: skinHex, roughness: 0.62, metalness: 0, vertexColors: true, specularIntensity: 0.3,
+    sheen: 0.7, sheenRoughness: 0.85, sheenColor: new THREE.Color('#ffd2c0'), ...extra });
+}
+
+/** Per-kid materials. `blink` is the kid's own { value } (0 open … 1 shut). */
+export function newKidMaterials(skinHex, hairHex, blink) {
+  const T = faceTextures(skinHex);
+  const head = skinMat(skinHex);
+  head.onBeforeCompile = (sh) => {
+    sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink;
+    sh.vertexShader = 'attribute float aPaint; varying float vPaint; varying vec2 vFaceUv;\n' +
+      sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vPaint = aPaint; vFaceUv = uv;');
+    sh.fragmentShader = 'uniform sampler2D uFaceA; uniform sampler2D uFaceB; uniform float uBlink; varying float vPaint; varying vec2 vFaceUv;\n' +
+      sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
+        ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); }');
+  };
+  head.customProgramCacheKey = () => 'nkFace';
+  // the fade: cropped hair, a shade lighter than the puff
+  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
+  return {
+    nkFace: head,
+    nkSkin: skinMat(skinHex),
+    nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true }),
+    nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true }),
+  };
+}

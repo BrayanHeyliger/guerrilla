@@ -40,10 +40,19 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { buildHelmet, addCrabGear, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
+import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit } from './newkid.js';
+import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
+import { bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS } from './shop.js';
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
+const _narrow = new WeakMap();
+/** The old hair styles were shaped round the wider old head: pull them in to sit on the new one. */
+function narrowHair(geo) {
+  let g = _narrow.get(geo);
+  if (!g) { g = geo.clone(); g.translate(0, -1.214, -0.012); g.scale(0.84, 1.0, 0.95); g.translate(0, 1.222, 0.014); _narrow.set(geo, g); }
+  return g;
+}
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
 
@@ -575,15 +584,20 @@ export class Character {
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
     // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
     const hoodToon = this.style.hood > 0 ? STYLE.ACTIVE_TOONS?.[(this.style.hood | 0) - 1] : undefined;   // locker HOODS: any surfer can wear any hood
-    this.hoodKind = INK_ON ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
+    this.hoodKind = INK_ON && this.style.hood !== STYLE.NO_HOOD ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
     if (this.hoodKind) this.helmetKind = this.hoodKind;
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
+    // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
+    const hat = !this.shopHelmet && (!(this.style.hood > 0) || this.style.hood === STYLE.NO_HOOD) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
+    this.costumeHat = !!hat;
+    if (hat) this.shopHelmet = { id: hat };
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
     // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
     if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
+    this.body = INK_ON ? bodyTypeOf(this.style) : null;   // the surfer's body type (looks only)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -752,9 +766,16 @@ export class Character {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
       const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
+      if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
     if (this.crabSuit) addCrabGear(this.bones);
+    // body type: wider shoulders / hips and a bigger or smaller head (the girth is in the meshes, the height in the pose)
+    if (this.body) {
+      for (const n of ['uArmL', 'uArmR']) this.bones[n].position.x *= this.body.sh;
+      for (const n of ['thighL', 'thighR']) this.bones[n].position.x *= this.body.hw;
+      this.bones.head.scale.multiplyScalar(this.body.head);
+    }
     // limb constants for IK (rest directions / lengths)
     const lim = (up, lo, end, h0) => {
       const a = this.bones[lo].position.length(), b = this.bones[end].position.length();
@@ -853,6 +874,8 @@ export class Character {
     (this.xb.tank || this.bones.chest).add(g);
     if (this.xb.tank) g.position.sub(this.xb.tank.position);
     if (this.toon?.tank) { g.position.z += this.toon.tank[0]; g.position.y += this.toon.tank[1]; }
+    const back = this.body?.f.chest?.[1];
+    if (back && this.xb.tank) this.xb.tank.position.z *= 1 + (back - 1) * 1.6;   // the tank sits on a deeper back
     // twin tanks: [0] the kid's left = water to shoot (team colour), [1] right = propulsor charge (clear aqua)
     const glasses = [], fills = [], jets = [];
     for (let i = 0; i < 2; i++) {
@@ -998,23 +1021,34 @@ export class Character {
   _tierParts(t) {
     const tn = TIERS[t];
     const K = getKidShared(tn), H = getHairStyle(this.style, tn);
+    const NK = INK_ON ? newKidGeometry() : null;
+    if (NK && !this.mats.nkFace) {
+      this.nkBlink = { value: 0 };
+      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink);
+      Object.assign(this.mats, M); this._ownMats.push(...Object.values(M));
+    }
+    const fit = (g) => (this.helmetKind ? hoodFit(g) : g);
     const parts = [
-      { key: 'skin', geo: K.skin, mat: 'skin', shadow: true },
+      { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
-      ...(this.helmetKind ? [] : [{ key: 'hair', geo: H.geo, mat: 'hair', shadow: true }]),
-      { key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false },
+      ...(this.helmetKind || (NK && this.style.hair === STYLE.AFRO) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
+      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'ears', geo: fit(NK.ears), mat: 'nkSkin', shadow: false },
+        ...(this.helmetKind ? [] : [{ key: 'fade', geo: NK.fade, mat: 'nkFade', shadow: false }]),
+        ...(this.helmetKind || this.style.hair !== STYLE.AFRO ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
+        : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
     for (const x of [...(K.extra || []), ...(this.helmetKind ? [] : H.extra || [])]) {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }
+    if (this.body) for (const p of parts) if (p.key !== 'hair' && p.key !== 'eyes') p.geo = bodyGeometry(p.geo, this.body, this.rest);
     if (t === T_FAR) {
       const gp = this._tierParts(T_GAME), byKey = {};
       for (const p of gp) byKey[p.key] = p.geo;
       for (const p of parts) {
         const tgt = FAR_TRIS[p.key] ?? 500, n = p.geo.index ? p.geo.index.count / 3 : p.geo.attributes.position.count / 3;
         if (p.geo === byKey[p.key] || n > tgt * 1.5) p.geo = farGeometry(p.geo, tgt);
-        if (p.key !== 'skin' && p.key !== 'cloth') p.shadow = false;   // far: only the body's bulk casts
+        if (p.key !== 'skin' && p.key !== 'cloth' && p.key !== 'face') p.shadow = false;   // far: only the body's bulk casts
       }
     }
     return parts;
@@ -3150,6 +3184,7 @@ export class Character {
       }
     }
     this.blinkL = L; this.blinkR = R; this.blinkK = Math.max(L, R);
+    if (this.nkBlink) this.nkBlink.value = this.blinkK;
   }
   /** Start a blink now (amp 0..1; hard = a squeezed, held blink for hits). */
   _blinkStart(amp = 1, hard = false) {
@@ -3477,7 +3512,7 @@ export class Character {
       if (on) this.bomb.group.scale.setScalar(Math.max(0.05, backOut(clamp(this.bombT / 0.14, 0, 1), 2.6)));
     }
     // ---- kid group transform: squash/stretch, model offsets, rotation about the hips, form-change pop
-    const sq = this.kidScale;
+    const sq = this.kidScale * (this.body ? this.body.h : 1);
     let sqY = P[SQY] * this.kidSY * sq, sqX = P[SQXZ] * this.kidSXZ * sq;
     sqX = Math.max(1e-3, sqX); sqY = Math.max(1e-3, sqY);
     this.kid.scale.set(sqX, sqY, sqX);

@@ -47,6 +47,18 @@ function hoodShell(mat, r = R * 1.1, sy = 1.05, sz = 1.12) {
   return out;
 }
 const LINING = new THREE.MeshStandardMaterial({ color: 0x8a7470, roughness: 0.95, side: THREE.BackSide });
+// costume hats: the hood closes round the neck with a collar and is lined in its own colour, so the bottom never
+// reads as see-through
+export function closeNeck(hm) {
+  const hits = []; hm.traverse((o) => { if (o.material === LINING) hits.push(o); });
+  for (const o of hits) {
+    const c = o.parent.children[0].material.color.clone().multiplyScalar(0.7);   // the hood's own colour, in shade
+    o.material = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.BackSide });
+    const r = R * 1.1, ring = new THREE.Mesh(new THREE.RingGeometry(R * 0.25, Math.sin(2.45) * r, 48), new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.scale.set(1, 1.12, 1); ring.position.set(0, Math.cos(2.45) * r * 1.05, -0.01); ring.castShadow = true;
+    o.parent.add(ring);
+  }
+}
 function faceRim(mat, r = R * 1.1, sy = 1.05, sz = 1.12, t = 0.02, k = 1) {
   const pts = []; for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, ph = Math.PI / 2 + Math.cos(a) * OV.ph * k, th = OV.thc + Math.sin(a) * OV.thh * k; pts.push(new THREE.Vector3(-Math.cos(ph) * Math.sin(th) * r, Math.cos(th) * r * sy, Math.sin(ph) * Math.sin(th) * r * sz - 0.01)); }
   return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, t, 10, true), mat);

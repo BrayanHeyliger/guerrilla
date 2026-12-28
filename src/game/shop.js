@@ -16,16 +16,22 @@ export const SHOP_HELMETS = [
 ].map(([id, name, price, c1, c2]) => ({ id, name, price, c1, c2 }));
 
 // clothes are indices into the character-style.js tables
-const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500];
+const SUIT_PRICES = [0, 300, 300, 300, 300, 300, 200, 400, 200, 300, 500, 300, 200, 300, 300, 400, 500, 600, 600, 600, 600, 800, 1200, 800, 2000, 1000, 800];
 const FLAT = { pants: 150, top: 150, shoe: 100 };
 export const WEAPON_PRICES = { pinza: 800, pez: 900, caracola: 1200, bow: 500, blade: 600, mitts: 500 };
 export const COINS_WIN = 60, COINS_LOSS = 40;
 /** the style fields that can cost coins */
 export const PAID_SLOTS = ['helm', 'suit', 'pants', 'top', 'shoe'];
 
-/** price of value `i` of a style slot (helm, suit, pants, top, shoe) or of a weapon id (slot 'weapon') */
+/** surfers to unlock (style.toon → a player level, or coins): Nico, Zoe · Teo, Maya · Leo · Ivy. The rest are free. */
+export const SURFER_LOCKS = { 8: { level: 5 }, 7: { level: 5 }, 4: { coins: 1500 }, 3: { coins: 1500 }, 10: { coins: 2500 }, 11: { level: 15 } };
+/** the level still needed for this surfer, or 0 */
+export const levelNeeded = (profile, toon) => { const l = SURFER_LOCKS[toon]?.level || 0; return (profile?.level || 1) >= l ? 0 : l; };
+
+/** price of value `i` of a style slot (helm, suit, pants, top, shoe), of a weapon id (slot 'weapon') or of a surfer */
 export function priceOf(slot, i) {
   if (slot === 'weapon') return WEAPON_PRICES[i] || 0;
+  if (slot === 'surfer') return SURFER_LOCKS[i]?.coins || 0;
   if (!(i > 0)) return 0;
   if (slot === 'helm') return SHOP_HELMETS[i - 1]?.price || 0;
   if (slot === 'suit') return SUIT_PRICES[i] || 0;
@@ -33,11 +39,13 @@ export function priceOf(slot, i) {
 }
 // helmets are stored by id, so the list can be re-ordered in the shop without losing purchases
 export const itemKey = (slot, i) => `${slot}:${slot === 'helm' ? SHOP_HELMETS[i - 1]?.id : i}`;
-export const owns = (profile, slot, i) => priceOf(slot, i) === 0 || !!profile?.owned?.includes(itemKey(slot, i));
+export const owns = (profile, slot, i) => !!profile?.owned?.includes(itemKey(slot, i))
+  || (priceOf(slot, i) === 0 && !(slot === 'surfer' && levelNeeded(profile, i)));
 
 /** Buys an item. Returns { ok } or { ok: false, missing } (coins short). The caller saves the profile. */
 export function buy(profile, slot, i) {
   if (owns(profile, slot, i)) return { ok: true };
+  if (slot === 'surfer' && levelNeeded(profile, i)) return { ok: false, missing: 0 };   // by level, not for sale
   const price = priceOf(slot, i), coins = profile.coins || 0;
   if (coins < price) return { ok: false, missing: price - coins };
   profile.coins = coins - price;
@@ -62,9 +70,22 @@ export function initShop(profile) {
   return true;
 }
 
+/** Once, when surfer locks arrive: a player keeps the surfer they already are; a new one starts as Kai (toon 0).
+    `played` = the profile existed before. Returns true if the profile changed. */
+export function initSurfers(profile, played) {
+  if (profile.surfersInit) return false;
+  profile.surfersInit = true;
+  const toon = profile.style?.toon;
+  if (toon == null || owns(profile, 'surfer', toon)) return true;
+  if (played) profile.owned = [...(profile.owned || []), itemKey('surfer', toon)];
+  else profile.style = { ...profile.style, toon: 0 };
+  return true;
+}
+
 /** A style with everything the player does not own taken off (shuffle, saved looks). */
 export function wearable(profile, style) {
   const out = { ...style };
   for (const slot of PAID_SLOTS) if (!owns(profile, slot, out[slot] | 0)) out[slot] = 0;
+  if (out.toon != null && !owns(profile, 'surfer', out.toon)) out.toon = 0;
   return out;
 }

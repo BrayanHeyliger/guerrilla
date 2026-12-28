@@ -2818,3 +2818,13 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .wr-event b { font: 400 26px / 1 'WR Display', sans-serif; }
 .wr-event span { font: 700 13px / 1.2 'Rubik', sans-serif; color: #fff; }
 @media (max-height: 500px) { .wr-event { top: 17%; padding: 7px 16px; } .wr-event b { font-size: 20px; } .wr-event span { font-size: 11px; } }
+
+/* Ajustes on a computer: the panel ends above the screen edge and the preview (first-person view) is big and tall */
+html:not(.is-touchui) .iw-settings { --pw: min(calc(var(--u) * 49), 50vw); }
+html:not(.is-touchui) .iw-settings .iw-settings__panel { display: flex; flex-direction: column; box-sizing: border-box; top: calc(var(--u) * 8.5); bottom: calc(var(--u) * 2.9); width: var(--pw); }
+html:not(.is-touchui) .iw-settings .iw-rows { flex: 1 0 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+html:not(.is-touchui) .iw-settings .iw-settings__panel > :last-child { margin-top: auto; }
+html:not(.is-touchui) .iw-settings .iw-prev { display: flex; flex-direction: column; box-sizing: border-box; top: calc(var(--u) * 8.5); left: calc(var(--u) * 5.2 + var(--pw)); right: calc(var(--u) * 2.9); width: auto; bottom: calc(var(--u) * 8); }
+html:not(.is-touchui) .iw-settings .iw-prev__stage { flex: 1; min-height: 0; aspect-ratio: auto; }
+html:not(.is-touchui) .iw-settings .iw-pv--shot img { width: 100%; height: 100%; object-fit: cover; }
+html:not(.is-touchui) .iw-settings .iw-row > :last-child { flex-shrink: 0; white-space: nowrap; }
