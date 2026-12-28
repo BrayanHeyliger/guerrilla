@@ -140,6 +140,18 @@ function faceTextures(skinHex) {
   return T;
 }
 
+// soft fill so the face reads like the drawing: no hard terminator across cheek and nose
+const FILL = 0.3;
+function soften(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' +
+      ` reflectedLight.directDiffuse *= ${(1 - FILL).toFixed(2)}; reflectedLight.indirectDiffuse += diffuseColor.rgb * ${FILL.toFixed(2)};`);
+  };
+  return m;
+}
+
 function skinMat(skinHex, extra = {}) {
   return new THREE.MeshPhysicalMaterial({ color: skinHex, roughness: 0.62, metalness: 0, vertexColors: true, specularIntensity: 0.3,
     sheen: 0.7, sheenRoughness: 0.85, sheenColor: new THREE.Color('#ffd2c0'), ...extra });
@@ -157,12 +169,13 @@ export function newKidMaterials(skinHex, hairHex, blink) {
       sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' +
         ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); }');
   };
+  soften(head);
   head.customProgramCacheKey = () => 'nkFace';
   // the fade: cropped hair, a shade lighter than the puff
   const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
   return {
     nkFace: head,
-    nkSkin: skinMat(skinHex),
+    nkSkin: Object.assign(soften(skinMat(skinHex)), { customProgramCacheKey: () => 'nkSoft' }),
     nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true }),
     nkFade: new THREE.MeshStandardMaterial({ color: hair.clone().lerp(new THREE.Color(skinHex), 0.08), roughness: 0.95, metalness: 0, vertexColors: true }),
   };

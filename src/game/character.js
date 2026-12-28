@@ -1061,7 +1061,7 @@ export class Character {
     for (const p of this._tierParts(t)) {
       const m = new THREE.SkinnedMesh(p.geo, this._matFor(p.mat));
       m.bind(this.skeleton, IDENT);
-      m.castShadow = p.shadow; m.receiveShadow = true;
+      m.castShadow = p.shadow; m.receiveShadow = !(p.key === 'face' || p.key === 'ears');   // no cast shadows across the face
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.75, 0), 1.3);
       m.frustumCulled = true; m.renderOrder = p.order || 0; m.visible = false;
       m.name = 'kid:' + p.key + ':' + TIERS[t];
