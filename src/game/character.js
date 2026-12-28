@@ -44,6 +44,7 @@ import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit } from './newkid
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS } from './shop.js';
+const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
 const _narrow = new WeakMap();
@@ -583,13 +584,11 @@ export class Character {
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
     // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    const hoodToon = this.style.hood > 0 ? STYLE.ACTIVE_TOONS?.[(this.style.hood | 0) - 1] : undefined;   // locker HOODS: any surfer can wear any hood
-    this.hoodKind = INK_ON && this.style.hood !== STYLE.NO_HOOD ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
-    if (this.hoodKind) this.helmetKind = this.hoodKind;
+    this.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
     // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
-    const hat = !this.shopHelmet && (!(this.style.hood > 0) || this.style.hood === STYLE.NO_HOOD) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
+    const hat = !this.shopHelmet && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
     this.costumeHat = !!hat;
     if (hat) this.shopHelmet = { id: hat };
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
@@ -764,7 +763,7 @@ export class Character {
     this._setTier(T_GAME);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
-      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
+      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet && !BEACH_HOODS.has(this.shopHelmet.id)); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
       if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening

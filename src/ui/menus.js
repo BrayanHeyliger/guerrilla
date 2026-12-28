@@ -174,7 +174,6 @@ const LOCKER_TABS = [
   // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
-  { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
   { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
 ];
 const MENU_DESC = {
@@ -1658,7 +1657,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;

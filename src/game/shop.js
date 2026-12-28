@@ -13,6 +13,11 @@ export const SHOP_HELMETS = [
   ['h_vikingo', 'Vikingo', 4000], ['h_alien', 'Alien', 4000], ['h_robot', 'Robot', 4500], ['h_punk', 'Punk', 4500],
   ['h_buzo', 'Buzo', 5000], ['h_cohete', 'Cohete', 5500], ['h_astro', 'Astronauta', 6000], ['h_unicornio', 'Unicornio', 6500],
   ['h_disco', 'Disco', 7000], ['h_dragon', 'Dragón', 8000], ['h_rey', 'Rey', 10000], ['h_oro', 'Oro', 12000], ['h_cangrejo_pro', 'Cangrejo Pro', 0],
+  // the surfers' beach hoods, free, in the order of the old HOODS list (character-style.js maps saved looks onto them)
+  ['tiburon', 'Tiburón playero', 0], ['estrella', 'Estrella', 0], ['cangrejo', 'Cangrejo playero', 0], ['fresa', 'Fresa', 0], ['tortuga', 'Tortuga', 0],
+  ['naranja', 'Naranja', 0], ['kiwi', 'Kiwi', 0], ['uva', 'Uva', 0], ['aguacate', 'Aguacate', 0], ['concha', 'Concha', 0], ['dona', 'Dona playera', 0],
+  ['mango', 'Mango', 0], ['sandia', 'Sandía playera', 0], ['pina', 'Piña', 0], ['coco', 'Coco', 0], ['helado', 'Helado', 0], ['solecito', 'Solecito', 0],
+  ['nube', 'Nube', 0], ['paleta', 'Paleta', 0], ['limon', 'Limón', 0],
 ].map(([id, name, price, c1, c2]) => ({ id, name, price, c1, c2 }));
 
 // clothes are indices into the character-style.js tables
