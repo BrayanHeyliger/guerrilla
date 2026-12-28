@@ -1032,7 +1032,7 @@ export class Character {
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
       ...(this.helmetKind || (NK && this.style.hair === STYLE.AFRO) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
-      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, { key: 'ears', geo: fit(NK.ears), mat: 'nkSkin', shadow: false },
+      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
         ...(this.helmetKind || this.style.hair !== STYLE.AFRO ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];

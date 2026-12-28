@@ -12,8 +12,8 @@ CX, CY, CD = 462.0, 320.0, 455.0                                   # head centre
 def yz(rows, sign=1): return [(CY - py, (CD - d) * sign) for py, d in rows]
 FRONT = yz([(236, 455), (241, 428), (250, 409), (262, 400), (276, 396), (292, 393.2), (306, 391.5), (320, 392.8),
             (332, 393), (344, 392), (356, 391.6), (366, 391.8), (374, 394.5), (380, 401), (384, 414), (384.5, 432), (378, 455)])
-BACK = yz([(236, 455), (244, 497), (256, 513), (270, 521.5), (285, 522.8), (300, 522.6), (310, 522), (320, 517), (327.5, 512),
-           (335, 507), (340, 501.5), (345, 495.5), (355, 489), (362, 485.5), (372, 481), (378, 455)])
+BACK = yz([(236, 455), (244, 488), (256, 501), (270, 509), (285, 512), (295, 511.5), (303.4, 510), (317, 505),
+           (328.5, 499), (338, 494), (347, 488), (356, 479), (362, 473), (370, 465), (378, 455)], -1)   # traced from the video's side view (sign -1: distance behind)
 SIDE = [(CY - py, w) for py, w in [(236, 0), (240, 22), (248, 37), (256, 45.5), (268, 50.5), (280, 52.5), (292, 55), (304, 55.5),
         (316, 52), (326, 49.5), (336, 48), (346, 43.5), (354, 36.5), (362, 28.5), (370, 20), (377, 13), (382, 7.5), (384.5, 0)]]
 
@@ -37,7 +37,7 @@ def profile(poly, sig):
     ok = ~np.isnan(r); r = np.interp(ELS, ELS[ok], r[ok])
     k = np.exp(-0.5 * (np.arange(-int(3 * sig), int(3 * sig) + 1) / sig) ** 2); k /= k.sum()
     return np.convolve(np.pad(r, len(k) // 2, mode='edge'), k, 'valid')
-RF, RB, RS = profile(FRONT, 9), profile(BACK, 9), profile(SIDE, 9)
+RF, RB, RS = profile(FRONT, 9), profile(BACK, 9), profile(SIDE, 9)   # outlines as (height, distance)
 
 def smooth01(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -124,7 +124,7 @@ U = np.stack([(A / (2 * math.pi) + 0.5).ravel(), ((E + math.pi / 2) / math.pi).r
 meshes = {'head': pack(V, I, N, U)}
 
 # ---- neck: a soft column into the head, flaring into the shoulders ------------------------------------------------
-rows = [(360, 449, 482, 20), (374, 446.5, 486, 21.5), (388, 444, 490, 21.8), (396, 445, 492.5, 22.5), (402, 445.5, 495, 28), (409, 446, 490, 38)]
+rows = [(360, 447, 472, 20), (374, 441.5, 475, 20.5), (388, 440, 479, 20.5), (396, 441.5, 484, 21.5), (402, 444, 489, 28), (409, 446, 488, 38)]
 pys = np.linspace(360, 409, 14)
 fz = np.interp(pys, [r[0] for r in rows], [CD - r[1] for r in rows]); bz = np.interp(pys, [r[0] for r in rows], [CD - r[2] for r in rows])
 hw = np.interp(pys, [r[0] for r in rows], [r[3] for r in rows])
@@ -137,13 +137,13 @@ parts = []
 for side in (-1, 1):
     rr = np.linspace(0, 1, 11); th = np.linspace(-math.pi, math.pi, 33)
     R, T = np.meshgrid(rr, th, indexing='ij')
-    up = R * np.sin(T) * np.where(np.sin(T) > 0, 24.0, 21.0)
-    back = R * np.cos(T) * np.where(np.sin(T) > 0, 17.0, 12.5) + 0.22 * up
+    up = R * np.sin(T) * np.where(np.sin(T) > 0, 19.5, 17.0)
+    back = R * np.cos(T) * np.where(np.sin(T) > 0, 15.0, 11.5) + 0.22 * up
     g = lambda v, m, w: np.exp(-((v - m) / w) ** 2)
     front_h = 2.2 + 3.4 * g(R, 0.8, 0.17) - 2.6 * g(R, 0.3, 0.33) - 2.2 * smooth01(0.93, 1.0, R)
     back_h = -3.8 + 3.8 * smooth01(0.72, 1.0, R)
     u_back = np.array([side * 0.62, 0, -0.785]); u_up = np.array([0.0, 1, 0]); nrm = np.array([side * 0.785, 0, 0.62])
-    c = np.array([side * 56.0, CY - 331.0, CD - 472.0])
+    c = np.array([side * 56.0, CY - 336.0, CD - 472.0])
     for h, flip in ((front_h, 1), (back_h, -1)):
         P = c + back[..., None] * u_back + up[..., None] * u_up + h[..., None] * nrm
         V, I, N = grid_mesh(P, wrap_dup=False)
@@ -162,6 +162,10 @@ def shrink_hair(m):
     P[:, 0] = CX + (P[:, 0] - CX) * 0.98
     P[:, 1] = np.where(P[:, 1] < 282, 282 + (P[:, 1] - 282) * 1.02, P[:, 1])
     P[:, 2] = CD + (P[:, 2] - CD) * 0.95
+    # sit it exactly where the video's side view has it
+    top, d0 = P[:, 1].min(), P[:, 2].min()
+    P[:, 1] = 191 + (P[:, 1] - top) * (104 / (P[:, 1].max() - top))
+    P[:, 2] = 348.5 + (P[:, 2] - d0) * (186.5 / (P[:, 2].max() - d0))
     return {**m, 'p': base64.b64encode(np.round(P * 32).astype('<i2').tobytes()).decode()}
 meshes['hair'] = shrink_hair(json.load(open(HAIR_JSON))['hair'])
 

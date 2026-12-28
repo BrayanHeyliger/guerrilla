@@ -67,11 +67,14 @@ export function hoodFit(geo, neck = false) {
   let g = _hooded.get(geo);
   if (!g) {
     g = geo.clone();
-    if (neck) { g.translate(0, -0.99, 0); g.scale(0.92, 1.3, 0.92); g.translate(0, 0.99, 0.03); }   // reaches up to the raised chin
+    if (neck) { g.translate(0, -0.99, 0); g.scale(0.95, 1.3, 0.95); g.translate(0, 0.99, 0.045); }   // reaches up to the raised chin
     else {
-      g.translate(0, -1.135, -0.011); g.scale(0.98, 0.98, 0.98); g.translate(0, 1.194, 0.052);
+      g.translate(0, -1.135, -0.011); g.scale(1.06, 1.06, 1.0); g.translate(0, 1.186, 0.07);   // close to the window, behind the rim
       const P = g.attributes.position;                // the forehead tucks under the top of the hood
-      for (let i = 0; i < P.count; i++) if (P.getY(i) > 1.335) { P.setY(i, 1.335 + (P.getY(i) - 1.335) * 0.22); }
+      for (let i = 0; i < P.count; i++) {
+        const over = P.getY(i) - 1.27;
+        if (over > 0) { P.setY(i, 1.27 + over * 0.45); P.setZ(i, P.getZ(i) - over * 0.55); }
+      }
     }
     _hooded.set(geo, g);
   }
@@ -151,6 +154,19 @@ function faceTextures(skinHex) {
 
 // soft fill so the face reads like the drawing: no hard terminator across cheek and nose
 const FILL = 0.3;
+const TRUE_HUE = `
+  { vec3 lw = vec3(0.3, 0.59, 0.11); float l = dot(outgoingLight, lw), a = max(dot(diffuseColor.rgb, lw), 1e-4);
+    outgoingLight = mix(outgoingLight, diffuseColor.rgb * (l / a), HUE_K); }
+`;
+function trueHue(m, k, key) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', TRUE_HUE.replace('HUE_K', k.toFixed(2)) + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
 function soften(m) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -180,10 +196,10 @@ export function newKidMaterials(skinHex, hairHex, blink) {
         ' if (vPaint > 0.001) { vec3 f = mix(texture2D(uFaceA, vFaceUv).rgb, texture2D(uFaceB, vFaceUv).rgb, step(0.5, uBlink)); diffuseColor.rgb = mix(diffuseColor.rgb, f, vPaint); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC, texture2D(uFade, vFaceUv).r); }');
   };
   soften(head);
-  head.customProgramCacheKey = () => 'nkFace';
+  trueHue(head, 0.65, 'nkFace');
   return {
     nkFace: head,
-    nkSkin: Object.assign(soften(skinMat(skinHex)), { customProgramCacheKey: () => 'nkSoft' }),
-    nkHair: new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }),
+    nkSkin: trueHue(soften(skinMat(skinHex)), 0.65, 'nkSoft'),
+    nkHair: trueHue(new THREE.MeshStandardMaterial({ color: hair, roughness: 0.92, metalness: 0, vertexColors: true, envMapIntensity: 0.4 }), 0.85, 'nkPuff'),
   };
 }
