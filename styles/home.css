@@ -60,4 +60,13 @@
 .hm-me__av { position: relative; }
 .hm-me__av .iw-portrait { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; transform: none !important; translate: none !important; scale: 1 !important; animation: none !important; }
 .hm-me__av .iw-portrait canvas { width: 100% !important; height: 100% !important; transform: none !important; margin: 0 !important; }
-@media (max-width: 740px) { .hm-tiles { column-gap: 6px; } .iw-main.hm .hm-tile { padding-left: 3px; padding-right: 2px; } .hm-tile span { letter-spacing: -.25px; } }
+
+/* every button stays clear of the screen edge (safe areas) and of the lightning divider, which runs from about
+   48% of the width at the top to 44% at the bottom */
+.hm { --l: calc(var(--sl) + max(10px, 40 * var(--x))); }
+.iw-main.hm .hm-play { left: var(--l); width: calc(44.5vw - var(--l)); }
+.hm-tiles { left: var(--l); width: calc(42.6vw - var(--l)); column-gap: max(6px, 1vw); }
+.iw-main.hm .hm-tile { padding-left: max(4px, calc(8 * var(--x))); padding-right: 3px; }
+.hm-tile span { white-space: normal; line-height: 1.05; overflow: visible; letter-spacing: -.2px; font-size: max(11px, min(1.55vw, calc(20 * var(--s)))); }
+.hm-play > span { overflow: hidden; }
+.hm-play small { white-space: normal; }

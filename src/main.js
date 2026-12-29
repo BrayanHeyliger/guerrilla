@@ -1568,6 +1568,7 @@ class Game {
     // tablet test page: ?no3d draws nothing 3D while a menu is up (finds whether the menu scene is what crashes a GPU)
     const no3d = NO3D && G.mode !== 'match';
     if (!this._skipRender && !no3d) {
+      this.R.resize();   // the canvas follows the window even while a picture screen covers the world
       if (!setUp && this.menus?.current !== 'results') this.R.render();   // the results picture covers the world
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();

@@ -42,5 +42,7 @@
 .iw-ui .iw-screen.iw-locker .iw-name__field { background: none; border: 0; box-shadow: none; }
 .iw-ui .iw-screen.iw-locker .iw-name__input { color: #fff; }
 .iw-ui .iw-screen.iw-locker .iw-ltag__blob, .iw-ui .iw-screen.iw-locker .iw-lsheet, .iw-ui .iw-screen.iw-locker .iw-lspin { display: none; }
-@media (max-width: 740px) { .iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { font-size: 14px; letter-spacing: -.2px; } }
 .iw-ui .iw-screen.iw-locker .iw-backbtn .iw-kbm { display: none; }
+/* tab names keep air on both sides inside their slanted boxes */
+.iw-ui .iw-screen.iw-locker .iw-ltabs { gap: 9px; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { padding: 0 8px; min-width: 0; font-size: min(17px, 1.75vw); letter-spacing: 0; }
