@@ -33,7 +33,7 @@ import { weaponKeyColor } from './character.js';
 import { getWeaponDef } from './character-weapons.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { GUN_SKINS } from './character-style.js';
-import { Beach } from './beach.js';
+import { Beach, sceneFrame } from './beach.js';
 
 // ================================================================================================ helpers
 const TAU = Math.PI * 2;
@@ -1278,7 +1278,7 @@ export class Showcase {
   // the 3D stand of this screen; on the beach the Locker's sand castle and the results towers are pictures instead
   _showStands() {
     const mode = this._lastMode, beach = !!this.beach?.ready(mode);
-    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && mode === 'locker');
+    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && (mode === 'locker' || mode === 'home'));   // those pictures paint their own stand
     if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
@@ -2933,11 +2933,11 @@ export class Showcase {
   // area right of the panel. Locker: closer, a touch lower angle, the kid fills more of the frame (the look is the point).
   _pedestalShot(mode, W, H, U, o) {
     const t = this.t, locker = mode === 'locker', hub = mode === 'hub';
-    if (mode === 'home') {
-      // whole kid and stand, right of the menu panel, feet about four fifths down the screen
-      const hf = 25, k = (0.56 * H) / CHAR_H, e = eOut3(t / 1.45);
-      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.75 * H - LOAD_FOCUS_Y * k; o.roll = 0;
-      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.09;
+    if (mode === 'home' || mode === 'locker') {
+      // feet on the painted stand, at the size the picture was drawn for
+      const hf = 24, F = sceneFrame(mode, W, H), k = F.tall / CHAR_H, e = eOut3(t / 1.45);
+      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = F.x; o.sy = F.y - LOAD_FOCUS_Y * k; o.roll = 0;
+      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.08;
       return o;
     }
     const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);

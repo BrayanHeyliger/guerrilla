@@ -1,0 +1,44 @@
+/* Locker dressed after Brayan's picture: navy panel with the lightning edge, coral title, four slanted tabs,
+   dark tiles. Same controls as before, restyled. */
+.iw-ui .iw-screen.iw-locker::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 70vw; z-index: 0; background: repeating-radial-gradient(circle at 26% 46%, transparent 0 46px, rgba(120, 190, 230, .09) 46px 48px), linear-gradient(160deg, #17304f, #0f2038 60%, #132a48); clip-path: polygon(0 0, 100% 0, 85.7% 100%, 0 100%); pointer-events: none; }
+.iw-ui .iw-screen.iw-locker::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(60vw - 6px); width: calc(10vw + 10px); z-index: 0; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20640%27%20preserveAspectRatio%3D%27none%27%3E%3Cpolygon%20fill%3D%27%237fe9ff%27%20points%3D%2788%2C0%2078%2C120%2096%2C108%2066%2C270%2080%2C262%2046%2C420%2062%2C410%2026%2C640%2034%2C640%2070%2C404%2056%2C412%2090%2C252%2076%2C260%20100%2C100%2086%2C110%2096%2C0%27/%3E%3Cpolygon%20fill%3D%27%23ff6f61%27%20points%3D%2780%2C0%2068%2C130%2086%2C118%2056%2C280%2070%2C272%2036%2C430%2052%2C420%2014%2C640%2026%2C640%2062%2C414%2046%2C424%2080%2C262%2066%2C270%2096%2C108%2078%2C120%2092%2C0%27/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.iw-ui .iw-screen.iw-locker > * { z-index: 2; }
+.iw-ui .iw-screen.iw-locker .iw-scrim-left { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-head__blob, .iw-ui .iw-screen.iw-locker .iw-head__sub { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-backbtn { border-radius: 50%; width: 44px; height: 44px; background: linear-gradient(180deg, #ff8d6b, #ee4d5f); border: 2px solid #ffc3ae; box-shadow: 0 4px 10px rgba(0, 0, 0, .35); color: #fff; }
+.iw-ui .iw-screen.iw-locker .iw-head__title { font: italic 900 27px/1.1 'Rubik', sans-serif; text-transform: uppercase; background: linear-gradient(180deg, #ff9a6b 20%, #f4516b 85%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; -webkit-text-stroke: 0; filter: drop-shadow(0 2px 0 rgba(8, 16, 34, .9)); padding-right: .15em; }
+.iw-ui .iw-screen.iw-locker .iw-head__titles { position: relative; }
+.iw-ui .iw-screen.iw-locker .iw-head__titles::after { content: ''; position: absolute; left: 6px; right: -26px; bottom: -8px; height: 14px; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20120%2024%27%3E%3Cpath%20d%3D%27M2%2016c22-2%2038%206%2062%202%2016-3%2022-14%2038-14%209%200%2014%206%2014%2010-5-5-13-5-16%200%204-1%208%201%208%204-8%200-10%204-22%205-26%202-52-6-84-7z%27%20fill%3D%27%235fd6f0%27/%3E%3C/svg%3E") right bottom / contain no-repeat; }
+.iw-ui .iw-screen.iw-locker .wr-wallet { left: 36vw; right: auto; background: rgba(48, 38, 14, .85); border: 2px solid #e8b43a; color: #ffd867; box-shadow: 0 0 12px rgba(255, 196, 60, .45); border-radius: 99px; }
+.iw-ui .iw-screen.iw-locker .iw-tabs.iw-ltabs { background: none; border: 0; box-shadow: none; gap: 8px; padding: 0; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tabs__hl { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { position: relative; flex: 1; min-height: 40px; justify-content: center; background: none; border: 0; box-shadow: none; color: #9fdcf2; font: italic 800 17px/1 'Rubik', sans-serif; text-transform: uppercase; isolation: isolate; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab i { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 9px; transform: skewX(-9deg); background: rgba(34, 58, 92, .9); border: 1.5px solid rgba(150, 190, 225, .4); }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab.is-sel { color: #fff; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab.is-sel::before { background: linear-gradient(180deg, #ff8a6e, #ee4d5f); border-color: #ffc3ae; box-shadow: 0 0 14px rgba(255, 100, 90, .7), inset 0 -4px 0 #7fe9ff; }
+.iw-ui .iw-screen.iw-locker .iw-lpanel { background: rgba(20, 40, 68, .82); border: 1.5px solid rgba(150, 190, 225, .4); box-shadow: 0 8px 22px rgba(0, 0, 0, .3); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.iw-ui .iw-screen.iw-locker .iw-lsec__title span { color: #5fd6f0; font-weight: 800; letter-spacing: .02em; }
+.iw-ui .iw-screen.iw-locker .iw-lsec__title small { color: #bcd2e6; }
+.iw-ui .iw-screen.iw-locker .iw-ltile { background: linear-gradient(170deg, rgba(92, 130, 165, .5), rgba(26, 46, 76, .9)); border: 1.5px solid rgba(160, 195, 230, .4); border-radius: 9px; box-shadow: none; }
+.iw-ui .iw-screen.iw-locker .iw-ltile__blob { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-ltile.is-on, .iw-ui .iw-screen.iw-locker .iw-ltile.is-focus { border: 2px solid #5fe3ff; box-shadow: 0 0 10px rgba(95, 227, 255, .75); }
+.iw-ui .iw-screen.iw-locker .iw-ltile__name { color: #fff; text-shadow: 0 1px 2px #000; }
+.iw-ui .iw-screen.iw-locker .iw-ltile.is-on .iw-ltile__eq { background: #fff; color: #12203a; border-radius: 50%; }
+.iw-ui .iw-screen.iw-locker .wr-price { background: #ffc93c; color: #3a2600; border-radius: 99px; }
+.iw-ui .iw-screen.iw-locker .iw-linfo { background: rgba(32, 56, 90, .96); border: 1.5px solid rgba(160, 195, 230, .35); border-radius: 10px; color: #fff; }
+.iw-ui .iw-screen.iw-locker .iw-linfo__names small { color: #5fd6f0; font-weight: 800; }
+.iw-ui .iw-screen.iw-locker .iw-linfo__names b { color: #fff; }
+.iw-ui .iw-screen.iw-locker .iw-linfo__text { color: #dbe9f6; }
+.iw-ui .iw-screen.iw-locker .iw-linfo__eq { background: linear-gradient(180deg, #7ff0b4, #2fcd7c); color: #08351f; border-radius: 99px; }
+.iw-ui .iw-screen.iw-locker .iw-lfoot .iw-lbtn { min-height: 34px; border-radius: 10px; color: #fff; border: 2px solid rgba(255, 255, 255, .45); box-shadow: 0 4px 10px rgba(0, 0, 0, .3); }
+.iw-ui .iw-screen.iw-locker .iw-lfoot .iw-lbtn .iw-btn__blob { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-lfoot .iw-lbtn::before { display: none; }
+.iw-ui .iw-screen.iw-locker .iw-lfoot .iw-lbtn--dice { background: linear-gradient(180deg, #4cc0f2, #2479d8); }
+.iw-ui .iw-screen.iw-locker .iw-lfoot .iw-btn--primary { background: linear-gradient(180deg, #ff8d6b, #ee4d5f); }
+.iw-ui .iw-screen.iw-locker .iw-lsaved, .is-touchui .iw-ui .iw-screen.iw-locker .iw-lsaved { flex: 1; justify-content: center; align-self: stretch; display: flex; align-items: center; gap: 6px; margin: 0 8px; background: rgba(20, 40, 68, .85); border: 1.5px solid rgba(160, 195, 230, .4); border-radius: 10px; color: #fff; opacity: 1; }
+.iw-ui .iw-screen.iw-locker .iw-name { background: rgba(32, 52, 82, .88); border: 1px solid rgba(170, 205, 235, .4); border-radius: 10px; box-shadow: none; }
+.iw-ui .iw-screen.iw-locker .iw-name__label { color: #5fd6f0; }
+.iw-ui .iw-screen.iw-locker .iw-name__field { background: none; border: 0; box-shadow: none; }
+.iw-ui .iw-screen.iw-locker .iw-name__input { color: #fff; }
+.iw-ui .iw-screen.iw-locker .iw-ltag__blob, .iw-ui .iw-screen.iw-locker .iw-lsheet, .iw-ui .iw-screen.iw-locker .iw-lspin { display: none; }
