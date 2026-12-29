@@ -134,10 +134,10 @@
 /* ---- phones and computers, sideways: real boxes instead of percentages, so nothing is cut or covered. Panel on the left,
    the four surfers as tall cards, then the rival table (two by two) with the two buttons stacked beside it. */
 @media (orientation: landscape) {
-  .iw-rs { --slant: min(46px, 5vw); --pw: calc(var(--sl) + 29vw); --bw: clamp(146px, 19vw, 250px);
+  .iw-rs { --slant: min(46px, 5vw); --pw: calc(var(--sl) + 29vw); --bw: clamp(136px, 17vw, 250px);
     --p: min(calc(100vh / 640), calc((29vw - var(--slant)) / 360)); }
   .rs-panel { width: var(--pw); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); box-sizing: border-box;
-    display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 6px calc(var(--slant) * .7) calc(var(--sb) + 4px) var(--sl); }
+    display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 6px calc(var(--slant) * .7) calc(var(--sb) + 4px) max(var(--sl), 8px); }
   .rs-panel__deco { width: 100%; }
   .rs-panel > :not(.rs-panel__deco) { position: relative; left: auto; top: auto; translate: none; }
   .rs-panel > .rs-kicker, .rs-panel > .rs-title, .rs-panel > .rs-ribbon, .rs-panel > .rs-vs { left: auto; top: auto; }
@@ -145,8 +145,13 @@
   .rs-panel > .rs-xp { left: auto; top: auto; }
   .rs-title--img { max-width: 100%; }
   .rs-ribbon { max-width: 100%; }
-  .rs-ribbon__txt { min-width: 0; overflow: hidden; }
-  .rs-ribbon__txt > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .rs-ribbon__txt { min-width: 0; flex-direction: column; align-items: center; gap: 0; line-height: 1.2; text-align: center; white-space: nowrap; }
+  .rs-ribbon__txt > b { display: none; }
+  .rs-ribbon__txt > span:first-child { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .rs-panel > .rs-title--img { max-width: 94%; }
+  .rs-panel > .rs-title--text { font-size: min(calc(96 * var(--p)), 4.9vw); white-space: nowrap; }
+  .rs-panel > .rs-kicker { font-size: max(11px, min(calc(33 * var(--p)), 1.9vw)); white-space: nowrap; }
+  .rs-table .rs-row__name .iw-aw { display: none; }
   .rs-edge { width: calc(var(--pw) + 9px); clip-path: polygon(calc(var(--pw) - 4px) 0, calc(var(--pw) + 6px) 0, calc(var(--pw) - var(--slant) + 6px) 100%, calc(var(--pw) - var(--slant) - 4px) 100%); }
   .rs-squad { left: calc(var(--pw) + 2px); right: calc(var(--sr) + 10px); top: 8px; bottom: calc(var(--sb) + 6px); height: auto;
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; }
@@ -162,7 +167,7 @@
   .rs-table { flex: none; height: auto; width: calc(100% - var(--bw) - 10px); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; justify-content: stretch; font-size: clamp(11px, 1.3vw, 18px); }
   .rs-table__head { grid-column: 1 / -1; padding: 3px 10px; }
   .rs-table__cols { display: none; }
-  .rs-table .rs-row { grid-template-columns: clamp(20px, 2.4vw, 32px) minmax(0, 1fr) auto auto auto; column-gap: clamp(3px, .6vw, 9px); padding: 4px 8px 4px 5px; min-height: 30px; box-sizing: border-box; }
+  .rs-table .rs-row { grid-template-columns: clamp(20px, 2.4vw, 32px) minmax(0, 1fr) auto auto auto; column-gap: clamp(3px, .5vw, 9px); padding: 4px 6px 4px 4px; min-height: 30px; box-sizing: border-box; }
   .rs-table .rs-row__av { width: clamp(20px, 2.4vw, 32px); height: clamp(20px, 2.4vw, 32px); }
   .rs-table .rs-row .rs-mvp { font-size: 0; padding: 1px 2px; }
   .rs-table .rs-row .rs-mvp i { width: 10px; height: 10px; }
