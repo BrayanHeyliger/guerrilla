@@ -179,6 +179,7 @@ function faceTextures(skinHex, char) {
       const g = canvases[key].getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, W, H);
       const D = g.getImageData(0, 0, W, H), a = D.data;
+      if (!CAST[char]) expression(a, W, H);            // Brayan's kid: bigger eyes and a half smile
       for (let p = 0; p < a.length; p += 4) {
         const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
         const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes or brows
@@ -190,6 +191,33 @@ function faceTextures(skinHex, char) {
     if (img?.complete && img.naturalWidth) paint(); else img?.addEventListener('load', paint, { once: true });
   }
   return T;
+}
+
+// Warps the painted face in place (coordinates on the 768 x 384 painting): each eye grows from its centre, and the
+// mouth corners lift, a little more on one side. Soft falloffs, so brows, nose and skin never show a seam.
+function expression(a, W, H) {
+  const src = a.slice(), s = W / 768;
+  const at = (x, y, c) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, i = (y0 * W + x0) * 4 + c, r = W * 4;
+    return (src[i] * (1 - fx) + src[i + 4] * fx) * (1 - fy) + (src[i + r] * (1 - fx) + src[i + r + 4] * fx) * fy;
+  };
+  const put = (x, y, sx, sy) => { const p = (y * W + x) * 4; for (let c = 0; c < 3; c++) a[p + c] = at(sx, sy, c); };
+  for (const cx of [333.5, 434.5]) {                   // eyes
+    const Cx = cx * s, Cy = 209.5 * s, rx = 44 * s, ry = 27 * s;
+    for (let y = Math.floor(Cy - ry); y <= Cy + ry; y++) for (let x = Math.floor(Cx - rx); x <= Cx + rx; x++) {
+      const r2 = ((x - Cx) / rx) ** 2 + ((y - Cy) / ry) ** 2;
+      if (r2 >= 1) continue;
+      const f = 1 - 0.2 * (1 - sstep(0.22, 1, r2));    // the eye itself scales evenly (x 1.25)
+      put(x, y, Cx + (x - Cx) * f, Cy + (y - Cy) * f);
+    }
+  }
+  const Mx = 383.5 * s, My = 268 * s;                  // mouth
+  for (let y = Math.floor(My - 22 * s); y <= My + 22 * s; y++) for (let x = Math.floor(Mx - 44 * s); x <= Mx + 44 * s; x++) {
+    const u = (x - Mx) / (25 * s), v = (y - My) / (10 * s);
+    const w = Math.exp(-v * v) * (1 - sstep(1.1, 1.75, Math.abs(u)));
+    const lift = ((u > 0 ? 7 : 4.5) * Math.min(1.2, u * u) - 1) * s * w;
+    put(x, y, x, y + lift);
+  }
 }
 
 // soft fill so the face reads like the drawing: no hard terminator across cheek and nose

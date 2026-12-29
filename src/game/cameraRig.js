@@ -51,8 +51,8 @@ export class CameraRig {
     this.yaw = 0; this.pitch = -0.1;
     this.pivot = new THREE.Vector3();
     this.pivotY = 0;
-    this.dist = 4.5;
-    this.curDist = 4.5;
+    this.dist = 3.5;
+    this.curDist = 3.5;
     this.fovKick = 0;
     this.trauma = 0;
     this.shakeScale = 1;
@@ -69,12 +69,12 @@ export class CameraRig {
     this.kick = 0;                // visual recoil pitch (radians)
     // follow springs
     this.sx = new Spring(); this.sy = new Spring(); this.sz = new Spring();
-    this.boom = new Spring(4.5);
-    this.hgt = new Spring(1.85);
+    this.boom = new Spring(3.5);
+    this.hgt = new Spring(1.65);
     this.dipS = { x: 0, v: 0 };  // landing dip (lightly under-damped, sub-stepped)
     this.side = new Spring(0);    // strafe look-ahead (metres along camera right)
     this.lensLift = new Spring(0); // eased clearance over surfaces just under the lens
-    this.wantDist = 4.5;
+    this.wantDist = 3.5;
     this._lastTY = null;
     this._landSeen = 99;
     this._sjWasFlight = false; this._sjLandT = 99;
@@ -118,7 +118,7 @@ export class CameraRig {
     this.target = actor;
     if (snap) {
       const p = actor.visualPos ? actor.visualPos(_v) : _v.copy(actor.pos);
-      const h = actor.form === 'squid' ? 1.3 : 1.85;
+      const h = actor.form === 'squid' ? 1.3 : 1.65;
       this.sx.reset(p.x); this.sy.reset(p.y + h); this.sz.reset(p.z);
       this.pivot.set(p.x, p.y + h, p.z); this.pivotY = p.y + h;
       this.hgt.reset(h);
@@ -312,7 +312,7 @@ export class CameraRig {
     const special = !!a.specialActive;
     const p = a.visualPos ? a.visualPos(_v3) : _v3.copy(a.pos);
     // ---- pivot height above the feet (form changes glide)
-    const hT = swim ? 1.15 : squid ? 1.3 : a.surfing ? 1.25 : 1.85;   // surfing: lower and wider, the whole board in frame
+    const hT = swim ? 1.15 : squid ? 1.3 : a.surfing ? 1.25 : 1.65;   // surfing: lower and wider, the whole board in frame
     const h = this.hgt.step(hT, 11, dt);
     // ---- horizontal: critically-damped with 72 % velocity feed-forward (fluid, no persistent lag)
     const omegaH = flying ? 20 : 30, lead = 0.72 * 2 / omegaH;
@@ -377,7 +377,7 @@ export class CameraRig {
     const ads = fpWant && this.aiming;
     this.zoom = damp(this.zoom, Math.max(charging > 0.99 ? 14 : charging * 6, ads ? 22 : 0), ads ? 14 : 8, dt);
     // ---- boom length: soft probe, fast in / slow out
-    let want = (squid ? 4.1 : a.surfing ? this.dist + 1.3 : this.dist) - charging * 0.6;
+    let want = (squid ? 3.4 : a.surfing ? this.dist + 1.8 : this.dist) - charging * 0.6;
     if (swim) want += clamp((hs - 6) / 6, 0, 1) * 0.35;
     if (flying) want += 1.2;
     this.wantDist = damp(this.wantDist, want, 6, dt);

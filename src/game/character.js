@@ -152,7 +152,7 @@ function skyColors() {
 }
 /** character rim light strength (0 = off) — exported for labs / A-B renders. Above 1 since the lighting pass cut the
  *  world's sky IBL (deeper, bluer shade): kids standing in shade or back-lit by a low sun keep their read. */
-export const CHAR_RIM = { k: 1.25, fill: 1.4 };
+export const CHAR_RIM = { k: 1.55, fill: 1.4 };
 const EMPTY_STATE = { localMove: { x: 0, z: 0 } };
 // Small moving weapon parts sit out override passes (GTAO normals): their AO is invisible and it saves the draws.
 function partGate(renderer, scene, camera, geometry) { geometry.drawRange.count = scene.overrideMaterial ? 0 : Infinity; }
@@ -1051,6 +1051,7 @@ export class Character {
       this.nkBlink = { value: 0 };
       const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char);
       Object.assign(this.mats, M); this._ownMats.push(...Object.values(M));
+      withRim(M.nkFace, this.u, 1.0); withRim(M.nkSkin, this.u, 1.0); withRim(M.nkHair, this.u, 1.1);
     }
     const fit = (g) => (this.helmetKind ? hoodFit(g) : g);
     const parts = [
