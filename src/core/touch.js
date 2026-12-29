@@ -201,6 +201,9 @@ export class TouchControls {
     // The controls are invisible unless the layer is live, so they must be untouchable too — a hidden control that
     // still fires is how a tap lands on a button nobody can see (and, for the map latch, one that then gets wiped).
     if (!this.enabled) return;
+    // A primary touch means no other finger is on the glass: anything still held lost its pointerup (iOS can swallow
+    // it), and would leave the new finger inert. Drop it.
+    if (e.isPrimary && this.roles.size) this.releaseAll();
     const b = this._btnAt(e.clientX, e.clientY);
     if (b) {
       // The fire button is also a look origin: touch it and drag, and you fire while aiming with the same thumb.
@@ -214,12 +217,14 @@ export class TouchControls {
       return;
     }
     const inLeft = e.clientX < innerWidth * MOVE_ZONE && e.clientY > innerHeight * TOUCH.topGuard;
-    if (inLeft && this.move.id === null) {
+    if (inLeft) {
+      if (this.move.id !== null) this.roles.delete(this.move.id);   // the newest thumb on the left takes the stick
+      this.input.touch.mx = 0; this.input.touch.mz = 0;
       this.roles.set(e.pointerId, 'move');
       this.move.id = e.pointerId;
       this.move.ox = e.clientX; this.move.oy = e.clientY;
       this._showStick(e.clientX, e.clientY, e.clientX, e.clientY);
-    } else if (!inLeft && this.look.id === null) {
+    } else if (this.look.id === null) {
       this.roles.set(e.pointerId, 'look');
       this.look.id = e.pointerId;
       this.look.x = e.clientX; this.look.y = e.clientY;
@@ -239,8 +244,12 @@ export class TouchControls {
       return;
     }
     if (role === 'move') {
-      const dx = e.clientX - this.move.ox, dy = e.clientY - this.move.oy;
-      const m = Math.hypot(dx, dy), r = this.stickR;
+      let dx = e.clientX - this.move.ox, dy = e.clientY - this.move.oy;
+      let m = Math.hypot(dx, dy); const r = this.stickR;
+      // the base follows a thumb that runs past the rim, so turning back answers at once instead of passing through
+      // a dead stretch first
+      const reach = r * 1.25;
+      if (m > reach) { const t = 1 - reach / m; this.move.ox += dx * t; this.move.oy += dy * t; dx -= dx * t; dy -= dy * t; m = reach; }
       const k = m > r ? r / m : 1;                               // clamp to the rim; no runaway past the edge
       this.move.x = (dx / r) * k; this.move.y = (dy / r) * k;
       this.input.touch.mx = this.move.x;
