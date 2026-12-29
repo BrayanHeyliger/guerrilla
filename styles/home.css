@@ -60,3 +60,4 @@
 .hm-me__av { position: relative; }
 .hm-me__av .iw-portrait { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; transform: none !important; translate: none !important; scale: 1 !important; animation: none !important; }
 .hm-me__av .iw-portrait canvas { width: 100% !important; height: 100% !important; transform: none !important; margin: 0 !important; }
+@media (max-width: 740px) { .hm-tiles { column-gap: 6px; } .iw-main.hm .hm-tile { padding-left: 3px; padding-right: 2px; } .hm-tile span { letter-spacing: -.25px; } }
