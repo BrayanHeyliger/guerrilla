@@ -43,3 +43,4 @@
 .iw-ui .iw-screen.iw-locker .iw-name__input { color: #fff; }
 .iw-ui .iw-screen.iw-locker .iw-ltag__blob, .iw-ui .iw-screen.iw-locker .iw-lsheet, .iw-ui .iw-screen.iw-locker .iw-lspin { display: none; }
 @media (max-width: 740px) { .iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { font-size: 14px; letter-spacing: -.2px; } }
+.iw-ui .iw-screen.iw-locker .iw-backbtn .iw-kbm { display: none; }
