@@ -788,7 +788,7 @@ export class Character {
       legL: lim('thighL', 'shinL', 'footL', new THREE.Vector3(1, 0, 0)),
       legR: lim('thighR', 'shinR', 'footR', new THREE.Vector3(1, 0, 0)),
     };
-    this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.985;
+    this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.998;   // near-straight legs (0.985 left the knees visibly bent)
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -1620,7 +1620,7 @@ export class Character {
     this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
     const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
     this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, 0.2, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo);
+    this.liftH = lerp(0.045, 0.13, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo);
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1950,7 +1950,7 @@ export class Character {
     // ---------------- ready stance (idle): soft knees, pelvis tipped forward, chest up and a little proud, arms hanging
     // loose with bent elbows — a coiled little athlete, never a mannequin
     const rdy = idleW * (1 - 0.35 * this.wTired);
-    P[HIPS_P + 1] -= 0.036 * idleW;
+    P[HIPS_P + 1] += 0.014 * idleW;   // the soles lift the ankles: without this the knees stay bent
     P[HIPS] += 0.07 * rdy; P[SPINE] -= 0.03 * rdy; P[CHEST] -= 0.012 * rdy; P[NECK] -= 0.02 * rdy;
     P[UARML] -= 0.1 * rdy; P[UARML + 2] += 0.07 * rdy; P[FARML] -= 0.32 * rdy; P[HANDL + 2] -= 0.12 * rdy;
     P[CLAVL + 2] -= 0.02 * rdy; P[CLAVR + 2] += 0.02 * rdy;
@@ -1989,7 +1989,7 @@ export class Character {
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
       const bob = lerp(0.014, -0.036, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
-      P[HIPS_P + 1] += gw * lerp(-0.024, -0.064, rn) * (1 + 0.5 * this.wGoo) + bob;
+      P[HIPS_P + 1] += gw * lerp(0.014, -0.02, rn) * (1 + 0.5 * this.wGoo) + bob;
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
@@ -3587,7 +3587,7 @@ export class Character {
       for (let i = 0; i < 2; i++) {
         const leg = i === 0 ? this.limbs.legL : this.limbs.legR, ft = i === 0 ? this._fL : this._fR;
         _v4.copy(leg.up.position).applyQuaternion(B.hips.quaternion).add(B.hips.position);
-        _v5.subVectors(ft, _v4); const d = _v5.length(), mxr = this.legReach * 0.97;
+        _v5.subVectors(ft, _v4); const d = _v5.length(), mxr = this.legReach * 0.996;
         if (d > mxr) ft.copy(_v4).addScaledVector(_v5, mxr / d);
       }
     }
