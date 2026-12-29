@@ -1625,7 +1625,7 @@ export class Character {
     this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
     const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
     this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.045, 0.13, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo);
+    this.liftH = lerp(0.05, 0.26, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1936,9 +1936,12 @@ export class Character {
     f.cw.x = lerp(f.from.x, f.to.x, e); f.cw.z = lerp(f.from.z, f.to.z, e);
     const rise = Math.max(0, f.to.y - f.from.y);
     const gy = lerp(f.from.y, f.to.y, sstep(0.15, 0.7, u));
-    const peak = lerp(0.5, 0.4, this.runW);
+    const peak = lerp(0.5, 0.32, this.runW);   // the heel kicks up right after push-off
     const lc = u < peak ? Math.sin((u / peak) * Math.PI * 0.5) : Math.cos(((u - peak) / (1 - peak)) * Math.PI * 0.5);
     f.cw.y = gy + (f.lift + rise * 0.6) * Math.pow(Math.max(0, lc), 1.15);
+    // running heel kick: the foot trails up behind before it comes through
+    const sl = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
+    if (sl > 0.05) { const back = 0.17 * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
     f.cyaw = f.fromYaw + wrapA(f.toYaw - f.fromYaw) * e;
     f.cn.copy(f.n).lerp(f.tn, e);
     f.pitch = f.toe * (1 - sstep(0, 0.5, u)) - f.land * sstep(0.55, 0.96, u) + 0.12 * Math.sin(Math.PI * u) * this.runW;
@@ -2008,7 +2011,7 @@ export class Character {
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.05, 0.3, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (lerp(0.07, 0.56, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
@@ -2058,14 +2061,14 @@ export class Character {
     // pumping forward-in to chin height and back-out past the hip; a walk just swings loose.
     {
       const two = this.wTwo, rn = this.runW;
-      const armA = gw * lerp(0.3, 0.95, rn) * (1 - 0.35 * this.wGoo);
+      const armA = gw * lerp(0.32, 1.15, rn) * (1 - 0.35 * this.wGoo);
       const tgt = armA * Math.cos(TAU * (pL - 0.03));
       const aL = spr(sp, S_ARML, tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const aR = spr(sp, S_ARMR, -tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const fw = 1 - two;
       P[UARML] += aL * fw; P[UARMR] += aR;
       P[FARML] -= (gw * lerp(0.3, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
-      P[UARML + 2] += (0.05 + 0.13 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
+      P[UARML + 2] += (0.01 + 0.08 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
       P[UARML + 1] += 0.18 * Math.max(0, -aL) * rn * fw;                 // the forward swing crosses in a little
       P[CLAVL + 1] += 0.09 * aL * fw; P[CLAVR + 1] -= 0.07 * aR;
       P[CLAVL] -= 0.05 * Math.max(0, -aL) * rn * fw;                     // shoulder rides up on the forward pump
@@ -2145,18 +2148,18 @@ export class Character {
       const pass = sstep(0.1, -3.5, vy);                            // 0 on the way up … 1 falling: the legs switch
       const lf = ld > 0 ? FOOTL : FOOTR, lr = ld > 0 ? FOOTLR : FOOTRR, tf = ld > 0 ? FOOTR : FOOTL, tr2 = ld > 0 ? FOOTRR : FOOTLR;
       const w = lp * (1 - reach * 0.7);
-      lerpE(X, lf, 0.09 * ld, lerp(0.36, 0.16, pass), lerp(0.2, -0.12, pass), w); lerpE(X, lr, lerp(0.25, 0.9, pass), 0.12 * ld, 0, w);
-      lerpE(X, tf, -0.09 * ld, lerp(0.15, 0.33, pass), lerp(-0.27, 0.14, pass), w); lerpE(X, tr2, lerp(1.15, 0.3, pass), -0.12 * ld, 0, w);
+      lerpE(X, lf, 0.07 * ld, lerp(0.36, 0.16, pass), lerp(0.2, -0.12, pass), w); lerpE(X, lr, lerp(0.25, 0.9, pass), 0.12 * ld, 0, w);
+      lerpE(X, tf, -0.07 * ld, lerp(0.15, 0.33, pass), lerp(-0.27, 0.14, pass), w); lerpE(X, tr2, lerp(1.15, 0.3, pass), -0.12 * ld, 0, w);
       X[HIPS + 1] += 0.12 * ld * (1 - 2 * pass) * w; X[CHEST + 1] -= 0.1 * ld * (1 - 2 * pass) * w;
     }
     // push-off: both legs long, toes pointed (the body has left the ground, the feet trail)
-    lerpE(X, FOOTL, 0.09, 0.07, -0.06 - 0.06 * lp, launch); lerpE(X, FOOTLR, 1.0, 0.08, 0, launch);
-    lerpE(X, FOOTR, -0.09, 0.09, -0.1 - 0.06 * lp, launch); lerpE(X, FOOTRR, 1.1, -0.08, 0, launch);
+    lerpE(X, FOOTL, 0.075, 0.07, -0.06 - 0.06 * lp, launch); lerpE(X, FOOTLR, 1.0, 0.08, 0, launch);
+    lerpE(X, FOOTR, -0.075, 0.09, -0.1 - 0.06 * lp, launch); lerpE(X, FOOTRR, 1.1, -0.08, 0, launch);
     // landing reach: legs long and slightly apart under the body, feet flat, ready to absorb
-    lerpE(X, FOOTL, 0.11, 0.1, 0.07, reach); lerpE(X, FOOTLR, -0.08, 0.14, 0, reach);
-    lerpE(X, FOOTR, -0.11, 0.12, -0.03, reach); lerpE(X, FOOTRR, 0.05, -0.14, 0, reach);
+    lerpE(X, FOOTL, 0.085, 0.1, 0.07, reach); lerpE(X, FOOTLR, -0.08, 0.14, 0, reach);
+    lerpE(X, FOOTR, -0.085, 0.12, -0.03, reach); lerpE(X, FOOTRR, 0.05, -0.14, 0, reach);
     X[WPL] = 0; X[WPR] = 0;
-    X[KNEEL] = 0.12; X[KNEER] = -0.12;
+    X[KNEEL] = 0.03; X[KNEER] = -0.03;
     X[HIPS_P + 1] = -0.03 + 0.03 * up - 0.02 * tk - 0.03 * reach;
     X[HIPS] += 0.1 * tk - 0.06 * launch; X[SPINE] += 0.12 * tk - 0.1 * launch + 0.04 * reach; X[CHEST] += 0.05 * tk - 0.05 * launch;
     X[HLP] += -0.1 * launch + 0.12 * reach + 0.05 * tk;
@@ -2197,6 +2200,7 @@ export class Character {
       if (H.run) { lerpE(P, ANC, H.run.p[0], H.run.p[1] + 0.012 * Math.sin(TAU * 2 * this.phase), H.run.p[2] - swA * 0.08, rk); lerpE(P, ANCR, H.run.r[0] + swA * 0.4, H.run.r[1], H.run.r[2], rk); }
       else { P[ANC + 1] += 0.025 * rk; P[ANC + 2] += 0.04 * rk; P[ANCR] -= 0.18 * rk; }
     }
+    if (rk > 0.001 && !H.twoCarry) { P[ANC + 2] -= 0.035 * rk * (1 - wAim); P[ANC + 1] += 0.035 * rk * (1 - wAim); }   // sprinting: the gun rides close
     // aim: rotate about the aim pivot with the camera pitch (the dualies' post-roll lock is a lower, wider variant)
     if (wAim > 0.001) {
       const a = H.aim, lk = H.lock ? this.lockW : 0;
