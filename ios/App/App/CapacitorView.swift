@@ -10,6 +10,8 @@ final class GameViewController: CAPBridgeViewController {
     override var prefersStatusBarHidden: Bool { true }
     // first swipe from an edge belongs to the game; the second one to the system
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    // no three-finger undo/copy gestures: they cancel the fingers already playing
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 }
 
 public struct CapacitorView: UIViewControllerRepresentable {

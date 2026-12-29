@@ -66,6 +66,7 @@ const EDGE_CODES = { cheer: 'KeyC', view: 'KeyV' };
 
 // Controls that are NOT levels, so lifting the finger must not clear them: `map` is a latch (nobody has a thumb free
 // to hold a map button while dragging) and `pause` is a one-shot action. Every other button is hold-to-use.
+const GESTURES = ['touchstart', 'touchmove', 'gesturestart', 'gesturechange'];
 const NOT_LEVEL = new Set(['map', 'pause', 'aim']);   // aim is a latch: tap to raise the sight, tap to lower it
 
 // Is the PRIMARY pointer a finger? A touchscreen laptop reports maxTouchPoints > 0 but `pointer: fine`, and it wants
@@ -86,6 +87,7 @@ export class TouchControls {
   constructor(input) {
     this.input = input;
     this.roles = new Map();        // pointerId -> 'move' | 'look' | 'fire' | 'btn:<name>'
+    this.aimAt = new Map();        // pointerId -> last position, for each finger that aims (look and fire at once)
     this.look = { id: null, x: 0, y: 0 };
     this.move = { id: null, ox: 0, oy: 0 };
     this.buttons = [];             // { name, el, ux, uy, ur, top, cx, cy, r }
@@ -135,6 +137,7 @@ export class TouchControls {
     window.removeEventListener('pointermove', this._onMove, true);
     window.removeEventListener('pointerup', this._onUp, true);
     window.removeEventListener('pointercancel', this._onUp, true);
+    for (const n of GESTURES) window.removeEventListener(n, this._onGesture, true);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('orientationchange', this._onOrient);
     visualViewport?.removeEventListener?.('resize', this._onResize);
@@ -153,6 +156,14 @@ export class TouchControls {
     window.addEventListener('pointermove', this._onMove, true);
     window.addEventListener('pointerup', this._onUp, true);
     window.addEventListener('pointercancel', this._onUp, true);
+    // In a live match a finger on the game view belongs to the game: no long-press loupe, selection, callout or pinch
+    // zoom, any of which would cancel the other fingers. Real HTML buttons (map list, briefcase) keep their taps.
+    this._onGesture = (e) => {
+      if (!this.enabled || !e.cancelable) return;
+      const t = e.target;
+      if (e.type.startsWith('gesture') || t?.tagName === 'CANVAS' || t?.closest?.('.iw-touch')) e.preventDefault();
+    };
+    for (const n of GESTURES) window.addEventListener(n, this._onGesture, { passive: false, capture: true });
     window.addEventListener('resize', this._onResize);
     window.addEventListener('orientationchange', this._onOrient);
     visualViewport?.addEventListener?.('resize', this._onResize);
@@ -211,7 +222,7 @@ export class TouchControls {
       if (this._taken(role)) { e.preventDefault(); return; }   // a second finger on a live control is inert
       this.roles.set(e.pointerId, role);
       b.el.classList.add('is-down');
-      if (b.name === 'fire') { this.look.id = e.pointerId; this.look.x = e.clientX; this.look.y = e.clientY; }
+      if (b.name === 'fire') { this.look.id = e.pointerId; this.aimAt.set(e.pointerId, [e.clientX, e.clientY]); }
       this._press(b.name);
       e.preventDefault();                                        // also suppresses the synthesized mouse events
       return;
@@ -227,7 +238,7 @@ export class TouchControls {
     } else if (this.look.id === null) {
       this.roles.set(e.pointerId, 'look');
       this.look.id = e.pointerId;
-      this.look.x = e.clientX; this.look.y = e.clientY;
+      this.aimAt.set(e.pointerId, [e.clientX, e.clientY]);
     } else { e.preventDefault(); return; }                       // an axis is already owned: this finger is inert
     e.preventDefault();
   }
@@ -238,9 +249,11 @@ export class TouchControls {
     if (role === 'look' || role === 'fire') {
       // Raw pixels into the field the camera and both map cursors read. The camera applies the touch gain itself
       // (see player.js), which keeps the map cursors' existing screen-normalized feel intact.
-      this.input.mouse.dx += e.clientX - this.look.x;
-      this.input.mouse.dy += e.clientY - this.look.y;
-      this.look.x = e.clientX; this.look.y = e.clientY;
+      // Each aiming finger keeps its own last position: holding fire while another thumb aims must not jump.
+      const p = this.aimAt.get(e.pointerId); if (!p) return;
+      this.input.mouse.dx += e.clientX - p[0];
+      this.input.mouse.dy += e.clientY - p[1];
+      p[0] = e.clientX; p[1] = e.clientY;
       return;
     }
     if (role === 'move') {
@@ -262,6 +275,7 @@ export class TouchControls {
     const role = this.roles.get(e.pointerId);
     if (role === undefined) return;
     this.roles.delete(e.pointerId);
+    this.aimAt.delete(e.pointerId);
     if (role === 'move') {
       this.move.id = null;
       this.input.touch.mx = 0; this.input.touch.mz = 0;
@@ -303,6 +317,7 @@ export class TouchControls {
   releaseAll() {
     for (const b of this.buttons) b.el.classList.remove('is-down');
     this.roles.clear();
+    this.aimAt.clear();
     this.move.id = null; this.look.id = null;
     this.input.touch.mx = 0; this.input.touch.mz = 0;
     this.input.touch.fingers = 0;
