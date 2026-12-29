@@ -489,6 +489,10 @@ OVERTIME|Prórroga
 OVERTIME!|¡Prórroga!
 VICTORY!|¡Victoria!
 DEFEAT|Derrota
+MATCH SUMMARY|Resumen de la partida
+VICTORY|Victoria
+Squad|Equipo
+Level|Nivel
 IT GOT AWAY|Se escapó
 YOUR MEDALS|Tus medallas
 COUNT TO ZERO|Cuenta a cero

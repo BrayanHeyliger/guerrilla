@@ -1304,13 +1304,11 @@ class Game {
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
       boss: { name: bo.name, defeated: won, time: bo.time, hpLeft: bo.maxHp ? bo.hp / bo.maxHp : 0, phase: bo.phase, maxHp: bo.maxHp },
-      players: m.actors.map((a) => ({ name: a.name, team: 0, weapon: a.weaponId, turf: Math.round(a.stats.turf), damage: Math.round(a.stats.bossDmg || 0), weakHits: a.stats.weakHits || 0, splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot })),
+      players: m.actors.map((a) => ({ name: a.name, team: 0, weapon: a.weaponId, turf: Math.round(a.stats.turf), damage: Math.round(a.stats.bossDmg || 0), weakHits: a.stats.weakHits || 0, splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 } })),
       xp: { gained, levelBefore: before.level, levelAfter: p.level, xpBefore: before.xp, xpAfter: p.xp, xpToNextBefore: before.toNext, xpToNextAfter: PROGRESSION.xpForLevel(p.level) },
       mapName: this.mapDef.name,
     };
-    // the squad's top four (by damage) on the podium
-    const top = [...m.actors].sort((a1, a2) => (a2.stats.bossDmg || 0) - (a1.stats.bossDmg || 0)).slice(0, 4);
-    this.showcase.showResults(0, won, G.teamColors[0], top.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
+    this.showcase.hide();   // the results screen is a picture with the surfers on cards: no 3D podium behind it
     if (G.netm) data.online = true;
     this.menus?.showResults(data);
     this.menus?.show('results');
@@ -1361,15 +1359,13 @@ class Game {
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
-      players: m.actors.map((a) => ({ name: a.name, team: a.team, weapon: a.weaponId, turf: Math.round(a.stats.turf), splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot, ...(zr ? { zoneTurf: Math.round(a.stats.zoneTurf || 0) } : {}) })),
+      players: m.actors.map((a) => ({ name: a.name, team: a.team, weapon: a.weaponId, turf: Math.round(a.stats.turf), splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, ...(zr ? { zoneTurf: Math.round(a.stats.zoneTurf || 0) } : {}) })),
       xp: { gained, levelBefore: before.level, levelAfter: p.level, xpBefore: before.xp, xpAfter: p.xp, xpToNextBefore: before.toNext, xpToNextAfter: PROGRESSION.xpForLevel(p.level), ...(xpParts ? { parts: xpParts } : {}) },
       mapName: this.mapDef.name,
       ...(zr ? { mode: 'zones', zones: zr } : {}),
       ...(m.mode === 'tide' ? { mode: 'tide' } : {}),
     };
-    // your team on the podium
-    const team = m.actors.filter((a) => a.team === myTeam);
-    this.showcase.showResults(myTeam, won, G.teamColors[myTeam], team.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
+    this.showcase.hide();
     if (G.netm) data.online = true;   // the results screen builds its online variant (back-to-room countdown) from this
     this.menus?.showResults(data);
     this.menus?.show('results');
@@ -1572,7 +1568,7 @@ class Game {
     // tablet test page: ?no3d draws nothing 3D while a menu is up (finds whether the menu scene is what crashes a GPU)
     const no3d = NO3D && G.mode !== 'match';
     if (!this._skipRender && !no3d) {
-      if (!setUp) this.R.render();
+      if (!setUp && this.menus?.current !== 'results') this.R.render();   // the results picture covers the world
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
     }
