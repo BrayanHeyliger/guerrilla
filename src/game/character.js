@@ -24,7 +24,7 @@ import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
-  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo,
+  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo, STANCE,
   jetSplashGeo,
 } from './character-geo.js';
 import {
@@ -186,7 +186,7 @@ function withRim(m, u, k) {
 
 // rig constants (read from the rig so modelling tweaks flow through)
 const ANKLE_H = REST.footL.y;            // ankle height above the sole
-const HIPW = Math.abs(REST.footL.x) + 0.008;
+const HIPW = Math.abs(REST.footL.x) + 0.008 + STANCE;
 const BALL_Z = 0.11, HEEL_Z = 0.065;     // toe-roll / heel-roll pivots relative to the ankle projection
 const HEAD_CTR = new THREE.Vector3(0, 0.164, 0.014); // head-bone-relative head centre
 
