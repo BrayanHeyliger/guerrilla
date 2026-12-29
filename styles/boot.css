@@ -1,0 +1,26 @@
+/* Loading screen (src/ui/loading.js), drawn on a 1344×756 picture. */
+.bt { position: absolute; inset: 0; overflow: hidden; background: #0f2344; color: #fff; line-height: 1.2;
+  --x: calc(100vw / 1344); --y: calc(100vh / 756); --s: min(var(--x), var(--y)); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --l: calc(var(--sl) + max(14px, 70 * var(--x))); font-family: 'Rubik', system-ui, sans-serif; }
+.bt img { display: block; -webkit-user-drag: none; }
+.bt-art { position: absolute; top: 0; bottom: 0; right: 0; left: calc(580 * var(--x)); }
+.bt-art img { width: 100%; height: 100%; object-fit: cover; object-position: 40% 55%; }
+.bt-panel, .bt-edge { position: absolute; top: 0; bottom: 0; left: 0; width: calc(770 * var(--x)); }
+.bt-panel { background: repeating-radial-gradient(circle at 42% 46%, transparent 0 46px, rgba(120, 190, 230, .09) 46px 48px), linear-gradient(160deg, #15325a, #0c1e3c 60%, #112b4c); clip-path: polygon(0 0, 100% 0, calc(100% - 192 * var(--x)) 100%, 0 100%); }
+.bt-edge { background: #ff5d68; left: 0; width: calc(784 * var(--x)); clip-path: polygon(calc(770 * var(--x) - 2px) 0, 100% 0, calc(592 * var(--x)) 100%, calc(578 * var(--x) - 2px) 100%); }
+.bt-edge::after { content: ''; position: absolute; inset: 0; background: #5fe3ff; clip-path: polygon(calc(770 * var(--x) - 2px) 0, calc(775 * var(--x)) 0, calc(583 * var(--x)) 100%, calc(578 * var(--x) - 2px) 100%); }
+.bt-pill { position: absolute; left: var(--l); top: max(10px, calc(56 * var(--y))); padding: max(4px, calc(9 * var(--y))) max(12px, calc(18 * var(--x))); border-radius: 99px; border: 1.5px solid #5fe3ff; box-shadow: 2px 2px 0 #ff5d68; background: rgba(10, 26, 50, .85); font-weight: 800; font-size: max(11px, calc(19 * var(--s))); white-space: nowrap; }
+.bt-brand { position: absolute; left: var(--l); width: calc(530 * var(--x)); top: 16%; height: 54%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(10 * var(--y)); }
+.bt-brand img { width: 100%; max-height: 80%; object-fit: contain; animation: bt-bob 3.6s ease-in-out infinite; }
+.bt-brand b { font-style: normal; font-weight: 800; font-size: max(14px, calc(30 * var(--s))); color: #fff4e2; text-shadow: 0 2px 4px rgba(0, 0, 0, .5); white-space: nowrap; }
+.bt-load { position: absolute; left: var(--l); width: calc(505 * var(--x)); bottom: calc(var(--sb) + max(16px, 36 * var(--y))); }
+.bt-row { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: max(14px, calc(30 * var(--s))); margin-bottom: max(6px, calc(12 * var(--y))); }
+.bt-pct { font-variant-numeric: tabular-nums; }
+.bt-bar { position: relative; height: max(14px, calc(34 * var(--y))); }
+.bt-track { position: absolute; inset: 0; border-radius: 99px; background: #0a1830; border: 2px solid #3fb8d8; overflow: hidden; }
+.bt-fill { position: absolute; left: 0; top: 2px; bottom: 2px; width: 0; border-radius: 99px; background: linear-gradient(90deg, transparent calc(100% - max(30px, 70 * var(--x))), #ff5d68 calc(100% - max(30px, 70 * var(--x)))), linear-gradient(180deg, #7ff3f0, #22c3d8); box-shadow: 0 0 10px rgba(95, 227, 255, .6); }
+.bt-buoy { position: absolute; top: 50%; left: 0; width: max(22px, calc(52 * var(--y))); height: max(22px, calc(52 * var(--y))); translate: -50% -50%; border-radius: 50%; background: conic-gradient(from -20deg, #ff5d68 0 40deg, #fff 40deg 90deg, #ff5d68 90deg 130deg, #fff 130deg 180deg, #ff5d68 180deg 220deg, #fff 220deg 270deg, #ff5d68 270deg 310deg, #fff 310deg); -webkit-mask: radial-gradient(circle, transparent 0 24%, #000 26%); mask: radial-gradient(circle, transparent 0 24%, #000 26%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); }
+.bt-tip { position: absolute; left: calc(708 * var(--x)); right: calc(var(--sr) + max(8px, 66 * var(--x))); bottom: calc(var(--sb) + max(10px, 36 * var(--y))); padding: max(7px, calc(14 * var(--y))) max(10px, calc(20 * var(--x))); border-radius: max(10px, calc(14 * var(--s))); background: rgba(12, 30, 56, .92); border: 1.5px solid #3fb8d8; font-size: max(11px, calc(19 * var(--s))); font-weight: 500; }
+.bt-tip b { font-style: normal; font-weight: 800; }
+@keyframes bt-bob { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .bt-brand img { animation: none; } }

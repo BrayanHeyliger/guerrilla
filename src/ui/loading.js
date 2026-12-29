@@ -1,15 +1,31 @@
-// Loading screen: the sunset cover (our surfers on the beach) with a real progress bar (styles/water.css, .wr-load).
+// Loading screen, after Brayan's picture: navy panel with the logo and a water bar with a lifebuoy that follows the real
+// loading progress; on the right our own surfers in front of the sand castle, and one tip (styles/boot.css).
 // ?introp=0..1 pins the progress (screenshots).
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const PIN = Q.has('introp') ? Math.max(0, Math.min(1, +Q.get('introp'))) : null;
+const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
+const T = (en, es) => (ES ? es : en);
+const TIP_LIST = [
+  ['Take the giant sand castle and use the piers to get behind the other team!', '¡Toma el castillo de arena gigante y usa los muelles para flanquear al equipo rival!'],
+  ['Ride your own water to move faster and refill your tank.', 'Deslízate por tu agua para ir más rápido y recargar el tanque.'],
+  ['In Soak War, the team that covers more ground wins.', 'En Guerra de agua gana el equipo que moje más suelo.'],
+  ['In Zone Control the zone moves: keep up with it.', 'En Control de zona la zona se mueve: no la pierdas.'],
+];
 
 export function installLoading(Menus, { h }) {
   Object.assign(Menus.prototype, {
     _scr_loading() {
-      const fill = h('i', { class: 'wr-load__fill' });
-      const bar = h('div', { class: 'wr-load__bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': this._loading.label }, fill);
-      const img = h('img', { class: 'wr-load__img', src: 'assets/brand/cover-sunset.jpg', alt: 'WATER RUMBLE', width: '2000', height: '924', draggable: 'false' });
-      const el = h('div', { class: 'iw-screen wr-load' }, h('div', { class: 'wr-load__frame' }, img, bar));
+      const fill = h('i', { class: 'bt-fill' }), buoy = h('i', { class: 'bt-buoy' });
+      const pct = h('span', { class: 'bt-pct', translate: 'no' }, '0%');
+      const bar = h('div', { class: 'bt-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': this._loading.label }, h('span', { class: 'bt-track' }, fill), buoy);
+      const tip = TIP_LIST[Math.floor(Math.random() * TIP_LIST.length)];
+      const el = h('div', { class: 'iw-screen bt' },
+        h('div', { class: 'bt-art' }, h('img', { src: 'assets/brand/boot-art.webp', alt: '', draggable: 'false' })),
+        h('i', { class: 'bt-panel' }), h('i', { class: 'bt-edge' }),
+        h('div', { class: 'bt-pill' }, T('GETTING THE GAME READY', 'PREPARANDO EL JUEGO')),
+        h('div', { class: 'bt-brand' }, h('img', { src: 'assets/menu/logo.webp', alt: 'Water Rumble', draggable: 'false' }), h('b', null, T('SOAK WAR', 'GUERRA DE AGUA'))),
+        h('div', { class: 'bt-load' }, h('div', { class: 'bt-row' }, h('span', null, T('LOADING…', 'CARGANDO…')), pct), bar),
+        h('div', { class: 'bt-tip' }, h('b', null, T('TIP:', 'CONSEJO:')), ' ', T(...tip)));
       let last = -1;
       return {
         el, noCursor: true,
@@ -18,7 +34,9 @@ export function installLoading(Menus, { h }) {
           const pr = Math.round((PIN ?? this._loading.shown) * 100);
           if (pr === last) return;
           last = pr;
-          fill.style.transform = `scaleX(${pr / 100})`;
+          fill.style.width = `${pr}%`;
+          buoy.style.left = `${pr}%`;
+          pct.textContent = `${pr}%`;
           bar.setAttribute('aria-valuenow', String(pr));
         },
       };
