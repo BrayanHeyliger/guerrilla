@@ -1739,7 +1739,7 @@ const _hair = new Map();
 // ---- reference proportions -----------------------------------------------------------------------
 // The body is fitted to the approved model sheet: narrower shoulders, chest, waist and hips, arms set closer at the
 // shoulder, slimmer forearms and shorts, legs a touch wider apart. Head and neck are left as they are.
-export const STANCE = 0.014;
+export const STANCE = 0.022;
 const _lin = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
 const armDx = (y) => (y > 0.736 ? _lin(y, 0.736, -0.022, 0.946, -0.036) : _lin(y, 0.542, 0.012, 0.736, -0.022));
 const legDx = (y) => _lin(y, 0.1, STANCE, 0.6, 0);
@@ -1785,6 +1785,14 @@ function refFit(geo, cloth) {
     }
     // the shorts sit lower, like the model's: waist and crotch come down a little
     if (cloth) v.y -= 0.028 * sstep(0.38, 0.47, p.y) * (1 - sstep(0.57, 0.68, p.y)) * (1 - sstep(0.13, 0.17, Math.abs(p.x)));
+    // the top of the leg always sits under the shorts: draw it well in, so it can't poke through in any pose
+    if (!cloth && p.y > 0.48 && p.y < 0.72 && Math.abs(p.x) < 0.17) {
+      const b0 = BONE_NAMES[SI.getComponent(i, 0)];
+      if (b0 === 'hips' || b0.startsWith('thigh')) {
+        const k = 0.34 * sstep(0.48, 0.55, p.y), ax = Math.sign(p.x) * Math.abs(narrow(REST_BODY.thighL.x, 0.62));
+        v.x += (ax - v.x) * k; v.z += (REST_BODY.thighL.z - v.z) * k;
+      }
+    }
     P.setXYZ(i, v.x, v.y, v.z);
   }
   P.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
