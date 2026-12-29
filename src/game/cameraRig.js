@@ -51,8 +51,8 @@ export class CameraRig {
     this.yaw = 0; this.pitch = -0.1;
     this.pivot = new THREE.Vector3();
     this.pivotY = 0;
-    this.dist = 3.5;
-    this.curDist = 3.5;
+    this.dist = 3.7;
+    this.curDist = 3.7;
     this.fovKick = 0;
     this.trauma = 0;
     this.shakeScale = 1;
@@ -69,12 +69,12 @@ export class CameraRig {
     this.kick = 0;                // visual recoil pitch (radians)
     // follow springs
     this.sx = new Spring(); this.sy = new Spring(); this.sz = new Spring();
-    this.boom = new Spring(3.5);
+    this.boom = new Spring(3.7);
     this.hgt = new Spring(1.65);
     this.dipS = { x: 0, v: 0 };  // landing dip (lightly under-damped, sub-stepped)
     this.side = new Spring(0);    // strafe look-ahead (metres along camera right)
     this.lensLift = new Spring(0); // eased clearance over surfaces just under the lens
-    this.wantDist = 3.5;
+    this.wantDist = 3.7;
     this._lastTY = null;
     this._landSeen = 99;
     this._sjWasFlight = false; this._sjLandT = 99;
