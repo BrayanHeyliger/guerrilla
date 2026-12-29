@@ -49,5 +49,7 @@
 /* short phones (375 pt high): keep the footer buttons clear of the bottom edge */
 @media (max-height: 380px) { .iw-ui .iw-screen.iw-locker .iw-locker__body { top: 66px; bottom: 9px; height: auto; } }
 
-/* head cards: the face sits a little lower, so the hat or hood is not hidden behind the price */
-.iw-locker .iw-ltile--head.has-pic .iw-ltile__art canvas { transform: translateY(18%) scale(1.08); }
+/* head cards: the price takes the name's place at the bottom (the name shows under the grid), so the hat or hood is seen */
+.iw-locker .iw-ltile--head.is-locked .wr-price { top: auto; bottom: 2px; }
+.iw-locker .iw-ltile--head.is-locked .iw-ltile__name { visibility: hidden; }
+.iw-locker .iw-ltile--head.has-pic .iw-ltile__art canvas { transform: translateY(6%); }
