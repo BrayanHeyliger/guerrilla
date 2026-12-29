@@ -1739,7 +1739,7 @@ const _hair = new Map();
 // ---- reference proportions -----------------------------------------------------------------------
 // The body is fitted to the approved model sheet: narrower shoulders, chest, waist and hips, arms set closer at the
 // shoulder, slimmer forearms and shorts, legs a touch wider apart. Head and neck are left as they are.
-export const STANCE = 0.022;
+export const STANCE = 0;
 const _lin = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
 const armDx = (y) => (y > 0.736 ? _lin(y, 0.736, -0.022, 0.946, -0.036) : _lin(y, 0.542, 0.012, 0.736, -0.022));
 const legDx = (y) => _lin(y, 0.1, STANCE, 0.6, 0);
@@ -1767,7 +1767,7 @@ function refPoint(bone, p, out, cloth) {
     _rq.copy(A).addScaledVector(d, t);
     out.sub(_rq).multiplyScalar(r).add(_rq);
   }
-  if (part === 'foot') out.x = sx * Math.abs(REST_BODY['foot' + side].x) + (p.x - sx * Math.abs(REST_BODY['foot' + side].x)) * 1.14;
+  if (part === 'foot') out.x = sx * Math.abs(REST_BODY['foot' + side].x) + (p.x - sx * Math.abs(REST_BODY['foot' + side].x)) * 1.08;
   if (arm) { out.x += sx * armDx(p.y); out.y += shoulderDy(p.x, p.y); } else out.x += sx * legDx(p.y);
   return out;
 }

@@ -383,7 +383,7 @@ HOLD.blade = {
   lobby: { p: [-0.2, 0.98, 0.02], r: [-2.35, 0.25, 0.3] }, lobbyTwo: 0,
 };
 const LEG_W = 0.66, TOE_W = 0.3;
-const STANCE_IDLE =[HIPW + 0.012, 0.014, 0.19, -HIPW - 0.008, -0.01, -0.2];   // ready stance: a bit wide, toes out, left foot a touch ahead
+const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
 // back-out · forward-in · toes out
@@ -1654,7 +1654,12 @@ export class Character {
         const q = 3 - o; SV[q] *= 0.3; SV[q + 1] *= 0.3; SV[q + 2] *= 0.3;
       }
     } else if (this.moving || this.wAim > 0.2 || dance) { for (let i = 0; i < 6; i++) SV[i] = 0; this.shufT = Math.max(this.shufT, 3); }
-    for (let i = 0; i < 6; i++) st[i] = damp(st[i], lerp(STANCE_IDLE[i] + SV[i], lerp(A[i], STANCE_LOCK[i], lk), Math.max(aimSt, lk)), lk > 0.5 ? 16 : 9, dt);
+    // aim / roll stances keep their shape, a little closer together; idle re-plants stay small
+    for (let i = 0; i < 6; i++) {
+      const lat = i === 0 || i === 3, turn = i === 2 || i === 5;
+      const aimT = lat ? Math.sign(A[i]) * Math.max(HIPW - 0.004, Math.abs(A[i]) * 0.78) : turn ? A[i] * 0.6 : A[i];
+      st[i] = damp(st[i], lerp(STANCE_IDLE[i] + SV[i] * 0.35, lerp(aimT, STANCE_LOCK[i], lk), Math.max(aimSt, lk)), lk > 0.5 ? 16 : 9, dt);
+    }
     this.idleT = idleNow ? this.idleT + dt : 0;
     if (this.fidget >= 0) { this.fidgetT += dt; if (this.fidgetT > FIDGET_LEN[this.fidget] || !idleNow) { this.fidget = -1; this.nextFidget = 4 + this.rng() * 5; this.idleT = Math.min(this.idleT, 1.5); } }
     else if (idleNow && this.idleT > this.nextFidget) { this._startFidget(); }
@@ -1741,7 +1746,7 @@ export class Character {
     const stHalf = (this.duty / this.cad) * 0.5;
     const yawP = this.yaw + this.yawRate * Math.min(tRem, 0.25) * 0.8;
     const hy = yawP + this.hipTwist;
-    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * (this.toonOn ? LEG_W : 1) * 0.85, 0.03, this.runW) * f.side;
+    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * (this.toonOn ? LEG_W : 1) * 0.76, 0.03, this.runW) * f.side;
     const c = Math.cos(hy), sn = Math.sin(hy);
     const ta = Math.min(tRem, 0.15), ax = this.tread ? 0 : clamp(this.ra.x, -40, 40), az = this.tread ? 0 : clamp(this.ra.z, -40, 40);
     const px = R.x + this.gvx * tRem + 0.5 * ax * ta * ta, pz = R.z + this.gvz * tRem + 0.5 * az * ta * ta;
@@ -3457,51 +3462,27 @@ export class Character {
     D[MCURVE] = Math.max(D[MCURVE], 0.8); D[EARS] = 0.15 + 0.2 * Math.abs(yaw);
   }
 
-  // Locker: relaxed hand-on-hip weight shifts, looking at the camera (the viewer), a head tilt now and then
-  _dLocker(D, t) {
+  // Menus, locker and lobby: the model sheet's stance. Standing straight, arms down at the sides, legs apart,
+  // facing the viewer; only a small weight shift and a head tilt now and then.
+  _dStand(D, t) {
     const H = this.hold;
-    const w = Math.sin(t * TAU / 6.5), br = 0, cyc = t % 9;   // breathing: _breathe
-    setE(D, FOOTL, 0.12, ANKLE_H, 0.02); setE(D, FOOTR, -0.115, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.26; D[FOOTRR + 1] = -0.24;
-    if (w > 0) { D[FOOTRR] = 0.22 * w; D[FOOTR + 2] += 0.02 * w; } else { D[FOOTLR] = -0.22 * w; D[FOOTL + 2] -= 0.02 * w; }
-    D[HIPS_P] = 0.03 * w; D[HIPS_P + 1] = -0.035 - 0.012 * Math.abs(w); D[HIPS + 2] = 0.075 * w; D[HIPS + 1] = 0.05 * w;
-    D[SPINE + 2] = -0.045 * w; D[CHEST + 2] = -0.03 * w; D[CHEST] = -0.03 - 0.02 * br; D[CLAVL + 2] = 0.02 * br; D[CLAVR + 2] = -0.02 * br;
-    const tilt = win(cyc, 3.2, 3.6, 4.6, 5.1), look = win(cyc, 6.2, 6.6, 7.2, 7.7);
-    D[HEAD + 2] = -0.04 * w - 0.14 * tilt; D[HEAD] = -0.04 + 0.02 * br; D[HEAD + 1] = 0.25 * look;
-    D[LOOKX] = 0.28 * look; D[LOOKY] = 0.05;
-    // free hand on the hip, the weapon hand relaxed at the side
-    D[LTW] = 1; setE(D, LTGT, 0.17, 0.745, -0.005); D[IKL] = 0;
-    D[UARML + 2] = 0.9; D[FARML] = -1.6; D[HANDL] = 0.3; D[HANDL + 2] = 0.6; D[POLEL] = 1; D[POLEL + 1] = 0.1; D[POLEL + 2] = -0.35;
-    setAnc(D, H.carry); D[ANC + 1] += 0.005 * br;
-    if (H.twoCarry) { D[IKL] = 0; lerpE(D, ANC, -0.19, 0.74, 0.12, 1); }
-    D[MCURVE] = 0.95; D[MTILT] = 0.12 * tilt; D[BROWY] = 0.2 * tilt; D[EYE] = 0.95; D[HANDPL] = 1.4; D[EARS] = 0.3 + 0.3 * tilt;
+    const w = Math.sin(t * TAU / 7), cyc = t % 9;                 // breathing: _breathe
+    const x = 0.096;
+    setE(D, FOOTL, x, ANKLE_H, 0.01); setE(D, FOOTR, -x, ANKLE_H, 0.01); D[FOOTLR + 1] = 0.1; D[FOOTRR + 1] = -0.1;
+    D[HIPS_P] = 0.008 * w; D[HIPS_P + 1] = -0.004; D[HIPS + 2] = -0.012 * w; D[SPINE + 2] = 0.008 * w;
+    const tilt = win(cyc, 3.4, 3.8, 4.8, 5.3), look = win(cyc, 6.4, 6.8, 7.4, 7.9);
+    D[HEAD + 2] = -0.08 * tilt; D[HEAD + 1] = 0.22 * look; D[LOOKX] = 0.25 * look; D[LOOKY] = 0.03;
+    setAnc(D, H.carry);
+    D[IKR] = 0; D[IKL] = 0; D[LTW] = 0;                           // free arms: both just hang
+    D[UARML] = 0; D[UARML + 2] = -0.085; D[FARML] = -0.1;
+    D[UARMR] = 0; D[UARMR + 2] = 0.085; D[FARMR] = -0.1;
+    if (this.weaponKind === 'brolly') D[FARMR] = -1.2;              // the long umbrella stays off the ground
+    D[MCURVE] = 0.8; D[MTILT] = 0.1 * tilt; D[EYE] = 0.95; D[HANDPL] = 1.4; D[EARS] = 0.3 + 0.3 * tilt;
   }
 
-  // Loadout / lobby: confident weapon-presenting stance with breathing and a periodic flourish
-  _dLobby(D, t) {
-    const H = this.hold;
-    const br = 0;   // breathing: _breathe
-    const cyc = t % 7;
-    const fl = win(cyc, 4.6, 4.9, 5.6, 6.1);
-    setE(D, FOOTL, 0.15, ANKLE_H, 0.02); setE(D, FOOTR, -0.15, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.3; D[FOOTRR + 1] = -0.28;
-    D[HIPS_P + 1] = -0.05 - 0.004 * br; D[HIPS_P] = 0.012; D[HIPS + 2] = -0.05; D[HIPS + 1] = 0.08;
-    D[SPINE + 1] = -0.05; D[SPINE + 2] = 0.03; D[CHEST] = -0.1 - 0.015 * br; D[CHEST + 1] = -0.08;
-    D[HEAD] = -0.1; D[HEAD + 2] = -0.1; D[HEAD + 1] = 0.12; D[NECK + 1] = 0.05;
-    setAnc(D, H.lobby);
-    D[ANC + 1] += 0.006 * br;
-    D[POLER] = -0.9; D[POLER + 1] = -0.4; D[POLER + 2] = -0.1;
-    if (H.lobbyTwo) { D[IKL] = 1; D[LTW] = 0; D[CHEST + 1] = 0.05; }
-    else {
-      D[LTW] = 1; setE(D, LTGT, 0.17, 0.745, -0.005); D[IKL] = 0;
-      D[UARML + 2] = 0.9; D[FARML] = -1.6; D[HANDL] = 0.3; D[HANDL + 2] = 0.6;
-      D[POLEL] = 1; D[POLEL + 1] = 0.1; D[POLEL + 2] = -0.35;
-    }
-    // flourish: a quick re-grip / twirl and a proud chin-up
-    if (this.animKind === 'shooter' || this.animKind === 'blaster') { D[SPIN] = wrapA(TAU * ease((cyc - 4.8) / 0.55)) * (cyc > 4.8 && cyc < 5.5 ? 1 : 0); D[ANC + 1] += 0.05 * fl; }
-    else D[ANCR] -= 0.2 * fl;
-    D[HEAD] -= 0.08 * fl; D[HIPS_P + 1] -= 0.015 * fl;
-    D[MCURVE] = 1; D[MTILT] = 0.22; D[BROW] = -0.25; D[EYE] = 0.92; D[LOOKX] = -0.12; D[LOOKY] = 0.04;
-    D[MOPEN] = 0.2 * fl; D[HANDPL] = H.lobbyTwo ? 0 : 1.5; D[EARS] = 0.45 + 0.4 * fl;
-  }
+  _dLocker(D, t) { this._dStand(D, t); }
+
+  _dLobby(D, t) { this._dStand(D, t); }
 
   // ---------------------------------------------------------------------------------------------
   // Pose application: kid transform → pelvis reach → torso FK → head → leg IK → arm IK → face → hair → tank
