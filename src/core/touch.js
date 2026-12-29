@@ -88,8 +88,7 @@ export class TouchControls {
     this.input = input;
     this.roles = new Map();        // pointerId -> 'move' | 'look' | 'fire' | 'btn:<name>'
     this.aimAt = new Map();        // pointerId -> last position, for each finger that aims (look and fire at once)
-    this.look = { id: null, x: 0, y: 0 };
-    this.move = { id: null, ox: 0, oy: 0 };
+        this.move = { id: null, ox: 0, oy: 0 };
     this.buttons = [];             // { name, el, ux, uy, ur, top, cx, cy, r }
     this.u = TOUCH.minStep;
     this.stickR = 1;
@@ -215,42 +214,48 @@ export class TouchControls {
     // A primary touch means no other finger is on the glass: anything still held lost its pointerup (iOS can swallow
     // it), and would leave the new finger inert. Drop it.
     if (e.isPrimary && this.roles.size) this.releaseAll();
-    const b = this._btnAt(e.clientX, e.clientY);
+    const x = e.clientX, y = e.clientY;
+    const b = this._btnAt(x, y);
     if (b) {
-      // The fire button is also a look origin: touch it and drag, and you fire while aiming with the same thumb.
       const role = b.name === 'fire' ? 'fire' : 'btn:' + b.name;
-      if (this._taken(role)) { e.preventDefault(); return; }   // a second finger on a live control is inert
+      // a control still marked as held by another finger lost its release somewhere: the new finger takes it over
+      for (const [id, r] of this.roles) if (r === role) this._drop(id);
       this.roles.set(e.pointerId, role);
       b.el.classList.add('is-down');
-      if (b.name === 'fire') { this.look.id = e.pointerId; this.aimAt.set(e.pointerId, [e.clientX, e.clientY]); }
+      // every button of the right-thumb cluster also turns the camera when the finger drags from it (fire at once,
+      // the others after a small drift so a plain tap never nudges the view)
+      if (!b.top) this.aimAt.set(e.pointerId, [x, y, b.name === 'fire']);
       this._press(b.name);
       e.preventDefault();                                        // also suppresses the synthesized mouse events
       return;
     }
-    const inLeft = e.clientX < innerWidth * MOVE_ZONE && e.clientY > innerHeight * TOUCH.topGuard;
-    if (inLeft) {
-      if (this.move.id !== null) this.roles.delete(this.move.id);   // the newest thumb on the left takes the stick
+    const inLeft = x < innerWidth * MOVE_ZONE && y > innerHeight * TOUCH.topGuard;
+    // The left thumb walks. With the stick already held, only a touch right by it replaces it (a lost release); any
+    // other finger, anywhere on the screen, turns the camera.
+    const nearStick = this.move.id !== null && Math.hypot(x - this.move.ox, y - this.move.oy) < this.stickR * 2.2;
+    if (inLeft && (this.move.id === null || nearStick)) {
+      if (this.move.id !== null) this.roles.delete(this.move.id);
       this.input.touch.mx = 0; this.input.touch.mz = 0;
       this.roles.set(e.pointerId, 'move');
       this.move.id = e.pointerId;
-      this.move.ox = e.clientX; this.move.oy = e.clientY;
-      this._showStick(e.clientX, e.clientY, e.clientX, e.clientY);
-    } else if (this.look.id === null) {
-      this.roles.set(e.pointerId, 'look');
-      this.look.id = e.pointerId;
-      this.aimAt.set(e.pointerId, [e.clientX, e.clientY]);
-    } else { e.preventDefault(); return; }                       // an axis is already owned: this finger is inert
+      this.move.ox = x; this.move.oy = y;
+      this._showStick(x, y, x, y);
+    } else {
+      this.roles.set(e.pointerId, 'look');                       // several fingers may aim: none can lock the others out
+      this.aimAt.set(e.pointerId, [x, y, true]);
+    }
     e.preventDefault();
   }
 
   _move(e) {
     const role = this.roles.get(e.pointerId);
     if (role === undefined) return;
-    if (role === 'look' || role === 'fire') {
+    if (role !== 'move') {
       // Raw pixels into the field the camera and both map cursors read. The camera applies the touch gain itself
       // (see player.js), which keeps the map cursors' existing screen-normalized feel intact.
       // Each aiming finger keeps its own last position: holding fire while another thumb aims must not jump.
       const p = this.aimAt.get(e.pointerId); if (!p) return;
+      if (!p[2]) { if (Math.hypot(e.clientX - p[0], e.clientY - p[1]) < 10) return; p[2] = true; p[0] = e.clientX; p[1] = e.clientY; }
       this.input.mouse.dx += e.clientX - p[0];
       this.input.mouse.dy += e.clientY - p[1];
       p[0] = e.clientX; p[1] = e.clientY;
@@ -271,22 +276,21 @@ export class TouchControls {
     }
   }
 
-  _up(e) {
-    const role = this.roles.get(e.pointerId);
+  _up(e) { this._drop(e.pointerId); }
+
+  _drop(pointerId) {
+    const role = this.roles.get(pointerId);
     if (role === undefined) return;
-    this.roles.delete(e.pointerId);
-    this.aimAt.delete(e.pointerId);
+    this.roles.delete(pointerId);
+    this.aimAt.delete(pointerId);
     if (role === 'move') {
       this.move.id = null;
       this.input.touch.mx = 0; this.input.touch.mz = 0;
       this._hideStick();
-    } else if (role === 'look' || role === 'fire') {
-      if (this.look.id === e.pointerId) this.look.id = null;
-      if (role === 'fire') this.input.touchUp('fire');           // pointercancel lands here too, and is a release
-      for (const b of this.buttons) if (b.name === 'fire') b.el.classList.remove('is-down');
-    } else if (role.startsWith('btn:')) {
-      const name = role.slice(4);
-      if (!NOT_LEVEL.has(name)) this.input.touchUp(name);   // a latch/one-shot is set on press and only press changes it
+    } else if (role === 'fire' || role.startsWith('btn:')) {
+      const name = role === 'fire' ? 'fire' : role.slice(4);
+      // a latch/one-shot is set on press and only a press changes it (pointercancel lands here too, and is a release)
+      if (!NOT_LEVEL.has(name)) this.input.touchUp(name);
       for (const b of this.buttons) if (b.name === name) b.el.classList.remove('is-down');
     }
     this.input.touch.fingers = this.roles.size;
@@ -318,7 +322,7 @@ export class TouchControls {
     for (const b of this.buttons) b.el.classList.remove('is-down');
     this.roles.clear();
     this.aimAt.clear();
-    this.move.id = null; this.look.id = null;
+    this.move.id = null;
     this.input.touch.mx = 0; this.input.touch.mz = 0;
     this.input.touch.fingers = 0;
     this.input.touch.fire = false;
