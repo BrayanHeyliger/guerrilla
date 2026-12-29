@@ -71,3 +71,13 @@
 .hm-play > span { overflow: hidden; }
 .hm-play small { white-space: normal; }
 @media (max-width: 700px) { .iw-main.hm .hm-tile { padding-left: 4px; padding-right: 2px; } .hm-tile span { letter-spacing: -.45px; } .hm-play small { font-size: 11px; text-wrap: balance; } .iw-main.hm .hm-play { gap: 10px; padding: 0 10px; } }
+
+/* La Plaza card, above the loadout card */
+.iw-main.hm .hm-plaza { position: absolute; right: calc(var(--sr) + 88 * var(--x)); bottom: calc(max(8px, 28 * var(--y)) + max(58px, 104 * var(--y))); display: flex; align-items: center; gap: max(8px, calc(12 * var(--s))); min-height: 48px; padding: max(5px, calc(9 * var(--s))) max(14px, calc(22 * var(--s))); border-radius: 99px; background: #ffcd28; color: #0c2a4a; border: 2px solid #fff; text-align: left; animation: hm-up .45s .34s both; }
+.hm-plaza > i { width: max(22px, calc(32 * var(--s))); height: max(22px, calc(32 * var(--s))); }
+.hm-plaza > i svg { width: 100%; height: 100%; }
+.hm-plaza > span { display: flex; flex-direction: column; }
+.hm-plaza b { font-size: max(15px, calc(24 * var(--s))); line-height: 1.1; }
+.hm-plaza small { font-size: max(11px, calc(12 * var(--s))); font-weight: 700; }
+.iw-main.hm .hm-plaza.is-focus { border-color: #ff7a6b; }
+@media (prefers-reduced-motion: reduce) { .iw-main.hm .hm-plaza { animation: none; } }

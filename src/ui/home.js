@@ -56,9 +56,14 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
     const kit = btn('kit', 'hm-kit', 'loadout', h('i', { html: weaponIcon(W.model || W.kind || lo.weapon) }),
       h('span', null, h('small', null, T('CURRENT LOADOUT', 'TU EQUIPO')), h('b', null, W.name)));
 
+    // La Plaza: the fair you walk around in (a card of its own, over the beach, so the menu grid keeps its two rows)
+    const plaza = btn('plaza', 'hm-plaza', 'main', h('i', { html: GLYPHS.star }),
+      h('span', null, h('b', null, T('THE PLAZA', 'LA PLAZA')), h('small', null, T('Walk around the water fair', 'Pasea por la feria'))));
+    this._bind(plaza, { id: 'plaza', accept: () => { this._sfx('ui_confirm'); this.api.openPlaza?.(); } });
+
     const EDGE = '<svg viewBox="0 0 100 640" preserveAspectRatio="none"><polygon class="hm-edge__cyan" points="88,0 78,120 96,108 66,270 80,262 46,420 62,410 26,640 34,640 70,404 56,412 90,252 76,260 100,100 86,110 96,0"/><polygon class="hm-edge__coral" points="80,0 68,130 86,118 56,280 70,272 36,430 52,420 14,640 26,640 62,414 46,424 80,262 66,270 96,108 78,120 92,0"/></svg>';
     const el = h('div', { class: 'iw-screen iw-main hm' + (app ? ' wr-app' : '') },
-      panel, h('i', { class: 'hm-edge', html: EDGE }), me, kit, h('div', { class: 'hm-ver' }, `v${this._version()}`));
+      panel, h('i', { class: 'hm-edge', html: EDGE }), me, plaza, kit, h('div', { class: 'hm-ver' }, `v${this._version()}`));
     // your surfer, standing on the stand painted in the picture
     const sc = G.game?.showcase;
     if (sc) setTimeout(() => { if (this.current === 'main') { try { sc.showHome(G.game.profile.style, G.teamColors[0], this._loadout().weapon); } catch (e) { console.warn('[home] surfer', e); } } }, 60);

@@ -667,6 +667,7 @@ class Game {
         self._applyPracticeLoadout();   // in practice the new kit is in your hands straight away
       },
       startMatch: (o) => self.startMatch(o),
+      openPlaza: () => self.openPlaza(),
       // practice: solo on a random stage (no enemies, no clock); the loadout can be changed mid-session
       startPractice: (o) => self.startPractice(o),
       startGuide: () => self.startGuide(),
@@ -685,6 +686,32 @@ class Game {
       playSound: (n) => { G.audio?.init?.(); G.audio?.play(n); },
     });
     return api;
+  }
+
+  // ---------------------------------------------------------------------------------------- La Plaza (lobby)
+  // Loaded only when the player goes there; while it is open the attract match is neither simulated nor drawn.
+  async openPlaza() {
+    if (this.plaza || this._plazaLoading || G.mode !== 'menu') return;
+    this._plazaLoading = true;
+    try {
+      const { Plaza } = await import('./game/plaza.js');
+      if (G.mode !== 'menu') return;
+      this.showcase.hide?.();
+      this.menus.show(null);
+      this.plaza = new Plaza({
+        CharacterClass: this.CharacterClass, style: this.profile.style, weapon: this.profile.weapon, coins: this.profile.coins || 0,
+        onExit: () => this.closePlaza('main'),
+        onGo: (go) => { if (go.practice) { this.closePlaza('main'); this.startPractice(); } else this.closePlaza(go.screen); },
+      });
+    } catch (e) { console.error('[plaza]', e); this.menus.show('main'); } finally { this._plazaLoading = false; }
+  }
+  closePlaza(screen) {
+    const p = this.plaza;
+    if (!p) return;
+    this.plaza = null;
+    p.dispose();
+    this.menus.show('main');
+    if (screen !== 'main') this.menus.show(screen, { push: true });
   }
 
   // the loadout's sub: the one picked in the loadout, else the weapon's own default
@@ -1462,6 +1489,12 @@ class Game {
     this.touch?.update();          // gate the on-screen controls on "in a match, no menu open"
     this._padMenus();
     G.net?.update?.(dt);
+    if (this.plaza) {
+      this.plaza.update(dt);
+      this.showcase.update(dt);
+      if (!this._skipRender) { this.R.resize(); this.plaza.render(); }
+      return;
+    }
     const m = this.match;
     // the online lobby / hub stand in their own full-frame set (showcase): the attract match behind them is neither
     // simulated nor drawn while it's covered — it resumes exactly where it was when the set fades away
