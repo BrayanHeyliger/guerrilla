@@ -130,3 +130,42 @@
 }
 /* one quiet focus look (bigger, white rim): no extra ring around the pill */
 .iw-rs .iw-btn.rs-btn, .iw-rs .iw-btn.rs-btn.is-focus { outline: none !important; box-shadow: 0 calc(6 * var(--s)) calc(16 * var(--s)) rgba(20, 14, 40, .4) !important; }
+
+/* ---- phones and computers, sideways: real boxes instead of percentages, so nothing is cut or covered. Panel on the left,
+   the four surfers as tall cards, then the rival table (two by two) with the two buttons stacked beside it. */
+@media (orientation: landscape) {
+  .iw-rs { --slant: min(46px, 5vw); --pw: calc(var(--sl) + 29vw); --bw: clamp(146px, 19vw, 250px);
+    --p: min(calc(100vh / 640), calc((29vw - var(--slant)) / 360)); }
+  .rs-panel { width: var(--pw); clip-path: polygon(0 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%); box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 6px calc(var(--slant) * .7) calc(var(--sb) + 4px) var(--sl); }
+  .rs-panel__deco { width: 100%; }
+  .rs-panel > :not(.rs-panel__deco) { position: relative; left: auto; top: auto; translate: none; }
+  .rs-panel > .rs-kicker, .rs-panel > .rs-title, .rs-panel > .rs-ribbon, .rs-panel > .rs-vs { left: auto; top: auto; }
+  .rs-panel > .rs-vs { grid-template-columns: calc(104 * var(--p)) calc(112 * var(--p)) calc(104 * var(--p)); }
+  .rs-panel > .rs-xp { left: auto; top: auto; }
+  .rs-title--img { max-width: 100%; }
+  .rs-ribbon { max-width: 100%; }
+  .rs-ribbon__txt { min-width: 0; overflow: hidden; }
+  .rs-ribbon__txt > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .rs-edge { width: calc(var(--pw) + 9px); clip-path: polygon(calc(var(--pw) - 4px) 0, calc(var(--pw) + 6px) 0, calc(var(--pw) - var(--slant) + 6px) 100%, calc(var(--pw) - var(--slant) - 4px) 100%); }
+  .rs-squad { left: calc(var(--pw) + 2px); right: calc(var(--sr) + 10px); top: 8px; bottom: calc(var(--sb) + 6px); height: auto;
+    display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 8px; }
+  .rs-cards { flex: 1 1 0; min-height: 0; height: auto; padding-top: 10px; gap: clamp(6px, 1.2vw, 18px); }
+  .rs-card.is-self { margin-top: -8px; height: calc(100% + 8px); }
+  .rs-card__pic { top: 1%; bottom: 21%; }
+  .rs-card__pic canvas { width: auto; height: 100%; min-width: 100%; object-fit: cover; scale: 1.18; translate: 0 2%; }
+  .rs-card__foot { height: 22%; min-height: 46px; gap: 3px; padding-top: 8px; }
+  .rs-card__badge { bottom: max(22%, 46px); }
+  .rs-card__name { font-size: clamp(12px, 1.7vw, 22px); }
+  .rs-card__name em { display: inline; font-size: clamp(9px, 1.1vw, 14px); }
+  .rs-card__stats { font-size: clamp(11px, 1.35vw, 18px); gap: clamp(5px, .8vw, 12px); }
+  .rs-table { flex: none; height: auto; width: calc(100% - var(--bw) - 10px); display: grid; grid-template-columns: 1fr 1fr; gap: 5px; justify-content: stretch; font-size: clamp(11px, 1.3vw, 18px); }
+  .rs-table__head { grid-column: 1 / -1; padding: 3px 10px; }
+  .rs-table__cols { display: none; }
+  .rs-table .rs-row { grid-template-columns: clamp(20px, 2.4vw, 32px) minmax(0, 1fr) auto auto auto; column-gap: clamp(3px, .6vw, 9px); padding: 4px 8px 4px 5px; min-height: 30px; box-sizing: border-box; }
+  .rs-table .rs-row__av { width: clamp(20px, 2.4vw, 32px); height: clamp(20px, 2.4vw, 32px); }
+  .rs-table .rs-row .rs-mvp { font-size: 0; padding: 1px 2px; }
+  .rs-table .rs-row .rs-mvp i { width: 10px; height: 10px; }
+  .rs-btns { right: calc(var(--sr) + 10px); bottom: calc(var(--sb) + 6px); width: var(--bw); flex-direction: column; align-items: stretch; gap: 8px; }
+  .iw-rs .iw-btn.rs-btn { min-width: 0; width: 100%; padding: 0 8px; height: clamp(44px, 6.4vh, 56px); font-size: clamp(13px, 1.45vw, 20px); }
+}
