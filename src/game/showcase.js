@@ -3017,7 +3017,7 @@ export class Showcase {
   // compiled, and portraits match the pedestal look), rendered into a small MSAA HDR target, tone mapped + sRGB encoded
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
-    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '', req.yaw ?? '',
+    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '', req.yaw ?? '', req.pose ? JSON.stringify(req.pose) : '',
       ...Object.keys(req.style || {}).sort().map((k) => `${k}:${JSON.stringify(req.style[k])}`)].join('|');
     const hit = this._pcache.get(key);
     if (hit) {
@@ -3162,7 +3162,10 @@ export class Showcase {
     c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
     if (req.smile) c.smile?.();
     this.scene.add(c.root);
-    for (let i = 0; i < 14; i++) { a.time = i / 30; c.update(1 / 30, a); }
+    // req.pose { d: dance, v: variant, t: seconds into it }: freeze that moment, so tiles side by side differ
+    let frames = 14;
+    if (req.pose && !gun) { c.setDance(req.pose.d); c.danceVar = req.pose.v | 0; frames = Math.max(14, Math.round(req.pose.t * 30)); }
+    for (let i = 0; i < frames; i++) { a.time = i / 30; c.update(1 / 30, a); }
     // framing
     const cam = this._pcam || (this._pcam = new THREE.PerspectiveCamera(18, 1, 0.05, 40));
     // three-quarter view from the kid's right (the key-lit side); tiles put a name label over the bottom ~25 %, so

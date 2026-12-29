@@ -95,9 +95,9 @@ export function installResults(Menus, { MODE_INFO, ZONE_REASON }) {
 
     // ---- your four cards, with the surfers you really played with
     const sc = G.game && G.game.showcase;
-    const portrait = (host, p, kind, size) => {
+    const portrait = (host, p, kind, size, pose) => {
       if (!sc || !sc.portrait) return;
-      safeCall(() => sc.portrait({ style: p.style || this._style(), color: colors[p.team] || colors[0], kind, size, yaw: kind === 'body' ? -0.12 : undefined, weapon: p.weapon }, (cv) => {
+      safeCall(() => sc.portrait({ style: p.style || this._style(), color: colors[p.team] || colors[0], kind, size, yaw: pose != null ? [-0.3, 0.12, -0.12, 0.34][pose] : undefined, pose: pose != null ? { d: 'card_' + pose, t: 1.2 } : undefined, weapon: p.weapon }, (cv) => {
         if (cv && host.isConnected) { host.textContent = ''; host.appendChild(cv); host.classList.add('has-pic'); }
       }));
     };
@@ -114,7 +114,7 @@ export function installResults(Menus, { MODE_INFO, ZONE_REASON }) {
     let tone = 0;
     const cards = squad.map((p, i) => {
       const pic = h('div', { class: 'rs-card__pic', html: icon(p) });
-      portraits.push([pic, p, 'body', 512]);
+      portraits.push([pic, p, 'body', 512, i % 4]);
       const mvp = p._aw.some((a) => a.id === 'mvp');
       return h('div', { class: 'rs-card ' + (p.isSelf ? 'is-self' : 'is-' + TONES[tone++ % 3]), style: { '--i': i } },
         h('div', { class: 'rs-card__bg' }),

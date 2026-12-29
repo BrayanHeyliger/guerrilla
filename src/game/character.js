@@ -3314,6 +3314,39 @@ export class Character {
       this._dLobby(D, t);
     } else if (name === 'locker_idle') {
       this._dLocker(D, t);
+    } else if (name.startsWith('card_')) {
+      this._dCard(D, +name.slice(5));
+    }
+  }
+
+  // Results cards: four frozen poses, so the squad never stands the same way twice.
+  _dCard(D, i) {
+    const H = this.hold;
+    D[IKL] = 0; D[MCURVE] = 1; D[BROWY] = 0.4; D[EYE] = 0.95;
+    D[POLER] = -0.8; D[POLER + 1] = 0.1; D[POLER + 2] = -0.5;
+    if (i === 0) {          // champion: gun high, flexing the free arm, wide stance
+      setAnc(D, H.raise);
+      setE(D, FOOTL, 0.17, ANKLE_H, 0.02); setE(D, FOOTR, -0.17, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.35; D[FOOTRR + 1] = -0.35;
+      D[HIPS_P + 1] = -0.05; D[CHEST] = -0.12;
+      D[UARML] = -0.25; D[UARML + 2] = 1.45; D[FARML] = -2.1; D[HANDPL] = 0;
+      D[HEAD + 2] = 0.1; D[MOPEN] = 0.7;
+    } else if (i === 1) {   // cheeky: one foot kicked back, hand up by the face, wink
+      setAnc(D, H.carry);
+      setE(D, FOOTL, 0.07, ANKLE_H, 0.01); setE(D, FOOTR, -0.1, ANKLE_H + 0.22, -0.17); D[FOOTRR] = 1.0; D[FOOTLR + 1] = 0.2;
+      D[HIPS + 2] = 0.09; D[CHEST + 2] = -0.08;
+      D[UARML] = -1.25; D[UARML + 2] = 0.75; D[FARML] = -2.0; D[HANDPL] = 2;
+      D[HEAD + 2] = -0.22; D[WINK] = 1; D[MOPEN] = 0.45; D[MTILT] = 0.2;
+    } else if (i === 2) {   // cool: gun up on the shoulder, hand on the hip, weight on one leg
+      setE(D, ANC, -0.19, 0.98, 0.04); setE(D, ANCR, -2.3, 0.3, 0.25);
+      setE(D, FOOTL, 0.15, ANKLE_H, 0.08); setE(D, FOOTR, -0.09, ANKLE_H, -0.03); D[FOOTLR + 1] = 0.55; D[FOOTRR + 1] = -0.1;
+      D[HIPS + 2] = -0.1; D[HIPS_P] = -0.03; D[CHEST + 2] = 0.06; D[CHEST + 1] = -0.18;
+      D[LTW] = 1; setE(D, LTGT, 0.19, 0.735, -0.01); setE(D, POLEL, 1, 0.1, -0.35); D[HANDPL] = 1.5;
+      D[HEAD] = -0.1; D[HEAD + 1] = 0.2; D[MCURVE] = 0.7; D[BROW] = -0.25;
+    } else {                // action: low crouch, gun aimed at the camera with both hands
+      setE(D, ANC, -0.08, 0.82, 0.3); setE(D, ANCR, 0.02, 0.18, 0); D[IKL] = 1;
+      setE(D, FOOTL, 0.2, ANKLE_H, 0.14); setE(D, FOOTR, -0.2, ANKLE_H, -0.14); D[FOOTLR + 1] = 0.35; D[FOOTRR + 1] = -0.55;
+      D[HIPS_P + 1] = -0.085; D[SPINE] = 0.12; D[HEAD] = -0.12; D[HIPS + 1] = -0.2;
+      D[BROW] = -0.3; D[MOPEN] = 0.25;
     }
   }
 

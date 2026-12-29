@@ -158,7 +158,8 @@
   .rs-cards { flex: 1 1 0; min-height: 0; height: auto; padding-top: 10px; gap: clamp(6px, 1.2vw, 18px); }
   .rs-card.is-self { margin-top: -8px; height: calc(100% + 8px); }
   .rs-card__pic { top: 1%; bottom: 21%; }
-  .rs-card__pic canvas { width: auto; height: 100%; min-width: 100%; object-fit: cover; scale: 1.18; translate: 0 2%; }
+  .rs-card__pic { overflow: hidden; }
+  .rs-card__pic canvas { position: absolute; left: 50%; bottom: 0; width: auto; height: 100%; max-width: none; max-height: none; aspect-ratio: 1; scale: 1.12; translate: -50% -3%; }
   .rs-card__foot { height: 22%; min-height: 46px; gap: 3px; padding-top: 8px; }
   .rs-card__badge { bottom: max(22%, 46px); }
   .rs-card__name { font-size: clamp(12px, 1.7vw, 22px); }
