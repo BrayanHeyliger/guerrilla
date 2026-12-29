@@ -3032,6 +3032,15 @@ export class Showcase {
     return { cancel: () => { const i = q.cbs.indexOf(cb); if (i >= 0) q.cbs.splice(i, 1); } };
   }
 
+  /** A match needs the memory: drop the menu pictures and their render targets (they are drawn again when asked). */
+  freePortraits() {
+    this._pq = [];
+    this._pcache.clear();
+    if (this._pflight) return;   // a read-back is still out: its target stays until the next match
+    this._prt?.dispose(); this._prt8?.dispose();
+    this._prt = this._prt8 = this._pbuf = null;
+  }
+
   _portraitStep() {
     // the podium lights are aimed at the results stage; portraits wait until it's gone. Shaders first (see _warmup).
     if (this.mode === 'results' || (!OVERLAY.has(this.mode) && this._out > 0 && this._lastMode === 'results')) return;
@@ -3044,7 +3053,7 @@ export class Showcase {
     try { read = this._renderPortrait(job.req); } catch (e) { console.error('[showcase] portrait', e); }
     this.portraitMs = performance.now() - t0;
     const finish = (cv) => {
-      if (cv) { this._pcache.set(job.key, cv); if (this._pcache.size > 96) this._pcache.delete(this._pcache.keys().next().value); }
+      if (cv) { this._pcache.set(job.key, cv); if (this._pcache.size > (G.game?.touchMode ? 40 : 96)) this._pcache.delete(this._pcache.keys().next().value); }
       for (const cb of job.cbs) { try { cb(cv ? copyCanvas(cv) : null); } catch (e) { console.error('[showcase] portrait cb', e); } }
     };
     if (!read) { finish(null); return; }
