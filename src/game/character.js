@@ -570,6 +570,27 @@ function makeJetMat(own) {
   own.push(m); return m;
 }
 
+// Neon jacket extras (suit 27): geometry and materials built once and shared by every character that wears it
+const NEON = 27;
+let neonCache = null;
+function neonKit() {
+  if (neonCache) return neonCache;
+  const mat = (c, e) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: e });
+  const half = [[0.05, -0.085, 0.082], [0.075, -0.035, 0.062], [0.078, -0.004, 0.015], [0.055, 0.012, -0.05]];
+  const pts = [...half, [0, 0, -0.08], ...half.slice().reverse().map(([x, y, z]) => [-x, y, z])].map((v) => new THREE.Vector3(...v));
+  const end = new THREE.SphereGeometry(0.017, 12, 8);
+  neonCache = {
+    coral: mat('#ff5d68', 0.18), teal: mat('#38e8d8', 0.6),
+    hood: [
+      [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.017, 10)],
+      [end, pts[0].toArray()], [end, pts[pts.length - 1].toArray()],
+      [new THREE.SphereGeometry(0.062, 24, 16), [0, -0.035, -0.085], [1.35, 0.95, 0.6]],
+    ],
+    band: new THREE.CylinderGeometry(0.031, 0.029, 0.05, 20), stud: new THREE.BoxGeometry(0.03, 0.026, 0.016),
+  };
+  return neonCache;
+}
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -1245,8 +1266,36 @@ export class Character {
   // ---------------------------------------------------------------------------------------------
   // Public API
   // ---------------------------------------------------------------------------------------------
+  /** Neon jacket (suit 27): the coral hood lying on the shoulders and the wristband, hung on the bones. */
+  _addNeonExtras() {
+    this._suitExtra = true;
+    const { chest, foreR, handR } = this._neonBones();
+    if (!chest) return;
+    this.root.updateMatrixWorld(true);
+    const at = (b) => b.getWorldPosition(new THREE.Vector3());
+    const attach = (bone, obj, world) => { obj.position.copy(bone.worldToLocal(world)); const q = bone.getWorldQuaternion(new THREE.Quaternion()); obj.quaternion.premultiply(q.invert()); bone.add(obj); };
+    const K = neonKit();
+    const hood = new THREE.Group();
+    for (const [g, p, sc] of K.hood) { const m = new THREE.Mesh(g, K.coral); if (p) m.position.fromArray(p); if (sc) m.scale.fromArray(sc); hood.add(m); }
+    const neck = this.bones.neck ? at(this.bones.neck) : at(chest).add(new THREE.Vector3(0, 0.16, 0));
+    attach(chest, hood, neck.add(new THREE.Vector3(0, -0.012, 0.002)));
+    if (foreR && handR) {
+      const a = at(foreR), h = at(handR), dir = h.clone().sub(a).normalize();
+      const band = new THREE.Mesh(K.band, K.coral); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const stud = new THREE.Mesh(K.stud, K.teal); stud.position.set(0, 0, 0.029); band.add(stud);
+      attach(foreR, band, h.addScaledVector(dir, -0.03));
+    }
+  }
+
+  _neonBones() {
+    const list = Object.values(this.bones);
+    const find = (re) => list.find((b) => re.test(b.name));
+    return { chest: this.bones.chest, foreR: find(/^(forearm|farm|loarm|elbow)_?r$/i) || find(/farm.?r|fore.*r/i), handR: this.bones.handR };
+  }
+
   setColor(color) {
     this.color.set(color);
+    if (this.bones && !this._suitExtra && (this.style.suit | 0) === NEON) this._addNeonExtras();
     this.u.uTeam.value.copy(this.color);
     this.toon?.setColor(this.color);
     this.mats.fill.color.copy(this.color);

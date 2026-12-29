@@ -166,6 +166,8 @@ class Game {
     const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
     // the new kid arrives once: players switch to him the first time, and can change back in the locker
     if (!this.profile.newKid) { Object.assign(look, { hood: NO_HOOD, hair: AFRO, hairCol: 2, skin: 9, helm: 0 }); this.profile.newKid = 1; }
+    // the look Brayan approved (black afro, neon jacket): put on once, then the Locker is the player's own
+    if (this.profile.neonLook !== 1) { this.profile.neonLook = 1; Object.assign(look, { hair: 8, hairCol: 2, suit: 27 }); this.profile.newKid = this.profile.newKid || 2; saveJSON('inkwave.profile', this.profile); }
     if (JSON.stringify(look) !== JSON.stringify(this.profile.style) || this.profile.newKid === 1) { this.profile.newKid = 2; this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
     if (initSurfers(this.profile, played)) saveJSON('inkwave.profile', this.profile);
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons

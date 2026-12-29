@@ -701,6 +701,7 @@ Bee|Abeja
 King|Rey
 Fish|Pez
 Footballer|Futbolista
+Neon|Neón
 Spritzer|Rociador
 Swell Roller|Rodillo Ola
 Glint Charger|Destello

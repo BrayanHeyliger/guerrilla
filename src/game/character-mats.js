@@ -212,7 +212,7 @@ export function makeSkinMaterial(u, skinHex) {
         uniform vec3 uSSSW; uniform vec3 uSSSTint; uniform vec3 uMouthC; uniform vec3 uMouthF;
         varying vec3 vHead; varying vec4 vFace; varying vec2 vIwUv;
         uniform vec4 uPants; uniform vec3 uPantsC; uniform vec3 uPantsC2; uniform vec4 uSleeve; uniform vec3 uSleeveC; uniform vec3 uSleeveC2; uniform vec3 uLimbTeam;
-        float iwCloth = 0.0;
+        float iwCloth = 0.0; float iwDark = 0.0;
         float iwLH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         // cloth painted on a limb: k = height above the hem, ax = angle round the limb (0 front, ±pi/2 sides), out = outer side
         vec3 iwLimbCol(float pat, vec3 bp, float k, float ang, float outer, vec3 c1, vec3 c2) {
@@ -289,6 +289,8 @@ export function makeSkinMaterial(u, skinHex) {
             diffuseColor.rgb = c; iwCloth = 1.0;
           }
           iwSSS = mix(iwSSS, 0.05, iwCloth);
+          iwDark = iwCloth * (1.0 - smoothstep(0.02, 0.09, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));
+          iwSSS *= 1.0 - iwDark; iwThin *= 1.0 - iwDark;
           iwH += iwCloth * 0.0002 * sin(bp.y * 2600.0);
         }
         float hl = length(vHead);
@@ -403,6 +405,7 @@ export function makeSkinMaterial(u, skinHex) {
           iwPos += dp * w;
         }`);
     // stylised SSS: replace the Lambert lobe of the direct light with a per-channel wrapped profile + ear translucency
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor *= 1.0 - iwDark;\n#endif\n material.specularColor *= 1.0 - 0.6 * iwDark; material.specularColorBlended *= 1.0 - 0.6 * iwDark;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', /* glsl */`#include <lights_physical_pars_fragment>
       void RE_Direct_IwSkin(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
         vec3 dd = reflectedLight.directDiffuse;
@@ -429,7 +432,7 @@ export function makeSkinMaterial(u, skinHex) {
       #define RE_Direct RE_Direct_IwSkin`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\n clearcoatNormal = normal;\n#endif');   // clearcoat 0 → no USE_CLEARCOAT (LIFE fix)
   };
-  m.customProgramCacheKey = () => 'gu-skin4';
+  m.customProgramCacheKey = () => 'gu-skin5';
   return m;
 }
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -564,6 +567,19 @@ vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
   float sl = body ? -1.0 : uv.y;                           // along the sleeve from the shoulder
   float cuffK = body ? 0.0 : smoothstep(vCloth.z - 0.03, vCloth.z - 0.026, uv.y);
   float sdx = body ? 0.0 : (fract(uv.x + 0.5) - 0.5) * 0.31;  // across the sleeve, 0 = outer line
+  if (pat > 25.5 && pat < 26.5) {          // NEON: navy vest jacket with turquoise borders, buckle and belt
+    if (body) {   // navy vest jacket over a black top: clean wide turquoise borders, buckle and belt
+      vec3 navy = vec3(0.016, 0.034, 0.095), black = vec3(0.004, 0.005, 0.009);
+      float gap = 0.026 + max(p.y - 0.8, 0.0) * 0.22;
+      c = mix(navy, black, fr * iwFill(ax - gap));
+      c = mix(c, B, fr * iwFill(abs(ax - gap - 0.01) - 0.01) * step(0.795, p.y));
+      c = mix(c, black, step(p.y, 0.775));
+      c = mix(c, B, step(0.775, p.y) * step(p.y, 0.808));
+      c = mix(c, vec3(0.03, 0.05, 0.08), fr * iwFill(iwSdBox(vec2(p.x, p.y - 0.872), vec2(0.03, 0.008), 0.003)));
+      c = mix(c, B, fr * iwFill(iwSdBox(vec2(p.x, p.y - 0.872), vec2(0.012, 0.004), 0.002)));
+    } else c = mix(vec3(0.016, 0.034, 0.095), B, step(0.082, uv.y) * step(uv.y, 0.096));
+    return c;
+  }
   if (pat < 0.5) {                         // VAMPIRE: black, blood-red V lining, white ruffled jabot
     if (body) {
       float v = fr * step(0.83, p.y) * iwFill(ax - (p.y - 0.83) * 0.62);
