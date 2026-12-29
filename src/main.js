@@ -1012,6 +1012,7 @@ class Game {
     // start buffering this round's match song and the final-minute song while the world loads
     G.music?.preload?.('battle'); if (!practice) G.music?.preload?.('battle_final');
     this.showcase.hide();
+    this.showcase.freePortraits?.();
     if (this.match) this.match.dispose();
     G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
     let map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
