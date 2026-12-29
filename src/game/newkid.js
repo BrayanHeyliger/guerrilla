@@ -4,10 +4,16 @@ import * as THREE from 'three';
 import { BONE_NAMES } from './character-geo.js';
 import { isTouchDevice } from '../core/touch.js';
 import { NK_MESH, NK_FACE, NK_SHUT, NK_FADE } from './newkid-data.js';
+import { CAST, CAST_IDS } from './cast.js';
+import { CAST_FACES } from './cast-data.js';
 
 const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
 const CHIN_Y = 1.055, Z0 = 0.011;                    // where those land on the rig
+const NECK_DROP = 0.016;                             // the head sits this much lower: the neck matches the reference
+const HEAD_K = 0.87;                                 // head size against the body, measured on the reference's front view
+const PIVOT_Y = CHIN_Y - NECK_DROP;                  // the chin stays where it is
+export const headScale = (g, k = HEAD_K, tall = true) => { g.translate(0, -PIVOT_Y, -Z0); g.scale(k, tall ? k : 1, k); g.translate(0, PIVOT_Y, Z0); return g; };
 const BASE = [154, 74, 63];                          // the skin colour the face was painted on
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -23,7 +29,7 @@ function build(name, { shade = null } = {}) {
   for (let i = 0; i < n; i++) {
     const px = P[i * 3] / 32, py = P[i * 3 + 1] / 32, d = P[i * 3 + 2] / 32;
     const x = (px - CX) * S, y = CHIN_Y + (CHIN_PY - py) * S, z = Z0 + (D0 - d) * S;
-    pos.set([x, y, z], i * 3);
+    pos.set([x, y - NECK_DROP, z], i * 3);
     const nx = N[i * 3] / 127, ny = N[i * 3 + 1] / 127, nz = N[i * 3 + 2] / 127;
     nor.set([nx, ny, nz], i * 3);
     if (U) uv.set([U[i * 2] / 65535, U[i * 2 + 1] / 65535], i * 2);
@@ -45,13 +51,38 @@ function build(name, { shade = null } = {}) {
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   g.setIndex(new THREE.BufferAttribute(I, 1));
+  if (name === 'neck') headScale(g, 0.93, false); else headScale(g);
   g.computeBoundingSphere();
   return g;
 }
 
+/** A cast kid's own head shape: gentle widths and lengths, so the painted face moves with it and never stretches. */
+function shaped(geo, C, hair) {
+  const g = headScale(geo.clone(), 1 / HEAD_K), p = g.attributes.position, H = C.shape || {}, F = C.puff || {};
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i) + NECK_DROP, z = p.getZ(i);
+    if (hair) { x *= F.sx ?? 1; z = (z + 0.01) * (F.sz ?? 1) - 0.01; y = 1.31 + (y - 1.31) * (F.sy ?? 1); if (F.flat && y > F.flat) y = F.flat + (y - F.flat) * 0.08; }
+    const low = 1 - sstep(1.11, 1.19, y), head = sstep(1.03, 1.07, y);
+    x *= (1 + ((H.jaw ?? 1) - 1) * low * head) * (1 + ((H.cheek ?? 1) - 1) * Math.exp(-(((y - 1.13) / 0.035) ** 2))) * (1 + ((H.w ?? 1) - 1) * head);
+    if (y < 1.12 && y > 1.04 && z > 0.02) y -= (H.chin ?? 0) * (1 - sstep(1.08, 1.12, y)) * sstep(0.02, 0.08, z);
+    y = 1.06 + (y - 1.06) * (1 + ((H.h ?? 1) - 1) * head);
+    p.setXYZ(i, x, y - NECK_DROP, z);
+  }
+  headScale(g); g.computeVertexNormals(); g.computeBoundingSphere();
+  return g;
+}
+
 let _geo = null;
-/** Shared meshes of the new head. */
-export function newKidGeometry() {
+const _cast = new Map();
+/** Shared meshes of the new head (`char` = a cast kid's own shape). */
+export function newKidGeometry(char) {
+  const C = CAST[char];
+  if (!C) return baseGeometry();
+  let g = _cast.get(char);
+  if (!g) { const b = baseGeometry(); g = {}; for (const k in b) g[k] = shaped(b[k], C, k === 'hair'); _cast.set(char, g); }
+  return g;
+}
+function baseGeometry() {
   return _geo || (_geo = {
     head: build('head'),
     // the neck matches the painted skin, shaded under the chin
@@ -68,6 +99,8 @@ export function hoodFit(geo, neck = false) {
   let g = _hooded.get(geo);
   if (!g) {
     g = geo.clone();
+    if (!neck) headScale(g, 1 / HEAD_K);              // hoods and helmets keep their own fit
+    g.translate(0, NECK_DROP, 0);
     if (neck) { g.translate(0, -0.99, 0); g.scale(0.95, 1.3, 0.95); g.translate(0, 0.99, 0.045); }   // reaches up to the raised chin
     else {
       g.translate(0, -1.135, -0.011); g.scale(1.06, 1.06, 1.0); g.translate(0, 1.186, 0.07);   // close to the window, behind the rim
@@ -124,19 +157,24 @@ function texOf(canvas) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function faceTextures(skinHex) {
-  let T = _tex.get(skinHex);
+// decoded with the game, like the main face: a portrait taken on the first frame must not come out blank
+const _castImg = Object.fromEntries(CAST_IDS.map((id) => [id, { open: load(CAST_FACES[id].open), shut: load(CAST_FACES[id].shut) }]));
+const castImages = (char) => _castImg[char];
+function faceTextures(skinHex, char) {
+  const key0 = skinHex + (CAST[char] ? char : '');
+  let T = _tex.get(key0);
   if (T) return T;
-  const W = isTouchDevice() ? 512 : 768, H = W / 2;
+  // the cast paints smaller on phones: up to twelve more faces may be alive at once
+  const W = isTouchDevice() ? (CAST[char] ? 384 : 512) : 768, H = W / 2;
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, W, H); return c; };
   const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
   const k = tone.map((v, c) => v / [163, 83, 68][c]);
   const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
   const canvases = { open: mk(), shut: mk() };
   T = { open: texOf(canvases.open), shut: texOf(canvases.shut) };
-  _tex.set(skinHex, T);
+  _tex.set(key0, T);
   for (const key of ['open', 'shut']) {
-    const img = _img[key];
+    const img = CAST[char] ? castImages(char)[key] : _img[key];
     const paint = () => {
       const g = canvases[key].getContext('2d', { willReadFrequently: true });
       g.drawImage(img, 0, 0, W, H);
@@ -196,8 +234,8 @@ function skinMat(skinHex, extra = {}) {
 }
 
 /** Per-kid materials. `blink` is the kid's own { value } (0 open … 1 shut). */
-export function newKidMaterials(skinHex, hairHex, blink) {
-  const T = faceTextures(skinHex);
+export function newKidMaterials(skinHex, hairHex, blink, char) {
+  const T = faceTextures(skinHex, char);
   const head = skinMat(skinHex);
   const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
   const crop = hair.clone().lerp(new THREE.Color('#2b100b'), 0.65);   // the cropped hair painted on the head

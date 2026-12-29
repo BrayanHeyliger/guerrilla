@@ -7,6 +7,7 @@ import { TideRules, TIDE } from './tide.js';
 import { Traps } from './traps.js';
 import { Maleta } from './maleta.js';
 import { randomStyle, presetStyle, ACTIVE_TOONS as LOOK_ACTIVE_TOONS } from './character-style.js';
+import { CAST_IDS, castStyle } from './cast.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
 import { PlayerController } from './player.js';
@@ -58,7 +59,8 @@ export class Match {
     let ni = 0;
     // every bot gets a different surfer kid (yours left out), so nobody has a twin until the 12 run out
     const kids = shuffle(LOOK_ACTIVE_TOONS.filter((k) => k !== o.style?.toon));
-    let ti = 0;
+    let ti = 0, bi = 0;
+    const cast = shuffle(CAST_IDS.filter((k) => k !== o.style?.char));   // every other bot is one of the cast
     const boss = this.mode === 'boss';
     // humans-only stage (config noBots) offline: a match is just you (the ?devstage walk), the attract backdrop nobody
     // (o.mannequins: idle, brainless kids for the render audits)
@@ -76,7 +78,11 @@ export class Match {
           team, slot: s, weapon: weapons[s], sub, special, isLocal, isBot: !isLocal,
           name: isLocal ? (o.playerName || 'You') : names[ni++ % names.length],
           // your look from the Locker (an empty style resolves from your name); bots get random looks
-          style: isLocal ? { ...(o.style || {}) } : (() => { const k = kids[ti++ % kids.length]; return { ...randomStyle(), ...(presetStyle(k) || {}), toon: k }; })(), CharacterClass,
+          style: isLocal ? { ...(o.style || {}) } : (() => {
+            const n = bi++;
+            if (n % 2 === 0) return { ...castStyle(cast[(n / 2) % cast.length]), gun: 0 };
+            const k = kids[ti++ % kids.length]; return { ...randomStyle(), ...(presetStyle(k) || {}), toon: k };
+          })(), CharacterClass,
         });
         if (isLocal && o.style) { /* reserved for future customisation */ }
         G.scene.add(a.character.root);

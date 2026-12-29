@@ -4,6 +4,7 @@
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
 // Additive extras (optional for the engine): menus.setAccent(a, b), menus.setInputMode('kbm'|'pad'),
 // nav('tab_prev'|'tab_next') for LB/RB tab switching, menus.timeScale (debug slow-motion for JS-driven motion).
+import { castPresets } from '../game/cast.js';
 import { cardLook, pickLook } from './tile-look.js';
 import {
   h, clamp, Spring, colorVars, toHex, splatSVG, fmtInt, fmtTime, pct, safeCall, restartAnim,
@@ -174,7 +175,6 @@ const LOCKER_TABS = [
   // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
-  { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
   { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
 ];
 const MENU_DESC = {
@@ -1503,7 +1503,7 @@ export class Menus {
 
   _scr_locker() {
     const slots = this._lockerSlots();
-    const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter((p) => p && p.style);
+    const presets = [...castPresets(), ...(Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : [])].filter((p) => p && p.style);
     const resolve = (st) => { try { return LOOK.resolveStyle({ ...st }, 0); } catch (e) { return { ...st }; } };
     const same = (a, b) => { for (const k in a) if (a[k] !== b[k]) return false; for (const k in b) if (a[k] !== b[k]) return false; return true; };
     let style = this._style();
@@ -1658,7 +1658,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;

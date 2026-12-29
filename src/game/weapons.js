@@ -1237,6 +1237,7 @@ export class Projectiles {
     const m = _v.copy(a.pos); m.y += 1.0;
     const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
     const up = clamp(a.aimPitch, -0.2, 0.5) + 0.32;
+    const volley = { hit: new Set() };   // one flick = one hit per enemy: a sheet of drops never splats in one go
     for (let i = 0; i < w.flickDrops; i++) {
       const t = (i / (w.flickDrops - 1)) * 2 - 1;
       const ang = a.yaw + t * w.flickSpreadDeg * DEG * 0.5 + (Math.random() - 0.5) * 0.05;
@@ -1247,6 +1248,7 @@ export class Projectiles {
       Object.assign(p, { type: 'drop', owner: a, team: a.team, age: 0, life: 1.4, straight: 0, radius: 0.85 + Math.random() * 0.3, damage: w.flickDamageNear, dmgFar: w.flickDamageFar, size: 0.15, trail: 0, trailEvery: 1.8, trailRadius: 0.45, grav: 26, drag: 0.4, seed: Math.random(),
         vis: 0.1 + 0.085 * mid + Math.random() * 0.03, tail0: 0.4, tailK: 1.0, wob: 0.1, wobF: 19, nose: 0, sats: mid > 0.45 ? 2 : 1 });
       p.pos.set(m.x + fx * 0.6, m.y + 0.3, m.z + fz * 0.6); p.prev.copy(p.pos); p.start.copy(p.pos);
+      p.volley = volley;
       const cu = Math.cos(up + (Math.random() - 0.5) * 0.12);
       p.vel.set(Math.sin(ang) * cu * sp, Math.sin(up) * sp, Math.cos(ang) * cu * sp);
       this._push(p);
@@ -1419,6 +1421,7 @@ export class Projectiles {
     const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
     const up = clamp(a.aimPitch, -0.3, 0.3) * 0.5 + 0.08;
     const arc = w.swipeSpreadDeg * DEG * 1.6;
+    const volley = { hit: new Set() };   // one hit per enemy per swipe
     for (let i = 0; i < w.swipeDrops; i++) {
       const t = i / Math.max(1, w.swipeDrops - 1);                         // 0 → 1 along the sweep
       const ang = a.yaw - side * (t - 0.5) * arc;
@@ -1429,6 +1432,7 @@ export class Projectiles {
       Object.assign(p, { type: 'drop', owner: a, team: a.team, age: 0, life: 1.0, straight: 0, radius: 0.55 + Math.random() * 0.2, damage: w.swipeDamageNear, dmgFar: w.swipeDamageFar, size: 0.1, trail: 0, trailEvery: 2.2, trailRadius: 0.32, grav: 26, drag: 0.6, seed: Math.random(),
         vis: 0.07 + Math.random() * 0.025, tail0: 0.4, tailK: 1.0, wob: 0.1, wobF: 19, nose: 0, sats: 1 });
       p.pos.set(a.pos.x + ox * 0.85, a.pos.y + 0.45, a.pos.z + oz * 0.85); p.prev.copy(p.pos); p.start.copy(p.pos);
+      p.volley = volley;
       const hx = ox * 0.8 + tx * 0.45 + fx * 0.25, hz = oz * 0.8 + tz * 0.45 + fz * 0.25, hl = Math.hypot(hx, hz);
       const cu = Math.cos(up + (Math.random() - 0.5) * 0.08);
       p.vel.set((hx / hl) * cu * sp, Math.sin(up) * sp, (hz / hl) * cu * sp);

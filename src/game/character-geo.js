@@ -1736,12 +1736,76 @@ function buildSquid(lod = 'hero') {
 const _shared = new Map();
 const _hair = new Map();
 /** Shared kid meshes for a LOD tier ('hero' default · 'game' · 'far'); the body/outfit detail also follows the quality. */
+// ---- reference proportions -----------------------------------------------------------------------
+// The body is fitted to the approved model sheet: narrower shoulders, chest, waist and hips, arms set closer at the
+// shoulder, slimmer forearms and shorts, legs a touch wider apart. Head and neck are left as they are.
+export const STANCE = 0;
+const _lin = (y, y0, v0, y1, v1) => v0 + (v1 - v0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0)));
+const armDx = (y) => (y > 0.736 ? _lin(y, 0.736, -0.022, 0.946, -0.036) : _lin(y, 0.542, 0.012, 0.736, -0.022));
+const legDx = (y) => _lin(y, 0.1, STANCE, 0.6, 0);
+const shoulderDy = (x, y) => -0.014 * sstep(0.05, 0.13, Math.abs(x)) * sstep(0.82, 0.92, y);
+const TORSO = new Set(['hips', 'spine', 'chest', 'clavL', 'clavR']);
+const narrow = (x, y) => {
+  const keep = 0.045, k = y > 0.95 ? 0.78 : y > 0.86 ? _lin(y, 0.86, 0.62, 0.95, 0.78) : y > 0.8 ? 0.62 : y > 0.66 ? 0.68 : _lin(y, 0.58, 0.84, 0.66, 0.68);
+  const a = Math.abs(x);
+  return a <= keep ? x : Math.sign(x) * (keep + (a - keep) * k);
+};
+function refPoint(bone, p, out, cloth) {
+  out.copy(p);
+  if (TORSO.has(bone)) { out.x = narrow(p.x, p.y); out.z = p.z * _lin(p.y, 0.95, 0.9, 1.0, 1); out.y += shoulderDy(p.x, p.y); return out; }
+  const m = /^(uArm|fArm|hand|thigh|shin|foot)([LR])$/.exec(bone);
+  if (!m) return out;
+  const [, part, side] = m, sx = side === 'L' ? 1 : -1;
+  const arm = part === 'uArm' || part === 'fArm' || part === 'hand';
+  const next = { uArm: 'fArm', fArm: 'hand', thigh: 'shin', shin: 'foot' }[part];
+  if (next) {
+    const A = REST_BODY[part + side], B = REST_BODY[next + side], d = _rd.subVectors(B, A);
+    const t = Math.min(1, Math.max(0, _rq.subVectors(p, A).dot(d) / d.lengthSq()));
+    // skin under a sleeve or a short leg slims a little more than the cloth, so it never shows through
+    const r = cloth ? (arm ? 0.84 : 0.86) : part === 'fArm' ? 0.86 : part === 'uArm' ? _lin(t, 0.55, 0.8, 0.85, 0.94)
+      : part === 'thigh' ? _lin(t, 0.6, 0.78, 0.92, 0.95) : 0.95;
+    _rq.copy(A).addScaledVector(d, t);
+    out.sub(_rq).multiplyScalar(r).add(_rq);
+  }
+  if (part === 'foot') out.x = sx * Math.abs(REST_BODY['foot' + side].x) + (p.x - sx * Math.abs(REST_BODY['foot' + side].x)) * 1.08;
+  if (arm) { out.x += sx * armDx(p.y); out.y += shoulderDy(p.x, p.y); } else out.x += sx * legDx(p.y);
+  return out;
+}
+const _rd = new V3(), _rq = new V3();
+function refFit(geo, cloth) {
+  const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+  if (!SI) return geo;
+  const p = new V3(), v = new V3(), q = new V3();
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i); v.copy(p);
+    for (let k = 0; k < 4; k++) {
+      const w = SW.getComponent(i, k); if (!w) continue;
+      refPoint(BONE_NAMES[SI.getComponent(i, k)], p, q, cloth);
+      v.addScaledVector(q.sub(p), w);
+    }
+    // the shorts sit lower, like the model's: waist and crotch come down a little
+    if (cloth) v.y -= 0.028 * sstep(0.38, 0.47, p.y) * (1 - sstep(0.57, 0.68, p.y)) * (1 - sstep(0.13, 0.17, Math.abs(p.x)));
+    // the top of the leg always sits under the shorts: draw it well in, so it can't poke through in any pose
+    if (!cloth && p.y > 0.48 && p.y < 0.72 && Math.abs(p.x) < 0.17) {
+      const b0 = BONE_NAMES[SI.getComponent(i, 0)];
+      if (b0 === 'hips' || b0.startsWith('thigh')) {
+        const k = 0.34 * sstep(0.48, 0.55, p.y), ax = Math.sign(p.x) * Math.abs(narrow(REST_BODY.thighL.x, 0.62));
+        v.x += (ax - v.x) * k; v.z += (REST_BODY.thighL.z - v.z) * k;
+      }
+    }
+    P.setXYZ(i, v.x, v.y, v.z);
+  }
+  P.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
+  return geo;
+}
+
 export function getKidShared(lod = 'hero') {
   const key = lod + '|' + bodyLevel(lod);
   let sh = _shared.get(key);
   if (!sh) {
     sh = { skin: buildSkin(lod), cloth: buildCloth(lod), eyes: buildEyes(lod), tank: buildTankParts(lod), squid: buildSquid(lod) };
     bakeBodyAO(sh.skin, sh.cloth, bodyLevel(lod));
+    refFit(sh.skin, false); refFit(sh.cloth, true);
     _shared.set(key, sh);
   }
   return sh;
@@ -1765,6 +1829,7 @@ export function getHairStyle(st, lod = 'hero') {
 export function getRestPositions(st) {
   const h = getHairStyle(st); const out = {};
   for (const n of BONE_NAMES) out[n] = (REST_BODY[n] || h.rest[n] || HEAD_C).clone();
+  for (const n of BONE_NAMES) if (/^(uArm|fArm|hand|thigh|shin|foot)[LR]$/.test(n)) refPoint(n, REST_BODY[n], out[n], false);
   return out;
 }
 const _inv = new Map();

@@ -24,7 +24,7 @@ import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
-  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo,
+  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo, STANCE,
   jetSplashGeo,
 } from './character-geo.js';
 import {
@@ -40,17 +40,19 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit } from './newkid.js';
+import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } from './newkid.js';
+import { CAST } from './cast.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
-import { bodyTypeOf, bodyGeometry } from './body-types.js';
+import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS } from './shop.js';
+const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
 const _narrow = new WeakMap();
 /** The old hair styles were shaped round the wider old head: pull them in to sit on the new one. */
 function narrowHair(geo) {
   let g = _narrow.get(geo);
-  if (!g) { g = geo.clone(); g.translate(0, -1.214, -0.012); g.scale(0.84, 1.0, 0.95); g.translate(0, 1.222, 0.014); _narrow.set(geo, g); }
+  if (!g) { g = geo.clone(); g.translate(0, -1.214, -0.012); g.scale(0.84, 1.0, 0.95); g.translate(0, 1.206, 0.014); headScale(g); _narrow.set(geo, g); }
   return g;
 }
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
@@ -184,7 +186,7 @@ function withRim(m, u, k) {
 
 // rig constants (read from the rig so modelling tweaks flow through)
 const ANKLE_H = REST.footL.y;            // ankle height above the sole
-const HIPW = Math.abs(REST.footL.x) + 0.008;
+const HIPW = Math.abs(REST.footL.x) + 0.008 + STANCE;
 const BALL_Z = 0.11, HEEL_Z = 0.065;     // toe-roll / heel-roll pivots relative to the ankle projection
 const HEAD_CTR = new THREE.Vector3(0, 0.164, 0.014); // head-bone-relative head centre
 
@@ -381,7 +383,7 @@ HOLD.blade = {
   lobby: { p: [-0.2, 0.98, 0.02], r: [-2.35, 0.25, 0.3] }, lobbyTwo: 0,
 };
 const LEG_W = 0.66, TOE_W = 0.3;
-const STANCE_IDLE =[HIPW + 0.012, 0.014, 0.19, -HIPW - 0.008, -0.01, -0.2];   // ready stance: a bit wide, toes out, left foot a touch ahead
+const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
 // back-out · forward-in · toes out
@@ -583,13 +585,13 @@ export class Character {
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
     // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    const hoodToon = this.style.hood > 0 ? STYLE.ACTIVE_TOONS?.[(this.style.hood | 0) - 1] : undefined;   // locker HOODS: any surfer can wear any hood
-    this.hoodKind = INK_ON && this.style.hood !== STYLE.NO_HOOD ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
-    if (this.hoodKind) this.helmetKind = this.hoodKind;
+    this.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
+    const cast = INK_ON ? CAST[this.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
+    if (cast?.suit && !(this.style.suit | 0)) this.style = { ...this.style, suit: cast.suit };
     // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
-    const hat = !this.shopHelmet && (!(this.style.hood > 0) || this.style.hood === STYLE.NO_HOOD) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
+    const hat = !this.shopHelmet && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
     this.costumeHat = !!hat;
     if (hat) this.shopHelmet = { id: hat };
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
@@ -597,7 +599,7 @@ export class Character {
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
     if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
-    this.body = INK_ON ? bodyTypeOf(this.style) : null;   // the surfer's body type (looks only)
+    this.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(this.style)) : null;   // the surfer's body type (looks only)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -764,7 +766,7 @@ export class Character {
     this._setTier(T_GAME);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
-      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet); hm.position.sub(rest.head);
+      const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet && !BEACH_HOODS.has(this.shopHelmet.id)); hm.position.sub(rest.head);
       this.bones.head.add(hm); this.helmet = hm;
       if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
@@ -789,7 +791,7 @@ export class Character {
       legL: lim('thighL', 'shinL', 'footL', new THREE.Vector3(1, 0, 0)),
       legR: lim('thighR', 'shinR', 'footR', new THREE.Vector3(1, 0, 0)),
     };
-    this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.985;
+    this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.998;   // near-straight legs (0.985 left the knees visibly bent)
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -1021,19 +1023,21 @@ export class Character {
   _tierParts(t) {
     const tn = TIERS[t];
     const K = getKidShared(tn), H = getHairStyle(this.style, tn);
-    const NK = INK_ON ? newKidGeometry() : null;
+    // under a hood or helmet every kid keeps the plain head shape, so the face fits the opening
+    const cast = INK_ON ? CAST[this.style.char] : null;
+    const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char) : null;
     if (NK && !this.mats.nkFace) {
       this.nkBlink = { value: 0 };
-      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink);
+      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char);
       Object.assign(this.mats, M); this._ownMats.push(...Object.values(M));
     }
     const fit = (g) => (this.helmetKind ? hoodFit(g) : g);
     const parts = [
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
-      ...(this.helmetKind || (NK && this.style.hair === STYLE.AFRO) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
+      ...(this.helmetKind || (NK && (this.style.hair === STYLE.AFRO || cast?.bald)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
       ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
-        ...(this.helmetKind || this.style.hair !== STYLE.AFRO ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
+        ...(this.helmetKind || this.style.hair !== STYLE.AFRO || cast?.bald ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
     for (const x of [...(K.extra || []), ...(this.helmetKind ? [] : H.extra || [])]) {
@@ -1621,7 +1625,7 @@ export class Character {
     this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
     const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
     this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, 0.2, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo);
+    this.liftH = lerp(0.05, 0.26, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1650,7 +1654,12 @@ export class Character {
         const q = 3 - o; SV[q] *= 0.3; SV[q + 1] *= 0.3; SV[q + 2] *= 0.3;
       }
     } else if (this.moving || this.wAim > 0.2 || dance) { for (let i = 0; i < 6; i++) SV[i] = 0; this.shufT = Math.max(this.shufT, 3); }
-    for (let i = 0; i < 6; i++) st[i] = damp(st[i], lerp(STANCE_IDLE[i] + SV[i], lerp(A[i], STANCE_LOCK[i], lk), Math.max(aimSt, lk)), lk > 0.5 ? 16 : 9, dt);
+    // aim / roll stances keep their shape, a little closer together; idle re-plants stay small
+    for (let i = 0; i < 6; i++) {
+      const lat = i === 0 || i === 3, turn = i === 2 || i === 5;
+      const aimT = lat ? Math.sign(A[i]) * Math.max(HIPW - 0.004, Math.abs(A[i]) * 0.78) : turn ? A[i] * 0.6 : A[i];
+      st[i] = damp(st[i], lerp(STANCE_IDLE[i] + SV[i] * 0.35, lerp(aimT, STANCE_LOCK[i], lk), Math.max(aimSt, lk)), lk > 0.5 ? 16 : 9, dt);
+    }
     this.idleT = idleNow ? this.idleT + dt : 0;
     if (this.fidget >= 0) { this.fidgetT += dt; if (this.fidgetT > FIDGET_LEN[this.fidget] || !idleNow) { this.fidget = -1; this.nextFidget = 4 + this.rng() * 5; this.idleT = Math.min(this.idleT, 1.5); } }
     else if (idleNow && this.idleT > this.nextFidget) { this._startFidget(); }
@@ -1737,7 +1746,7 @@ export class Character {
     const stHalf = (this.duty / this.cad) * 0.5;
     const yawP = this.yaw + this.yawRate * Math.min(tRem, 0.25) * 0.8;
     const hy = yawP + this.hipTwist;
-    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * (this.toonOn ? LEG_W : 1) * 0.85, 0.03, this.runW) * f.side;
+    const w = lerp(Math.abs(this.stance[f.side > 0 ? 0 : 3]) * (this.toonOn ? LEG_W : 1) * 0.76, 0.03, this.runW) * f.side;
     const c = Math.cos(hy), sn = Math.sin(hy);
     const ta = Math.min(tRem, 0.15), ax = this.tread ? 0 : clamp(this.ra.x, -40, 40), az = this.tread ? 0 : clamp(this.ra.z, -40, 40);
     const px = R.x + this.gvx * tRem + 0.5 * ax * ta * ta, pz = R.z + this.gvz * tRem + 0.5 * az * ta * ta;
@@ -1927,9 +1936,12 @@ export class Character {
     f.cw.x = lerp(f.from.x, f.to.x, e); f.cw.z = lerp(f.from.z, f.to.z, e);
     const rise = Math.max(0, f.to.y - f.from.y);
     const gy = lerp(f.from.y, f.to.y, sstep(0.15, 0.7, u));
-    const peak = lerp(0.5, 0.4, this.runW);
+    const peak = lerp(0.5, 0.32, this.runW);   // the heel kicks up right after push-off
     const lc = u < peak ? Math.sin((u / peak) * Math.PI * 0.5) : Math.cos(((u - peak) / (1 - peak)) * Math.PI * 0.5);
     f.cw.y = gy + (f.lift + rise * 0.6) * Math.pow(Math.max(0, lc), 1.15);
+    // running heel kick: the foot trails up behind before it comes through
+    const sl = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
+    if (sl > 0.05) { const back = 0.17 * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
     f.cyaw = f.fromYaw + wrapA(f.toYaw - f.fromYaw) * e;
     f.cn.copy(f.n).lerp(f.tn, e);
     f.pitch = f.toe * (1 - sstep(0, 0.5, u)) - f.land * sstep(0.55, 0.96, u) + 0.12 * Math.sin(Math.PI * u) * this.runW;
@@ -1951,7 +1963,7 @@ export class Character {
     // ---------------- ready stance (idle): soft knees, pelvis tipped forward, chest up and a little proud, arms hanging
     // loose with bent elbows — a coiled little athlete, never a mannequin
     const rdy = idleW * (1 - 0.35 * this.wTired);
-    P[HIPS_P + 1] -= 0.036 * idleW;
+    P[HIPS_P + 1] += 0.014 * idleW;   // the soles lift the ankles: without this the knees stay bent
     P[HIPS] += 0.07 * rdy; P[SPINE] -= 0.03 * rdy; P[CHEST] -= 0.012 * rdy; P[NECK] -= 0.02 * rdy;
     P[UARML] -= 0.1 * rdy; P[UARML + 2] += 0.07 * rdy; P[FARML] -= 0.32 * rdy; P[HANDL + 2] -= 0.12 * rdy;
     P[CLAVL + 2] -= 0.02 * rdy; P[CLAVR + 2] += 0.02 * rdy;
@@ -1990,7 +2002,7 @@ export class Character {
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
       const bob = lerp(0.014, -0.036, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
-      P[HIPS_P + 1] += gw * lerp(-0.024, -0.064, rn) * (1 + 0.5 * this.wGoo) + bob;
+      P[HIPS_P + 1] += gw * lerp(0.014, -0.02, rn) * (1 + 0.5 * this.wGoo) + bob;
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
@@ -1999,7 +2011,7 @@ export class Character {
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.05, 0.3, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (lerp(0.07, 0.56, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
@@ -2049,14 +2061,14 @@ export class Character {
     // pumping forward-in to chin height and back-out past the hip; a walk just swings loose.
     {
       const two = this.wTwo, rn = this.runW;
-      const armA = gw * lerp(0.3, 0.95, rn) * (1 - 0.35 * this.wGoo);
+      const armA = gw * lerp(0.32, 1.15, rn) * (1 - 0.35 * this.wGoo);
       const tgt = armA * Math.cos(TAU * (pL - 0.03));
       const aL = spr(sp, S_ARML, tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const aR = spr(sp, S_ARMR, -tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const fw = 1 - two;
       P[UARML] += aL * fw; P[UARMR] += aR;
       P[FARML] -= (gw * lerp(0.3, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
-      P[UARML + 2] += (0.05 + 0.13 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
+      P[UARML + 2] += (0.01 + 0.08 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
       P[UARML + 1] += 0.18 * Math.max(0, -aL) * rn * fw;                 // the forward swing crosses in a little
       P[CLAVL + 1] += 0.09 * aL * fw; P[CLAVR + 1] -= 0.07 * aR;
       P[CLAVL] -= 0.05 * Math.max(0, -aL) * rn * fw;                     // shoulder rides up on the forward pump
@@ -2136,18 +2148,18 @@ export class Character {
       const pass = sstep(0.1, -3.5, vy);                            // 0 on the way up … 1 falling: the legs switch
       const lf = ld > 0 ? FOOTL : FOOTR, lr = ld > 0 ? FOOTLR : FOOTRR, tf = ld > 0 ? FOOTR : FOOTL, tr2 = ld > 0 ? FOOTRR : FOOTLR;
       const w = lp * (1 - reach * 0.7);
-      lerpE(X, lf, 0.09 * ld, lerp(0.36, 0.16, pass), lerp(0.2, -0.12, pass), w); lerpE(X, lr, lerp(0.25, 0.9, pass), 0.12 * ld, 0, w);
-      lerpE(X, tf, -0.09 * ld, lerp(0.15, 0.33, pass), lerp(-0.27, 0.14, pass), w); lerpE(X, tr2, lerp(1.15, 0.3, pass), -0.12 * ld, 0, w);
+      lerpE(X, lf, 0.07 * ld, lerp(0.36, 0.16, pass), lerp(0.2, -0.12, pass), w); lerpE(X, lr, lerp(0.25, 0.9, pass), 0.12 * ld, 0, w);
+      lerpE(X, tf, -0.07 * ld, lerp(0.15, 0.33, pass), lerp(-0.27, 0.14, pass), w); lerpE(X, tr2, lerp(1.15, 0.3, pass), -0.12 * ld, 0, w);
       X[HIPS + 1] += 0.12 * ld * (1 - 2 * pass) * w; X[CHEST + 1] -= 0.1 * ld * (1 - 2 * pass) * w;
     }
     // push-off: both legs long, toes pointed (the body has left the ground, the feet trail)
-    lerpE(X, FOOTL, 0.09, 0.07, -0.06 - 0.06 * lp, launch); lerpE(X, FOOTLR, 1.0, 0.08, 0, launch);
-    lerpE(X, FOOTR, -0.09, 0.09, -0.1 - 0.06 * lp, launch); lerpE(X, FOOTRR, 1.1, -0.08, 0, launch);
+    lerpE(X, FOOTL, 0.075, 0.07, -0.06 - 0.06 * lp, launch); lerpE(X, FOOTLR, 1.0, 0.08, 0, launch);
+    lerpE(X, FOOTR, -0.075, 0.09, -0.1 - 0.06 * lp, launch); lerpE(X, FOOTRR, 1.1, -0.08, 0, launch);
     // landing reach: legs long and slightly apart under the body, feet flat, ready to absorb
-    lerpE(X, FOOTL, 0.11, 0.1, 0.07, reach); lerpE(X, FOOTLR, -0.08, 0.14, 0, reach);
-    lerpE(X, FOOTR, -0.11, 0.12, -0.03, reach); lerpE(X, FOOTRR, 0.05, -0.14, 0, reach);
+    lerpE(X, FOOTL, 0.085, 0.1, 0.07, reach); lerpE(X, FOOTLR, -0.08, 0.14, 0, reach);
+    lerpE(X, FOOTR, -0.085, 0.12, -0.03, reach); lerpE(X, FOOTRR, 0.05, -0.14, 0, reach);
     X[WPL] = 0; X[WPR] = 0;
-    X[KNEEL] = 0.12; X[KNEER] = -0.12;
+    X[KNEEL] = 0.03; X[KNEER] = -0.03;
     X[HIPS_P + 1] = -0.03 + 0.03 * up - 0.02 * tk - 0.03 * reach;
     X[HIPS] += 0.1 * tk - 0.06 * launch; X[SPINE] += 0.12 * tk - 0.1 * launch + 0.04 * reach; X[CHEST] += 0.05 * tk - 0.05 * launch;
     X[HLP] += -0.1 * launch + 0.12 * reach + 0.05 * tk;
@@ -2188,6 +2200,7 @@ export class Character {
       if (H.run) { lerpE(P, ANC, H.run.p[0], H.run.p[1] + 0.012 * Math.sin(TAU * 2 * this.phase), H.run.p[2] - swA * 0.08, rk); lerpE(P, ANCR, H.run.r[0] + swA * 0.4, H.run.r[1], H.run.r[2], rk); }
       else { P[ANC + 1] += 0.025 * rk; P[ANC + 2] += 0.04 * rk; P[ANCR] -= 0.18 * rk; }
     }
+    if (rk > 0.001 && !H.twoCarry) { P[ANC + 2] -= 0.035 * rk * (1 - wAim); P[ANC + 1] += 0.035 * rk * (1 - wAim); }   // sprinting: the gun rides close
     // aim: rotate about the aim pivot with the camera pitch (the dualies' post-roll lock is a lower, wider variant)
     if (wAim > 0.001) {
       const a = H.aim, lk = H.lock ? this.lockW : 0;
@@ -3453,51 +3466,27 @@ export class Character {
     D[MCURVE] = Math.max(D[MCURVE], 0.8); D[EARS] = 0.15 + 0.2 * Math.abs(yaw);
   }
 
-  // Locker: relaxed hand-on-hip weight shifts, looking at the camera (the viewer), a head tilt now and then
-  _dLocker(D, t) {
+  // Menus, locker and lobby: the model sheet's stance. Standing straight, arms down at the sides, legs apart,
+  // facing the viewer; only a small weight shift and a head tilt now and then.
+  _dStand(D, t) {
     const H = this.hold;
-    const w = Math.sin(t * TAU / 6.5), br = 0, cyc = t % 9;   // breathing: _breathe
-    setE(D, FOOTL, 0.12, ANKLE_H, 0.02); setE(D, FOOTR, -0.115, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.26; D[FOOTRR + 1] = -0.24;
-    if (w > 0) { D[FOOTRR] = 0.22 * w; D[FOOTR + 2] += 0.02 * w; } else { D[FOOTLR] = -0.22 * w; D[FOOTL + 2] -= 0.02 * w; }
-    D[HIPS_P] = 0.03 * w; D[HIPS_P + 1] = -0.035 - 0.012 * Math.abs(w); D[HIPS + 2] = 0.075 * w; D[HIPS + 1] = 0.05 * w;
-    D[SPINE + 2] = -0.045 * w; D[CHEST + 2] = -0.03 * w; D[CHEST] = -0.03 - 0.02 * br; D[CLAVL + 2] = 0.02 * br; D[CLAVR + 2] = -0.02 * br;
-    const tilt = win(cyc, 3.2, 3.6, 4.6, 5.1), look = win(cyc, 6.2, 6.6, 7.2, 7.7);
-    D[HEAD + 2] = -0.04 * w - 0.14 * tilt; D[HEAD] = -0.04 + 0.02 * br; D[HEAD + 1] = 0.25 * look;
-    D[LOOKX] = 0.28 * look; D[LOOKY] = 0.05;
-    // free hand on the hip, the weapon hand relaxed at the side
-    D[LTW] = 1; setE(D, LTGT, 0.17, 0.745, -0.005); D[IKL] = 0;
-    D[UARML + 2] = 0.9; D[FARML] = -1.6; D[HANDL] = 0.3; D[HANDL + 2] = 0.6; D[POLEL] = 1; D[POLEL + 1] = 0.1; D[POLEL + 2] = -0.35;
-    setAnc(D, H.carry); D[ANC + 1] += 0.005 * br;
-    if (H.twoCarry) { D[IKL] = 0; lerpE(D, ANC, -0.19, 0.74, 0.12, 1); }
-    D[MCURVE] = 0.95; D[MTILT] = 0.12 * tilt; D[BROWY] = 0.2 * tilt; D[EYE] = 0.95; D[HANDPL] = 1.4; D[EARS] = 0.3 + 0.3 * tilt;
+    const w = Math.sin(t * TAU / 7), cyc = t % 9;                 // breathing: _breathe
+    const x = 0.096;
+    setE(D, FOOTL, x, ANKLE_H, 0.01); setE(D, FOOTR, -x, ANKLE_H, 0.01); D[FOOTLR + 1] = 0.1; D[FOOTRR + 1] = -0.1;
+    D[HIPS_P] = 0.008 * w; D[HIPS_P + 1] = -0.004; D[HIPS + 2] = -0.012 * w; D[SPINE + 2] = 0.008 * w;
+    const tilt = win(cyc, 3.4, 3.8, 4.8, 5.3), look = win(cyc, 6.4, 6.8, 7.4, 7.9);
+    D[HEAD + 2] = -0.08 * tilt; D[HEAD + 1] = 0.22 * look; D[LOOKX] = 0.25 * look; D[LOOKY] = 0.03;
+    setAnc(D, H.carry);
+    D[IKR] = 0; D[IKL] = 0; D[LTW] = 0;                           // free arms: both just hang
+    D[UARML] = 0; D[UARML + 2] = -0.085; D[FARML] = -0.1;
+    D[UARMR] = 0; D[UARMR + 2] = 0.085; D[FARMR] = -0.1;
+    if (this.weaponKind === 'brolly') D[FARMR] = -1.2;              // the long umbrella stays off the ground
+    D[MCURVE] = 0.8; D[MTILT] = 0.1 * tilt; D[EYE] = 0.95; D[HANDPL] = 1.4; D[EARS] = 0.3 + 0.3 * tilt;
   }
 
-  // Loadout / lobby: confident weapon-presenting stance with breathing and a periodic flourish
-  _dLobby(D, t) {
-    const H = this.hold;
-    const br = 0;   // breathing: _breathe
-    const cyc = t % 7;
-    const fl = win(cyc, 4.6, 4.9, 5.6, 6.1);
-    setE(D, FOOTL, 0.15, ANKLE_H, 0.02); setE(D, FOOTR, -0.15, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.3; D[FOOTRR + 1] = -0.28;
-    D[HIPS_P + 1] = -0.05 - 0.004 * br; D[HIPS_P] = 0.012; D[HIPS + 2] = -0.05; D[HIPS + 1] = 0.08;
-    D[SPINE + 1] = -0.05; D[SPINE + 2] = 0.03; D[CHEST] = -0.1 - 0.015 * br; D[CHEST + 1] = -0.08;
-    D[HEAD] = -0.1; D[HEAD + 2] = -0.1; D[HEAD + 1] = 0.12; D[NECK + 1] = 0.05;
-    setAnc(D, H.lobby);
-    D[ANC + 1] += 0.006 * br;
-    D[POLER] = -0.9; D[POLER + 1] = -0.4; D[POLER + 2] = -0.1;
-    if (H.lobbyTwo) { D[IKL] = 1; D[LTW] = 0; D[CHEST + 1] = 0.05; }
-    else {
-      D[LTW] = 1; setE(D, LTGT, 0.17, 0.745, -0.005); D[IKL] = 0;
-      D[UARML + 2] = 0.9; D[FARML] = -1.6; D[HANDL] = 0.3; D[HANDL + 2] = 0.6;
-      D[POLEL] = 1; D[POLEL + 1] = 0.1; D[POLEL + 2] = -0.35;
-    }
-    // flourish: a quick re-grip / twirl and a proud chin-up
-    if (this.animKind === 'shooter' || this.animKind === 'blaster') { D[SPIN] = wrapA(TAU * ease((cyc - 4.8) / 0.55)) * (cyc > 4.8 && cyc < 5.5 ? 1 : 0); D[ANC + 1] += 0.05 * fl; }
-    else D[ANCR] -= 0.2 * fl;
-    D[HEAD] -= 0.08 * fl; D[HIPS_P + 1] -= 0.015 * fl;
-    D[MCURVE] = 1; D[MTILT] = 0.22; D[BROW] = -0.25; D[EYE] = 0.92; D[LOOKX] = -0.12; D[LOOKY] = 0.04;
-    D[MOPEN] = 0.2 * fl; D[HANDPL] = H.lobbyTwo ? 0 : 1.5; D[EARS] = 0.45 + 0.4 * fl;
-  }
+  _dLocker(D, t) { this._dStand(D, t); }
+
+  _dLobby(D, t) { this._dStand(D, t); }
 
   // ---------------------------------------------------------------------------------------------
   // Pose application: kid transform → pelvis reach → torso FK → head → leg IK → arm IK → face → hair → tank
@@ -3588,7 +3577,7 @@ export class Character {
       for (let i = 0; i < 2; i++) {
         const leg = i === 0 ? this.limbs.legL : this.limbs.legR, ft = i === 0 ? this._fL : this._fR;
         _v4.copy(leg.up.position).applyQuaternion(B.hips.quaternion).add(B.hips.position);
-        _v5.subVectors(ft, _v4); const d = _v5.length(), mxr = this.legReach * 0.97;
+        _v5.subVectors(ft, _v4); const d = _v5.length(), mxr = this.legReach * 0.996;
         if (d > mxr) ft.copy(_v4).addScaledVector(_v5, mxr / d);
       }
     }

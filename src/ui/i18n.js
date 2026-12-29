@@ -793,6 +793,18 @@ Shades on, always sunny.|Con gafas, siempre soleado.
 Soft, puffy, never dry.|Suave y esponjoso, nunca seco.
 Three flavours, one bite missing.|Tres sabores y un mordisco.
 A little sour, very fresh.|Un poco ácido, muy fresco.
+The leader.|La líder.
+Strong and kind.|Fuerte y bonachón.
+Always curious.|Siempre curiosa.
+Up to something.|Algo está tramando.
+Pure joy.|Pura alegría.
+Plays to win.|Juega a ganar.
+The artist.|La artista.
+Still half asleep.|Todavía medio dormido.
+Makes everyone laugh.|Hace reír a todos.
+Never backs down.|Nunca se rinde.
+Looking good.|Siempre con estilo.
+Quiet, big heart.|Callada, de gran corazón.
 Sunny|Soleado
 of mouse travel per 360° turn|de ratón por cada vuelta
 up to 8 kids|hasta 8 jugadores
