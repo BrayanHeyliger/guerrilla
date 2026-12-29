@@ -215,7 +215,7 @@ function expression(a, W, H) {
   for (let y = Math.floor(My - 22 * s); y <= My + 22 * s; y++) for (let x = Math.floor(Mx - 44 * s); x <= Mx + 44 * s; x++) {
     const u = (x - Mx) / (25 * s), v = (y - My) / (10 * s);
     const w = Math.exp(-v * v) * (1 - sstep(1.1, 1.75, Math.abs(u)));
-    const lift = ((u > 0 ? 7 : 4.5) * Math.min(1.2, u * u) - 1) * s * w;
+    const lift = ((u > 0 ? 11.5 : 8.5) * Math.min(1.2, u * u) - 1) * s * w;
     put(x, y, x, y + lift);
   }
 }

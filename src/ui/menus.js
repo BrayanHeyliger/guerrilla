@@ -34,7 +34,7 @@ import { installHome } from './home.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
-import { SHOP_HELMETS, wearable, priceOf, levelNeeded } from '../game/shop.js';
+import { SHOP_HELMETS, SHOP_HATS, wearable, priceOf, levelNeeded } from '../game/shop.js';
 import { installLoading } from './loading.js';
 import { installResults } from './results.js';
 import { installPlay } from './play.js';
@@ -178,6 +178,7 @@ const LOCKER_TABS = [
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
   { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
+  { id: 'gorro', label: 'GORROS', icon: 'hanger', sections: ['gorro'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
@@ -1033,6 +1034,7 @@ export class Menus {
       pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
       helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      gorro: { key: 'gorro', title: 'GORROS', count: SHOP_HATS.length + 1, names: ['Sin gorro', ...SHOP_HATS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
       suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
@@ -1132,8 +1134,8 @@ export class Menus {
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
     const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0,
       // a bare-headed surfer keeps no hood; picking a hooded one gives that surfer's own hood back
-      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: presets[t._i].style.hood || 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
+      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0, gorro: style.gorro | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: presets[t._i].style.hood || 0, helm: 0, gorro: 0 }) : cardLook(t._sec.key, t._i, style));
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
@@ -1167,7 +1169,7 @@ export class Menus {
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' || sec.art === 'garment' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' || sec.key === 'gorro' || sec.art === 'garment' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
       if (tiles.length) untry();
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
@@ -1200,7 +1202,7 @@ export class Menus {
         if (sec.art !== 'portrait' && sec.art !== 'garment') continue;
         const cloth = sec.art === 'garment';
         // clothes: your surfer without hood, helmet or costume, so nothing hides or cuts the piece
-        const look = cloth ? { ...tileStyle(t), toon: 99, hood: 0, helm: 0, suit: 0 } : tileStyle(t);
+        const look = cloth ? { ...tileStyle(t), toon: 99, hood: 0, helm: 0, gorro: 0, suit: 0 } : tileStyle(t);
         const hd = safeCall(() => sc.portrait({ style: look, color: col, kind: sec.kind, size: cloth ? 512 : sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
           if (!cv || g !== gen || !t.isConnected) return;
           if (cloth) cv = cropGarment(cv, sec.key);
@@ -1230,7 +1232,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['gorro', 'GORRO'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;

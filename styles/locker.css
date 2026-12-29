@@ -48,3 +48,6 @@
 .iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { padding: 0 8px; min-width: 0; font-size: min(17px, 1.75vw); letter-spacing: 0; }
 /* short phones (375 pt high): keep the footer buttons clear of the bottom edge */
 @media (max-height: 380px) { .iw-ui .iw-screen.iw-locker .iw-locker__body { top: 66px; bottom: 9px; height: auto; } }
+
+/* head cards: the face sits a little lower, so the hat or hood is not hidden behind the price */
+.iw-locker .iw-ltile--head.has-pic .iw-ltile__art canvas { transform: translateY(18%) scale(1.08); }

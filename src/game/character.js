@@ -44,7 +44,7 @@ import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } fro
 import { CAST } from './cast.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
-import { SHOP_HELMETS } from './shop.js';
+import { SHOP_HELMETS, SHOP_HATS } from './shop.js';
 const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -618,6 +618,8 @@ export class Character {
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
     // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
     this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
+    // an open beach hat (GORROS): only on a bare head; it covers the hair
+    this.beachHat = this.shopHelmet || this.helmetKind ? null : SHOP_HATS[(this.style.gorro | 0) - 1] || null;
     if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
     this.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(this.style)) : null;   // the surfer's body type (looks only)
@@ -792,6 +794,7 @@ export class Character {
       if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
+    if (this.beachHat) { const hm = buildHelmet(this.beachHat.id); hm.scale.setScalar(0.54); hm.position.set(0, 1.16, 0.026).sub(rest.head); this.bones.head.add(hm); this.hatMesh = hm; }   // fitted to the new, smaller head
     if (this.crabSuit) addCrabGear(this.bones);
     // body type: wider shoulders / hips and a bigger or smaller head (the girth is in the meshes, the height in the pose)
     if (this.body) {
@@ -1057,12 +1060,12 @@ export class Character {
     const parts = [
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
-      ...(this.helmetKind || (NK && (this.style.hair === STYLE.AFRO || cast?.bald)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
+      ...(this.helmetKind || this.beachHat || (NK && (this.style.hair === STYLE.AFRO || cast?.bald)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
       ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
-        ...(this.helmetKind || this.style.hair !== STYLE.AFRO || cast?.bald ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
+        ...(this.helmetKind || this.beachHat || this.style.hair !== STYLE.AFRO || cast?.bald ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
-    for (const x of [...(K.extra || []), ...(this.helmetKind ? [] : H.extra || [])]) {
+    for (const x of [...(K.extra || []), ...(this.helmetKind || this.beachHat ? [] : H.extra || [])]) {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }

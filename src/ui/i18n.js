@@ -160,6 +160,8 @@ OUTFIT|Ropa
 HOODS|Gorros
 HOOD|Gorro
 CASCOS|Cascos
+GORROS|Gorros
+GORRO|Gorro
 CASCO|Casco
 Sin casco|Sin casco
 TOP|Camiseta
