@@ -8,6 +8,7 @@ import { NK_MESH, NK_FACE, NK_SHUT, NK_FADE } from './newkid-data.js';
 const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
 const CHIN_Y = 1.055, Z0 = 0.011;                    // where those land on the rig
+const NECK_DROP = 0.016;                             // the head sits this much lower: the neck matches the reference
 const BASE = [154, 74, 63];                          // the skin colour the face was painted on
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -23,7 +24,7 @@ function build(name, { shade = null } = {}) {
   for (let i = 0; i < n; i++) {
     const px = P[i * 3] / 32, py = P[i * 3 + 1] / 32, d = P[i * 3 + 2] / 32;
     const x = (px - CX) * S, y = CHIN_Y + (CHIN_PY - py) * S, z = Z0 + (D0 - d) * S;
-    pos.set([x, y, z], i * 3);
+    pos.set([x, y - NECK_DROP, z], i * 3);
     const nx = N[i * 3] / 127, ny = N[i * 3 + 1] / 127, nz = N[i * 3 + 2] / 127;
     nor.set([nx, ny, nz], i * 3);
     if (U) uv.set([U[i * 2] / 65535, U[i * 2 + 1] / 65535], i * 2);
@@ -68,6 +69,7 @@ export function hoodFit(geo, neck = false) {
   let g = _hooded.get(geo);
   if (!g) {
     g = geo.clone();
+    g.translate(0, NECK_DROP, 0);                     // hoods and helmets keep their own fit
     if (neck) { g.translate(0, -0.99, 0); g.scale(0.95, 1.3, 0.95); g.translate(0, 0.99, 0.045); }   // reaches up to the raised chin
     else {
       g.translate(0, -1.135, -0.011); g.scale(1.06, 1.06, 1.0); g.translate(0, 1.186, 0.07);   // close to the window, behind the rim

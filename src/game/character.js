@@ -51,7 +51,7 @@ const _narrow = new WeakMap();
 /** The old hair styles were shaped round the wider old head: pull them in to sit on the new one. */
 function narrowHair(geo) {
   let g = _narrow.get(geo);
-  if (!g) { g = geo.clone(); g.translate(0, -1.214, -0.012); g.scale(0.84, 1.0, 0.95); g.translate(0, 1.222, 0.014); _narrow.set(geo, g); }
+  if (!g) { g = geo.clone(); g.translate(0, -1.214, -0.012); g.scale(0.84, 1.0, 0.95); g.translate(0, 1.206, 0.014); _narrow.set(geo, g); }
   return g;
 }
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
