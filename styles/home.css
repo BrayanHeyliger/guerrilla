@@ -70,3 +70,4 @@
 .hm-tile span { white-space: normal; line-height: 1.05; overflow: visible; letter-spacing: -.2px; font-size: max(11px, min(1.55vw, calc(20 * var(--s)))); }
 .hm-play > span { overflow: hidden; }
 .hm-play small { white-space: normal; }
+@media (max-width: 700px) { .iw-main.hm .hm-tile { padding-left: 4px; padding-right: 2px; } .hm-tile span { letter-spacing: -.45px; } .hm-play small { font-size: 11px; text-wrap: balance; } .iw-main.hm .hm-play { gap: 10px; padding: 0 10px; } }
