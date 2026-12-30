@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PLACEMENTS as BASE } from '../tidewater/props.js';
 import { SQ, TERR } from '../tidewater/layout.js';
+import { TUN } from './layout.js';
 
 const P = Math.PI;
 
@@ -217,19 +218,52 @@ export function register(D, H) {
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; B.sph(ns('foliage'), i % 2 ? C.jungle : C.jungleLt, 3.2 + (i % 3), Math.cos(a) * 46, 2, Math.sin(a) * 46, { ws: 8, hs: 6, sy: 0.6 }); }
       for (let i = 0; i < 5; i++) B.sph(ns('paint'), '#e9e4ee', 2.2 + i * 0.9, i * 1.9, 43 + i * 3.6, i * 0.6, { ws: 10, hs: 8 });
     } };
+  // ------------------------------------------------------------------------------------------------ the tunnels
+  // dressing for the west tunnel (pos = map centre, y 0; the mirrored copy dresses the east one)
+  D.paraiso_tunnel = { desc: 'Pool deck over a fighting tunnel: water ceiling inside, pool on top', params: {}, variants: 1, mount: 'ground',
+    build(B) {
+      B.aoBase = null;
+      const { x0, x1, z0, z1, ceil, top } = TUN, cx = (x0 + x1) / 2, w = x1 - x0, L = z1 - z0;
+      // the "glass floor" of the pool seen from below: glowing water, light ripples, frames, floats and fish
+      B.box(ns('glow'), '#1796c8', w - 0.9, 0.04, L - 0.5, cx, ceil - 0.02, 0, { r: 0.005 });
+      for (let i = 0; i < 26; i++) {
+        const z = z0 + 0.6 + (i / 25) * (L - 1.2), ph = i * 1.7;
+        B.tube(ns('glow'), i % 2 ? '#7fe8ff' : '#48c6ee', [0, 1, 2, 3, 4, 5].map((k) => [x0 + 0.55 + (k / 5) * (w - 1.1), ceil - 0.06, z + Math.sin(k * 1.9 + ph) * 0.28]), 0.022, { radial: 4 });
+      }
+      for (let z = z0 + 0.3; z <= z1 - 0.2; z += 2.62) B.box('paint', '#fdf8ee', w - 0.7, 0.13, 0.16, cx, ceil - 0.07, z, { r: 0.03 });
+      for (const [x, z, c] of [[cx - 0.9, -6.4, '#ff5a8c'], [cx + 0.8, -3.6, '#ffc21f'], [cx - 0.3, 3.3, '#ff8a1f'], [cx + 0.9, 6.3, '#7c55e8']]) B.tor('gloss', c, 0.42, 0.13, x, ceil - 0.11, z, { rx: HP, ts: 22, rs: 8 });
+      for (const [x, z, k] of [[cx + 0.5, -5.2, 0], [cx - 0.6, -2.2, 1], [cx + 0.2, 1.9, 2], [cx - 0.8, 5.0, 0], [cx + 0.6, 7.0, 1]]) {
+        const c = ['#ffb02e', '#ff6f61', '#ffe14a'][k];
+        B.sph(ns('glow'), c, 0.2, x, ceil - 0.08, z, { ws: 10, hs: 6, sx: 1.6, sy: 0.2, sz: 0.8 });
+        B.cyl(ns('glow'), c, 0.2, 0.03, x - 0.42, ceil - 0.08, z, { seg: 3 });
+        B.sph(ns('gloss'), '#14303f', 0.04, x + 0.18, ceil - 0.12, z + 0.05, { ws: 6, hs: 4 });
+      }
+      // glowing strips along the walls + neon arches over the doors and mouths
+      for (const x of [x0 + 0.43, x1 - 0.43]) for (const [a, b] of [[z0, -5.4], [-1.4, 1.4], [5.4, z1]]) { B.box(ns('glow'), '#ff4fa0', 0.04, 0.09, b - a - 0.2, x, 2.55, (a + b) / 2, { r: 0.01 }); B.box(ns('glow'), '#4ff0d0', 0.04, 0.09, b - a - 0.2, x, 0.18, (a + b) / 2, { r: 0.01 }); }
+      for (const x of [x0 - 0.02, x1 + 0.02]) for (const z of [-3.4, 3.4]) { B.tube(ns('glow'), '#ffd23f', Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (i / 10); return [x, 1.95 + Math.sin(a) * 1.0, z - Math.cos(a) * 2.0]; }), 0.07, { radial: 6 }); }
+      // on top: coping, a shallow pool down the middle, floats, ladder, parasols
+      for (const x of [x0, x1]) B.box('paint', '#ff8a1f', 0.22, 0.18, L, x, top + 0.02, 0, { r: 0.05 });
+      B.box(ns('gloss'), '#57d8f5', 2.1, 0.05, 9.5, cx + 0.55, top + 0.02, 0, { r: 0.01 });
+      for (const dx of [-1.1, 1.1]) B.box('paint', '#fdf8ee', 0.18, 0.11, 9.8, cx + 0.55 + dx, top + 0.05, 0, { r: 0.03 });
+      for (const dz of [-4.85, 4.85]) B.box('paint', '#fdf8ee', 2.4, 0.11, 0.18, cx + 0.55, top + 0.05, dz, { r: 0.03 });
+      for (const [z, c] of [[-3.1, '#ffc21f'], [0.4, '#ff5a8c'], [3.4, '#7c55e8']]) B.tor('gloss', c, 0.36, 0.12, cx + 0.55 + Math.sin(z) * 0.4, top + 0.13, z, { rx: HP, ts: 22, rs: 8 });
+      for (const z of [z0 + 0.5, z1 - 0.5]) { B.cyl('wood', C.bambooDk, 0.05, 2.4, x1 - 0.4, top + 1.2, z, { seg: 6 }); thatch(B, x1 - 0.4, top + 2.3, z, 1.1, 0.65); }
+    } };
 }
 
 // ------------------------------------------------------------------------------------------------ set dressing
 // Tidewater's cover stays; its clock tower becomes the water park; island pieces are added around the square.
-const base = BASE.filter((it) => !/_clocktower$|_slidetower$|_lazyriver$|_bowlslide$|_mushroom$|bunting$/.test(it.type));
+const inTunnel = (it) => { const [x, , z] = it.pos, ax = Math.abs(x); return ax > 12.2 && ax < 17.8 && Math.abs(z) < 15 && !/colonnade|arcadefront|kerb|pier|lifeboat|townhall|balustrade|rampbal|searail/.test(it.type); };
+const base = BASE.filter((it) => !inTunnel(it) && !/_clocktower$|_slidetower$|_lazyriver$|_bowlslide$|_mushroom$|bunting$/.test(it.type));
 export const PLACEMENTS = [
+  { type: 'paraiso_tunnel', pos: [0, 0, 0] },
   { type: 'tidewater_slidetower', pos: [0, TERR.daisTop, 0], rotY: 0, mirror: false },
   { type: 'tidewater_lazyriver', pos: [0, SQ, 0], rotY: 0, mirror: false },
   { type: 'tidewater_bowlslide', pos: [-33, -1.6, -17], rotY: 0 },
   { type: 'tidewater_mushroom', pos: [-6.2, SQ, -32.5] },
   { type: 'tidewater_mushroom', pos: [14.6, SQ, -22] },
   { type: 'paraiso_tikibar', pos: [-23.2, 0, -25], rotY: P / 2 },
-  { type: 'paraiso_totem', pos: [-13.2, SQ, -9.4], rotY: -0.7, seed: 0 },
+  { type: 'paraiso_totem', pos: [-11.4, SQ, -9.6], rotY: -0.7, seed: 0 },
   { type: 'paraiso_totem', pos: [12.2, SQ, -36.4], rotY: -0.4, seed: 1 },
   { type: 'paraiso_grove', pos: [-24.2, 0, -33.5], seed: 2 },
   { type: 'paraiso_grove', pos: [-24.4, 0, -4.2], seed: 5 },
