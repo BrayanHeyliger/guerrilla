@@ -386,7 +386,9 @@ HOLD.blade = {
 const LEG_W = 0.66, TOE_W = 0.3;
 // Walk and run feel. A run keeps the feet close to the ground with almost no flight, so the body glides instead of
 // hopping: duty/half are the run's stance share and half stride, the rest are how much the body rises, squashes and kicks.
-const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.38,
+const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.8, armRun: 1.05, elbowRun: 0.8,
+  // whole-body posture: walking is tall and loose, running drives forward, running while shooting crouches behind the gun
+  tall: 0.2, aimLean: 0.42, aimCrouch: 0.075, shoulders: 0.2, lowGun: 0.15, gunDown: 0.8,
   halfWalk: 0.25, armWalk: 0.55, elbowWalk: 0.38, yawWalk: 0.15, rollWalk: 0.07, swayWalk: 0.028, liftWalk: 0.065 };
 const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
@@ -2074,8 +2076,16 @@ export class Character {
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.07, g.lean, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (lerp(0.07, g.lean, rn) * (1 - bk * 1.3) * (1 - (g.aimLean ?? 0.55) * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
+      // posture: a walk stands tall with the chest open and the gun held low; a run rounds the shoulders forward;
+      // shooting on the move drops the hips and hunches behind the gun
+      const walkP = gw * (1 - rn) * (1 - this.wAim), runP = gw * rn * (1 - this.wAim), fireP = gw * this.wAim;
+      const tall = (g.tall || 0) * walkP, sh = g.shoulders || 0;
+      P[SPINE] -= tall * 0.45; P[CHEST] -= tall * 0.55; P[NECK] += tall * 0.3;
+      P[CLAVL + 1] += sh * runP; P[CLAVR + 1] -= sh * runP;
+      P[CLAVL + 1] -= sh * 0.6 * walkP; P[CLAVR + 1] += sh * 0.6 * walkP;
+      P[HIPS_P + 1] -= (g.aimCrouch || 0) * fireP; P[CHEST] += 0.1 * fireP * (g.aimCrouch ? 1 : 0);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
@@ -2125,13 +2135,13 @@ export class Character {
     {
       const two = this.wTwo, rn = this.runW;
       const gk = this.gait || GAIT;
-      const armA = gw * lerp(gk.armWalk, 1.15, rn) * (1 - 0.35 * this.wGoo);
+      const armA = gw * lerp(gk.armWalk, gk.armRun ?? 1.15, rn) * (1 - 0.35 * this.wGoo);
       const tgt = armA * Math.cos(TAU * (pL - 0.03));
       const aL = spr(sp, S_ARML, tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const aR = spr(sp, S_ARMR, -tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const fw = 1 - two;
       P[UARML] += aL * fw; P[UARMR] += aR;
-      P[FARML] -= (gw * lerp(gk.elbowWalk, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
+      P[FARML] -= (gw * lerp(gk.elbowWalk, gk.elbowRun ?? 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
       P[UARML + 2] += (0.01 + 0.08 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
       P[UARML + 1] += 0.18 * Math.max(0, -aL) * rn * fw;                 // the forward swing crosses in a little
       P[CLAVL + 1] += 0.09 * aL * fw; P[CLAVR + 1] -= 0.07 * aR;
@@ -2265,6 +2275,9 @@ export class Character {
       else { P[ANC + 1] += 0.025 * rk; P[ANC + 2] += 0.04 * rk; P[ANCR] -= 0.18 * rk; }
     }
     if (rk > 0.001 && !H.twoCarry) { P[ANC + 2] -= 0.035 * rk * (1 - wAim); P[ANC + 1] += 0.035 * rk * (1 - wAim); }   // sprinting: the gun rides close
+    // walking and not shooting: the gun hangs low beside the hip, muzzle down
+    const gp = this.gait || GAIT, low = gw * (1 - this.runW) * (1 - wAim) * one;
+    if (low > 0.001) { P[ANC + 1] -= (gp.lowGun || 0) * low; P[ANCR] += (gp.gunDown || 0) * low; }
     // aim: rotate about the aim pivot with the camera pitch (the dualies' post-roll lock is a lower, wider variant)
     if (wAim > 0.001) {
       const a = H.aim, lk = H.lock ? this.lockW : 0;
