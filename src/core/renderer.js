@@ -144,8 +144,18 @@ export class Renderer {
   _pr() {
     const d = window.devicePixelRatio || 1;
     if (this.sharp) return Math.min(d, Math.max(this.q.pixelRatio, 2));
-    return Math.min(d, this.q.pixelRatio) * (this.dynScale || 1);
+    return this._basePr(d) * (this.dynScale || 1);
   }
+
+  // A match in the iPhone app draws up to 2x (1.5x on a 3x screen looked pixelated), capped at about 3.6 million
+  // pixels so a big iPad does not pay for more than it did before. Dynamic scale steps back down if frames get slow.
+  _basePr(d = window.devicePixelRatio || 1) {
+    const base = Math.min(d, this.q.pixelRatio);
+    if (!this.hd) return base;
+    return Math.max(base, Math.min(d, 2, Math.sqrt(3.6e6 / (window.innerWidth * window.innerHeight))));
+  }
+
+  get hd() { return !!this.touch && !this.settings.lite && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
 
   setSharp(on) {
     on = !!on && this.touch && !this.settings.lite;
@@ -238,6 +248,7 @@ export class Renderer {
   // halved density is immediately visible as blur on a 3x screen. Reducing resolution bought ~3 frames and cost the
   // whole image.
   dynFloor() {
+    if (this.hd && this._basePr() > this.q.pixelRatio) return this.q.pixelRatio / this._basePr();
     if (this.touch) return this.q.bloom ? 0.875 : 1;   // the fuller preset may soften one small step to stay fluid
     // one small step at most: a picture that turns soft mid-match reads as broken graphics
     return 0.875;

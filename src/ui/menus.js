@@ -2743,7 +2743,7 @@ export class Menus {
       shownMap = m.id; shownTime = time;
       const img = h('img', { class: 'iw-lstage__img', alt: '', draggable: 'false' });
       img.addEventListener('error', () => { img.replaceWith(h('span', { class: 'iw-lstage__img iw-lstage__fb', html: m.thumb || mapThumb(m, 3) })); }, { once: true });
-      img.src = stageArt(m.id, time, true);
+      img.src = stageArt(m.id, time, false);
       const olds = [...stImgs.children];
       if (!first && !reduced) img.style.setProperty('--dir', dir < 0 ? -1 : 1), img.classList.add(dir ? 'is-slide' : 'is-fade');
       stImgs.appendChild(img);
