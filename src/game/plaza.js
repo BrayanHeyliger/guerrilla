@@ -161,8 +161,8 @@ export class Plaza {
     B.cyl(1.35, 1.35, 0.22, C.navy, 0, 8.2, -23, 24); B.cyl(0.7, 0.7, 1.0, '#ffe98a', 0, 8.8, -23, 16); B.add(new THREE.ConeGeometry(1.05, 1.0, 24), C.red, 0, 9.8, -23);
     B.box(1.1, 1.8, 0.2, C.woodD, 0, 0.9, -21.33);
     this._solid(0, -23, 1.9);
-    this._sign(T('STORY', 'HISTORIA'), 0, 11.2, -23, 6);
-    this._zone(0, -20.5, 3.2, T('Story', 'Historia'), { note: T('Chapter 1 opens soon.', 'El capítulo 1 se abre pronto.') });
+    this._sign(T('LIGHTHOUSE', 'FARO'), 0, 11.2, -23, 6);
+    this._zone(0, -20.5, 3.2, T('Lighthouse', 'Faro'), { note: T('The light of the water fair.', 'La luz de la feria del agua.') });
 
     // fair entrance arch
     for (const x of [-4.6, 4.6]) { B.cyl(0.28, 0.34, 4.6, C.blue, x, 2.3, -9, 14); B.ball(0.45, C.yellow, x, 4.85, -9); this._solid(x, -9, 0.45); }

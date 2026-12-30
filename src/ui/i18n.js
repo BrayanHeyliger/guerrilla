@@ -64,7 +64,7 @@ Murk Bomb Barrage|Lluvia de niebla
 Bubble Guard|Escudo burbuja
 Deep Sonar|Sonar
 Vortex Strike|Remolino
-Twister Zooka|Bazuca tornado
+Twister Cannon|Cañón tornado
 Howl Box|Altavoz
 Rogue Wave|Ola salvaje
 Bubble Blower|Pompero

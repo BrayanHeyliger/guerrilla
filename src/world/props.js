@@ -633,7 +633,7 @@ function drawStreetPrint(x) {
     x.beginPath(); x.moveTo(140, 96); x.lineTo(108, 170); x.lineTo(134, 170); x.lineTo(112, 248); x.lineTo(160, 156); x.lineTo(134, 156); x.lineTo(156, 96); x.closePath(); x.fill(); x.stroke();
     miniSquid(x, 62, 172, 30, I.cream, I.coraldk, '#fff');
     miniSquid(x, 200, 188, 30, I.cream, I.tealdk, '#fff');
-    txt(x, 'TURF WAR', w / 2, 46, 46, FD, I.navy, I.cream, 10, w - 20);
+    txt(x, 'SOAK WAR', w / 2, 46, 46, FD, I.navy, I.cream, 10, w - 20);
     ribbon(x, w / 2, 282, 170, 44, I.mustard, '#b98f2f');
     txt(x, 'FINALS', w / 2, 284, 36, FD, I.navy, null, 0, 160);
     txt(x, 'SAT · 8PM', w / 2, 326, 22, FT, I.navy, null, 0, w - 30, 'center');
@@ -819,7 +819,7 @@ function drawStreetPrint(x) {
     x.fillStyle = I.lav; splatShape(x, 420, 70, 50, 9, 1);
     miniSquid(x, 108, 118, 52, I.navy, '#fff', I.navy);
     txt(x, 'SOAK THE TOWN', 336, 88, 50, FD, I.navy, null, 0, 300);
-    txt(x, 'TURF WAR · SEASON 3', 336, 140, 26, FD, I.coral, null, 0, 300);
+    txt(x, 'SOAK WAR · SEASON 3', 336, 140, 26, FD, I.coral, null, 0, 300);
     txt(x, 'NEW STAGES · NEW GEAR · SAME SURFERS', 336, 180, 13, FT, I.navy, null, 0, 300);
     x.fillStyle = I.teal; x.fillRect(0, h - 26, w, 26); txt(x, 'KELPLINE TERMINAL NOW OPEN', w / 2, h - 13, 12, FT, I.cream, null, 0, w - 40);
     vignette(x, w, h, 0.14);

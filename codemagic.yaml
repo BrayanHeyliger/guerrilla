@@ -25,7 +25,7 @@ workflows:
       - name: Dependencias y juego
         script: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm run check && python3 tools/build-dist.py && npx cap sync ios
+          npm run check && python3 tools/build-dist.py && rm -rf dist/tools && npx cap sync ios
       - name: Preparar la firma
         script: xcode-project use-profiles --project ios/App/App.xcodeproj
       - name: Número de compilación

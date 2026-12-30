@@ -444,7 +444,7 @@ export const SPECIALS = {
   strike: { id: 'strike', name: 'Vortex Strike', blurb: 'Pick a spot on the map and launch a missile. It lands as a huge swirling vortex of water.',
     aimTime: 7, flight: 2.2, radius: 5.5, duration: 4.5, dps: 62, pull: 1.6 },
   // bazooka: tall narrow twisters in quick succession, long range, one-shot splats
-  zooka: { id: 'zooka', name: 'Twister Zooka', blurb: 'A bazooka that fires tall twisters of water in quick succession — soaks foes at long range.',
+  zooka: { id: 'zooka', name: 'Twister Cannon', blurb: 'A bazooka that fires tall twisters of water in quick succession — soaks foes at long range.',
     duration: 6, interval: 1.0, speed: 34, range: 44, damage: 180, height: 2.8, radius: 0.55, paintEvery: 0.7, paintRadius: 0.95 },
   // speaker: after a short charge, a sound wave in the aimed direction through walls; splats anything in it
   wail: { id: 'wail', name: 'Howl Box', blurb: 'Hold up a huge speaker, aim it and click: it blasts a sound wave that goes through walls and soaks anything in its path.',
