@@ -26,13 +26,19 @@ const FLAT = { pants: 150, top: 150, shoe: 100 };
 export const WEAPON_PRICES = { pinza: 800, pez: 900, caracola: 1200, bow: 500, blade: 600, mitts: 500 };
 export const COINS_WIN = 60, COINS_LOSS = 40;
 /** the style fields that can cost coins */
-export const PAID_SLOTS = ['helm', 'gorro', 'suit', 'pants', 'top', 'shoe'];
+export const PAID_SLOTS = ['helm', 'gorro', 'mask', 'suit', 'pants', 'top', 'shoe'];
 /** open beach hats (style.gorro = index + 1, 0 = none). Only ever append. */
 export const SHOP_HATS = [
   { id: 'h_g_gorra', name: 'Gorra', price: 200 }, { id: 'h_g_lana', name: 'Gorro de lana', price: 200 }, { id: 'h_g_pescador', name: 'Pescador', price: 250 },
   { id: 'h_g_paja', name: 'De paja', price: 300 }, { id: 'h_g_vaquero', name: 'Vaquero', price: 400 }, { id: 'h_g_marino', name: 'Marinero', price: 400 },
   { id: 'h_g_fiesta', name: 'Fiesta', price: 400 }, { id: 'h_g_flores', name: 'Flores', price: 500 }, { id: 'h_g_helice', name: 'Hélice', price: 600 },
   { id: 'h_g_pirata', name: 'Pirata', price: 800 }, { id: 'h_g_copa', name: 'De copa', price: 900 }, { id: 'h_g_corona', name: 'Corona', price: 1500 },
+];
+
+/** water masks, worn on the face (style.mask = index + 1, 0 = none). Only ever append. */
+export const SHOP_MASKS = [
+  { id: 'm_nado', name: 'Gafas de nado', price: 200 }, { id: 'm_buceo', name: 'Buceo', price: 300 }, { id: 'm_surf', name: 'Gafas surf', price: 400 },
+  { id: 'm_snorkel', name: 'Snorkel', price: 500 }, { id: 'm_estrella', name: 'Estrella', price: 600 },
 ];
 
 /** surfers to unlock (style.toon → a player level, or coins): Nico, Zoe · Teo, Maya · Leo · Ivy. The rest are free. */
@@ -47,11 +53,12 @@ export function priceOf(slot, i) {
   if (!(i > 0)) return 0;
   if (slot === 'helm') return SHOP_HELMETS[i - 1]?.price || 0;
   if (slot === 'gorro') return SHOP_HATS[i - 1]?.price || 0;
+  if (slot === 'mask') return SHOP_MASKS[i - 1]?.price || 0;
   if (slot === 'suit') return SUIT_PRICES[i] || 0;
   return FLAT[slot] || 0;
 }
 // helmets are stored by id, so the list can be re-ordered in the shop without losing purchases
-export const itemKey = (slot, i) => `${slot}:${slot === 'helm' ? SHOP_HELMETS[i - 1]?.id : slot === 'gorro' ? SHOP_HATS[i - 1]?.id : i}`;
+export const itemKey = (slot, i) => `${slot}:${slot === 'helm' ? SHOP_HELMETS[i - 1]?.id : slot === 'gorro' ? SHOP_HATS[i - 1]?.id : slot === 'mask' ? SHOP_MASKS[i - 1]?.id : i}`;
 export const owns = (profile, slot, i) => !!profile?.owned?.includes(itemKey(slot, i))
   || (priceOf(slot, i) === 0 && !(slot === 'surfer' && levelNeeded(profile, i)));
 

@@ -45,7 +45,7 @@
 .iw-ui .iw-screen.iw-locker .iw-backbtn .iw-kbm { display: none; }
 /* tab names keep air on both sides inside their slanted boxes */
 .iw-ui .iw-screen.iw-locker .iw-ltabs { gap: 9px; }
-.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { padding: 0 8px; min-width: 0; font-size: min(17px, 1.75vw); letter-spacing: 0; }
+.iw-ui .iw-screen.iw-locker .iw-ltabs .iw-tab { flex: 1 1 auto; padding: 0 4px; min-width: 0; font-size: min(16px, 1.4vw); letter-spacing: 0; }
 /* short phones (375 pt high): keep the footer buttons clear of the bottom edge */
 @media (max-height: 380px) { .iw-ui .iw-screen.iw-locker .iw-locker__body { top: 66px; bottom: 9px; height: auto; } }
 

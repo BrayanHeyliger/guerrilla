@@ -44,7 +44,8 @@ import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } fro
 import { CAST } from './cast.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
-import { SHOP_HELMETS, SHOP_HATS } from './shop.js';
+import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS } from './shop.js';
+import { buildMask } from './masks.js';
 const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -795,6 +796,8 @@ export class Character {
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
     if (this.beachHat) { const hm = buildHelmet(this.beachHat.id); hm.scale.setScalar(0.54); hm.position.set(0, 1.16, 0.026).sub(rest.head); this.bones.head.add(hm); this.hatMesh = hm; }   // fitted to the new, smaller head
+    const mask = !this.helmetKind && SHOP_MASKS[(this.style.mask | 0) - 1];
+    if (mask) { const m = buildMask(mask.id); m.position.sub(rest.head); this.bones.head.add(m); this.maskMesh = m; }
     if (this.crabSuit) addCrabGear(this.bones);
     // body type: wider shoulders / hips and a bigger or smaller head (the girth is in the meshes, the height in the pose)
     if (this.body) {

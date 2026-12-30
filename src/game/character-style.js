@@ -10,7 +10,7 @@
 // classic, so looks saved before those fields existed never change. `randomStyle(rng)` rolls a complete look.
 
 // ---- skin: natural tones with deliberate undertones (the skin shader adds warmth/sheen from the base colour) --------
-import { SHOP_HELMETS, SHOP_HATS } from './shop.js';
+import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS } from './shop.js';
 
 export const SKIN_TONES = [
   '#ffd9c2', // 0 fair, rosy
@@ -211,7 +211,8 @@ export function resolveStyle(st = {}, seed = 0) {
   // surfers come bare-headed: every hood is a choice in CASCOS now, so a look saved with a hood wears it from there
   if (!helm && hood > 0 && hood < NO_HOOD) helm = SHOP_HELMETS.findIndex((x) => x.id === 'tiburon') + hood;
   const gorro = wrap(st.gorro ?? 0, SHOP_HATS.length + 1);
-  return { ...st, helm, gorro, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood: 0 };
+  const mask = wrap(st.mask ?? 0, SHOP_MASKS.length + 1);
+  return { ...st, helm, gorro, mask, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood: 0 };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
