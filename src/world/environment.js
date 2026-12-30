@@ -53,7 +53,7 @@ const THEMES = {
     haze: [1 / 1850, 0.9, 260],
     fog: [25, 900],   // a breath of aerial perspective across the arena itself (≈ 4 % at the far spawn)
     night: 0,
-    grade: { uExposure: 0.95, uSat: 1.14, uVib: 0.42, uContrast: 1.09, uLift: 0.0, uVignette: 0.2, uShadowTint: [1.0, 0.97, 1.04], uHighTint: [1.08, 1.015, 0.915] },
+    grade: { uExposure: 0.95, uSat: 1.24, uVib: 0.60, uContrast: 1.09, uLift: 0.0, uVignette: 0.09, uShadowTint: [1.0, 0.97, 1.04], uHighTint: [1.08, 1.015, 0.915] },
     marina: { channel: '#0b4552', shade: '#05121a', calm: 0.55, lap: 1.0, caustic: 2.0, wet: 0.5 },
   },
   sunset: {
@@ -73,7 +73,7 @@ const THEMES = {
     fog: [25, 800],
     night: 1,
     grade: {
-      uExposure: 1.0, uSat: 1.12, uVib: 0.34, uContrast: 1.07, uLift: 0.0, uVignette: 0.28, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
+      uExposure: 1.0, uSat: 1.22, uVib: 0.52, uContrast: 1.07, uLift: 0.0, uVignette: 0.13, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
       bloom: [0.4, 0.55, 1.7],   // lanterns, lit windows and the sun's halo bloom a little at dusk
     },
     // marina stages at dusk (Halyard): ink-blue channels, near-black under the decks, orange caustics off the low sun
@@ -97,7 +97,7 @@ const THEMES = {
     fog: [30, 1000],
     night: 0,
     shafts: 1,
-    grade: { uExposure: 1.0, uSat: 1.15, uVib: 0.45, uContrast: 1.1, uLift: 0.0, uVignette: 0.22, uShadowTint: [1.0, 0.975, 1.03], uHighTint: [1.1, 1.02, 0.9] },
+    grade: { uExposure: 1.0, uSat: 1.25, uVib: 0.63, uContrast: 1.1, uLift: 0.0, uVignette: 0.10, uShadowTint: [1.0, 0.975, 1.03], uHighTint: [1.1, 1.02, 0.9] },
     marina: {
       channel: '#0b6a66',   // water colour hugging hulls / quay faces (bottle green, darker)
       shade: '#06110f',     // water under the floating decks
@@ -128,17 +128,17 @@ function weatherTheme(name, weather) {
   if (_wCache.has(key)) return _wCache.get(key);
   const wet = weather === 'rain';
   const dusk = B.night > 0;                       // keep a trace of the warm horizon at dusk
-  const k = wet ? 0.93 : 0.86;                    // how far the sky goes grey
+  const k = wet ? 0.55 : 0.4;                    // how far the sky goes grey
   const sky = wet
     ? { zenith: '#4c5868', skyMid: '#76828f', horizon: '#a3acb5', ground: '#55636e' }
     : { zenith: '#6d7d90', skyMid: '#9ba7b5', horizon: '#cdd3d9', ground: '#6b7d89' };
   const g = B.grade;
   const T = {
     ...B,
-    sunIntensity: B.sunIntensity * (wet ? 0.1 : 0.16), skySun: (B.skySun ?? B.sunIntensity) * (wet ? 0.32 : 0.45),
+    sunIntensity: B.sunIntensity * (wet ? 0.45 : 0.65), skySun: (B.skySun ?? B.sunIntensity) * (wet ? 0.6 : 0.75),
     sunColor: mixHex(B.sunColor, '#f2f0ea', 0.5),
     hemiSky: mixHex(B.hemiSky, '#d9dfe6', 0.6), hemiGroundK: (B.hemiGroundK ?? 1) * 0.7,
-    hemiIntensity: B.hemiIntensity * (wet ? 1.55 : 1.85), envK: (B.envK ?? 0.66) * (wet ? 1.45 : 1.7),
+    hemiIntensity: B.hemiIntensity * (wet ? 1.3 : 1.25), envK: (B.envK ?? 0.66) * (wet ? 1.2 : 1.2),
     zenith: mixHex(B.zenith, sky.zenith, k), skyMid: mixHex(B.skyMid, sky.skyMid, k),
     horizon: mixHex(B.horizon, sky.horizon, dusk ? k - 0.2 : k), ground: mixHex(B.ground, sky.ground, k),
     horizonGlowK: B.horizonGlowK * (dusk ? 0.45 : 0.25), glow: [B.glow[0], B.glow[1] * 0.5, B.glow[2], B.glow[3] * 0.3],
@@ -146,16 +146,16 @@ function weatherTheme(name, weather) {
     cloudLit: mixHex(B.cloudLit, wet ? '#c9ced5' : '#eceff3', 0.7), cloudLitK: wet ? 0.8 : 0.9,
     cloudShade: mixHex(B.cloudShade, wet ? '#5b6370' : '#7e8794', 0.75),
     cloud: [wet ? 0.95 : 0.85, 1.0, (B.cloud[2] || 1) * (wet ? 2.2 : 1.4), B.cloud[3]], cloudCov: wet ? 1.0 : 0.95,
-    seaDeep: mixHex(B.seaDeep, wet ? '#203f55' : '#2a5470', 0.55), seaShallow: mixHex(B.seaShallow, wet ? '#3f7378' : '#4e8d92', 0.55),
+    seaDeep: mixHex(B.seaDeep, wet ? '#203f55' : '#2a5470', 0.25), seaShallow: mixHex(B.seaShallow, wet ? '#3f7378' : '#4e8d92', 0.25),
     seaCrest: mixHex(B.seaCrest, '#8fa9ae', 0.5), foam: mixHex(B.foam, '#eef2f4', 0.5),
     seaAmbientK: B.seaAmbientK * 1.15, sunSpec: B.sunSpec * (wet ? 0.2 : 0.35), waveStrength: B.waveStrength * (wet ? 1.45 : 1.15),
     haze: [B.haze[0] * (wet ? 2.8 : 1.6), B.haze[1], B.haze[2]],
-    fog: wet ? [10, B.fog[1] * 0.3] : [20, B.fog[1] * 0.6],
+    fog: wet ? [20, B.fog[1] * 0.6] : [25, B.fog[1] * 0.85],
     shafts: 0,
     rain: wet ? 1 : 0,
     grade: {
       ...g,
-      uExposure: g.uExposure * (wet ? 1.0 : 1.03), uSat: g.uSat * (wet ? 0.84 : 0.9), uVib: g.uVib * 0.6, uContrast: g.uContrast * 0.97,
+      uExposure: g.uExposure * (wet ? 1.0 : 1.03), uSat: g.uSat * (wet ? 0.98 : 1.0), uVib: g.uVib, uContrast: g.uContrast * 0.97,
       uShadowTint: mixArr(g.uShadowTint, [0.98, 1.0, 1.04], 0.7), uHighTint: mixArr(g.uHighTint, [1.0, 1.0, 1.0], 0.75),
     },
     marina: B.marina && { ...B.marina, caustic: B.marina.caustic * 0.25 },
