@@ -1,4 +1,4 @@
-// INKWAVE props lab: every prop type in a showroom, a composed "street scene" plaza corner, and a variants sheet,
+// WATER RUMBLE props lab: every prop type in a showroom, a composed "street scene" plaza corner, and a variants sheet,
 // rendered with a mock of the game renderer (NeutralToneMapping, PCF sun shadows, RoomEnvironment PMREM, bloom 2.4).
 // Scripted use: lab.preset('showroom'|'street'|'variants'), lab.cam(name), lab.stats(), lab.tris().
 import * as THREE from 'three';

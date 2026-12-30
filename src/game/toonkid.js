@@ -71,8 +71,8 @@ function release(key) {
 const LITE = typeof window !== 'undefined' && !!window.__wrLite;
 const RIM_ON = !LITE && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
 
-// FINISH (proposal, ?finish=1|2): 0 = flat 3-step doodle shading; 1 = soft studio shading like the Inkwave kids (smooth
-// ramp, soft highlight, thinner line); 2 = 1 + Inkwave-grade gear (sneakers with laces and socks, shorts trim and
+// FINISH (proposal, ?finish=1|2): 0 = flat 3-step doodle shading; 1 = soft studio shading like the WaterRumble kids (smooth
+// ramp, soft highlight, thinner line); 2 = 1 + WaterRumble-grade gear (sneakers with laces and socks, shorts trim and
 // drawstring, tank harness). Same draw calls and materials as 0, so it costs phones nothing extra.
 export const FINISH = (() => { try { const q = new URLSearchParams(location.search).get('finish'); return q == null ? 0 : Math.max(0, Math.min(2, +q | 0)); } catch (e) { return 0; } })();
 const gm = (() => {
@@ -433,7 +433,7 @@ function build(t, rest, look = {}) {
       const cf = e0.clone().lerp(wr, 0.9), d = wr.clone().sub(e0).normalize(), g = tor(0.04, 0.016); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d)); g.translate(cf.x, cf.y, cf.z); put(g, '#ffffff', 'hand' + S);
     } else ball(0.055, t.skin, 'hand' + S, wr.x - s * 0.014, wr.y - 0.044, wr.z);
   }
-  // Inkwave-grade sneaker: white rubber sole with a toe bumper, padded upper in the shoe colour, contrast side stripe,
+  // WaterRumble-grade sneaker: white rubber sole with a toe bumper, padded upper in the shoe colour, contrast side stripe,
   // three laces, a heel tab and a ribbed sock cuff (all rigid on the foot bone, built once per kid)
   const sneaker = (an, S, s) => {
     const B = 'foot' + S, x = an.x, z = an.z + 0.05;

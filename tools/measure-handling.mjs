@@ -1,6 +1,6 @@
 // Deterministic handling / camera / aim measurements.
 // usage: node tools/measure-handling.mjs [--map tidewater|kelpline] [--only a,b,c] [--raw out.json]
-// Drives the live game with __inkwave.debug.freeze() and manual 60 Hz frames (rendering skipped), records per-frame
+// Drives the live game with __wr.debug.freeze() and manual 60 Hz frames (rendering skipped), records per-frame
 // actor + camera state for scripted scenarios and prints metrics:
 //   accel/stop/reverse/turn times, facing turn rates, pos.y micro-bounce (2nd difference + high-pass residual),
 //   grounded flicker, camera angular jitter (high-pass residual of yaw/pitch), camera position jitter,
@@ -19,7 +19,7 @@ const URL = `${BASE}?autostart=600&map=${MAP}`;
 
 // ------------------------------------------------------------------------------------------ in-page library
 const LIB = `(() => {
-  const g = __inkwave, G = __G, a = g.match.local;
+  const g = __wr, G = __G, a = g.match.local;
   const V = a.pos.constructor;
   g.debug.freeze(); g.debug.freezeBots();
   // park everyone else far from the test lanes
@@ -78,7 +78,7 @@ SC.turn = `(() => { const S = __S, out = {};
   const r3 = []; S.keys(['KeyS']); S.run(50, r3); out.t180 = r3;
   // circle strafe: W + mouse turning (camera yaw) — measures facing lag and camera smoothness under a steady mouse turn
   S.place(-3, 0.02, -24, 0); S.keys(['KeyW']); S.run(30);
-  const r4 = []; S.run(90, r4, () => { __inkwave.input.mouse.dx += 14; }); out.mouseTurn = r4;
+  const r4 = []; S.run(90, r4, () => { __wr.input.mouse.dx += 14; }); out.mouseTurn = r4;
   S.keys([]); return out; })()`;
 SC.rampUp = `(() => { const S = __S, out = {};
   S.place(2.2, 0.02, -17, 0); const r = []; S.keys(['KeyW']); S.run(240, r); out.r = r; S.keys([]); return out; })()`;
@@ -100,11 +100,11 @@ SC.buffer = `(() => { const S = __S, out = {};
   // jump buffer: press jump 6 frames (0.1 s) before touching down from a 1.2 m drop
   const res = [];
   for (const early of [2, 4, 6, 8, 10]) {
-    S.place(-3, 0.02, -26, 0); __inkwave.match.local.pos.y = 1.6; __inkwave.match.local.vel.y = 0;
+    S.place(-3, 0.02, -26, 0); __wr.match.local.pos.y = 1.6; __wr.match.local.vel.y = 0;
     const r = []; let landF = -1;
     for (let i = 0; i < 80; i++) { S.frame(); r.push(S.sample(i / 60)); if (landF < 0 && r[i].gr) landF = i; }
     // replay knowing the landing frame
-    S.place(-3, 0.02, -26, 0); __inkwave.match.local.pos.y = 1.6; __inkwave.match.local.vel.y = 0;
+    S.place(-3, 0.02, -26, 0); __wr.match.local.pos.y = 1.6; __wr.match.local.vel.y = 0;
     const r2 = []; let jumped = false;
     for (let i = 0; i < 80; i++) {
       if (i === landF - early) S.keys(['Space']); if (i === landF - early + 1) S.keys([]);
@@ -154,13 +154,13 @@ SC.stepLip = `(() => { const S = __S, out = {}, G = __G;
   // list low obstacles (lips) in the level for reference
   out.lips = G.level.blocks.filter((b) => b.solid && b.aabbMax.y - b.aabbMin.y < 0.45 && b.aabbMax.y > 0.02 && b.aabbMax.y < 0.5).map((b) => [b.id, +b.aabbMin.x.toFixed(2), +b.aabbMax.x.toFixed(2), +b.aabbMin.y.toFixed(2), +b.aabbMax.y.toFixed(2), +b.aabbMin.z.toFixed(2), +b.aabbMax.z.toFixed(2), b.hidden ? 1 : 0]).slice(0, 30);
   return out; })()`;
-SC.bots = `(() => { const g = __inkwave, G = __G, a = g.match.local, S = __S;
+SC.bots = `(() => { const g = __wr, G = __G, a = g.match.local, S = __S;
   // un-freeze every bot (freezeBots shadowed the prototype update on each instance), park the local player
   for (const o of g.match.actors) if (o.bot && !o.isLocal) delete o.bot.update;
   const N = 1800, per = new Map();
   const hits = new Map(), kills = new Map();
   const off1 = (G.on || (() => () => {}));
-  const bus = window.__inkwaveBus;
+  const bus = window.__wrBus;
   for (const o of g.match.actors) if (o !== a) per.set(o, { yaw: [], aim: [], sp: [], hd: [], fire: 0, idle: 0, n: 0 });
   const origApply = G.projectiles.applyHit.bind(G.projectiles);
   G.projectiles.applyHit = (att, vic, dmg, wid) => { hits.set(att, (hits.get(att) || 0) + 1); const was = vic.alive; origApply(att, vic, dmg, wid); if (was && !vic.alive) kills.set(att, (kills.get(att) || 0) + 1); };
@@ -207,7 +207,7 @@ SC.cam = `(() => { const S = __S, out = {};
   // strafe along the tower's south face with the camera looking north (tower between?) and a pillar passing behind
   S.place(-8, 0.02, -8, Math.PI / 2, -0.12); const r2 = []; S.keys(['KeyD']); S.run(120, r2); out.strafe = r2;
   S.keys([]); return out; })()`;
-SC.aim = `(async () => { const S = __S, out = {}, G = __G, g = __inkwave, a = g.match.local;
+SC.aim = `(async () => { const S = __S, out = {}, G = __G, g = __wr, a = g.match.local;
   const cfg = await import('/src/config.js');
   const V = a.pos.constructor;
   const res = [];
@@ -335,7 +335,7 @@ const logs = [];
 page.on('console', (m) => { const t = m.type(); if (t === 'error' || t === 'warning' || t === 'warn') logs.push(`[${t}] ${m.text()}`); });
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
 await page.goto(URL, { waitUntil: 'load', timeout: 60000 });
-await page.waitForFunction("window.__inkwave && __inkwave.match && __inkwave.match.state==='playing' && __inkwave.match.local", { timeout: 90000, polling: 100 });
+await page.waitForFunction("window.__wr && __wr.match && __wr.match.state==='playing' && __wr.match.local", { timeout: 90000, polling: 100 });
 await page.evaluate(LIB);
 const want = ONLY ? ONLY.split(',') : Object.keys(SC).filter((k) => k !== 'bots' && (MAP === 'tidewater' ? k !== 'grate' : ['swim', 'stepLip', 'grate'].includes(k)));
 const raw = {}, report = {};

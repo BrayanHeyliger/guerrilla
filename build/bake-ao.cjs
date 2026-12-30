@@ -86,7 +86,7 @@ app.on('browser-window-created', (_e, win) => {
   win.webContents.once('did-finish-load', async () => {
     const js = (c) => win.webContents.executeJavaScript(c, true);
     try {
-      for (let i = 0; i < 120 && !(await js('!!window.__inkwave?.api')); i++) await wait(250);
+      for (let i = 0; i < 120 && !(await js('!!window.__wr?.api')); i++) await wait(250);
       const maps = await js(`import('./src/config.js').then((m) => m.MAPS.map((x) => ({ id: x.id, layout: x.layout || x.id })))`);
       const todo = layouts.length ? layouts : [...new Set(maps.map((m) => m.layout))];
       for (const id of todo) {
@@ -94,18 +94,18 @@ app.on('browser-window-created', (_e, win) => {
         const map = maps.find((m) => m.layout === base);
         if (!map) { console.error(`[bake] no map uses layout "${id}"`); continue; }
         console.log(`[bake] ${id}: building world…`);
-        await js(`window.__inkwave.api.startMatch({ mapId: '${map.id}', duration: 180, mode: '${mode}' })`);
-        const wk = await js('window.__inkwave.worldKey || null');
-        if (wk && wk !== id) { console.error(`[bake] ${id}: this stage has no ${mode} variant (built ${wk}) — nothing to bake`); await js('window.__inkwave.quitToMenu()'); await wait(1200); continue; }
-        for (let i = 0; i < 160 && !(await js(`window.__inkwave.match?.state === 'intro' || window.__inkwave.match?.state === 'playing'`)); i++) await wait(250);
-        await js('window.__inkwave.debug.freeze()');
+        await js(`window.__wr.api.startMatch({ mapId: '${map.id}', duration: 180, mode: '${mode}' })`);
+        const wk = await js('window.__wr.worldKey || null');
+        if (wk && wk !== id) { console.error(`[bake] ${id}: this stage has no ${mode} variant (built ${wk}) — nothing to bake`); await js('window.__wr.quitToMenu()'); await wait(1200); continue; }
+        for (let i = 0; i < 160 && !(await js(`window.__wr.match?.state === 'intro' || window.__wr.match?.state === 'playing'`)); i++) await wait(250);
+        await js('window.__wr.debug.freeze()');
         const t0 = Date.now();
         const r = await js(PAGE_BAKE(OPTS));
         fs.mkdirSync(OUT, { recursive: true });
         fs.writeFileSync(path.join(OUT, `${id}.png`), grayPNG(OPTS.size, Buffer.from(r.png, 'base64')));
         fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ id, hash: r.hash, size: OPTS.size, ppm: OPTS.ppm, rays: OPTS.rays, dist: OPTS.dist }));
         console.log(`[bake] ${id}: done in ${((Date.now() - t0) / 1000).toFixed(1)} s (hash ${r.hash}, ${r.used}/${OPTS.size} rows used)`);
-        await js('window.__inkwave.debug.unfreeze(); window.__inkwave.quitToMenu()');
+        await js('window.__wr.debug.unfreeze(); window.__wr.quitToMenu()');
         await wait(1200);
       }
     } catch (e) {

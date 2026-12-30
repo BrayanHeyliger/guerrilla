@@ -1,4 +1,4 @@
-// INKWAVE — tentacle hair + squid-form geometry kernel (used by character-geo.js: buildStrand / buildHair / buildSquid).
+// WATER RUMBLE — tentacle hair + squid-form geometry kernel (used by character-geo.js: buildStrand / buildHair / buildSquid).
 //
 // A tentacle is an analytic surface S(t, θ): a centripetal Catmull-Rom spine (arc-length t ∈ [0, 1]) carrying a
 // parallel-transported frame (O = "top", away from the scalp; B = across) and a tapered, flattened, twisted cross-section.

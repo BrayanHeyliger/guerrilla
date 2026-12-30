@@ -6,7 +6,7 @@
 //   { id, x, y, w, h, place: [x0, xLen, y0, yLen], fx: [weather, chip] }  explicit placement (murals.js header)
 // fx defaults to [0.85, 1] (how much the surface's mottling shows through / its chips cut the decal).
 // A layout face shows a mural with `mural: [{ n: [nx, ny, nz], id }]` on a box (the face whose outward normal
-// matches n). Ids 0–3 are the shared tileable strips (INKWAVE banner, chevrons, shop fronts, shipping line).
+// matches n). Ids 0–3 are the shared tileable strips (WATER RUMBLE banner, chevrons, shop fronts, shipping line).
 // kit: { font(px), fontB(px), NAVY, CORAL, TEAL, MUSTARD, CREAM, SKY, squid(g, x, y, s, color, eye), blob(g, x, y, r, seed, color) }
 //
 // Saltpan's decals (face u runs toward −X on these top faces, v up-slope / toward +Z; canvas v runs up):

@@ -253,7 +253,7 @@ export class Actor {
     this.anim.time = G.time;
     // safety net: a non-finite position/velocity must never poison the camera or physics
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z + this.vel.x + this.vel.y + this.vel.z + this.yaw + this.smoothY)) {
-      console.warn('[inkwave] non-finite actor state recovered', this.name);
+      console.warn('[wr] non-finite actor state recovered', this.name);
       this.superJumpState = null; this.specialActive = null; this.yaw = 0; this.yawVel = 0; this.smoothY = 0; this.smoothYV = 0;
       if (this.alive) this.respawn(); else { this.pos.copy(G.level.spawnPads[this.team]); this.vel.set(0, 0, 0); }
     }

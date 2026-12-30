@@ -1,4 +1,4 @@
-// INKWAVE — offline stand-in for `G.net` (contract: docs/NET.md) so the online UI can be built, demoed and audited
+// WATER RUMBLE — offline stand-in for `G.net` (contract: docs/NET.md) so the online UI can be built, demoed and audited
 // without the relay. menus.js installs it when the page URL carries ?netmock=1 (it then replaces any real session for
 // that page load); the real src/net/session.js is used otherwise.
 //

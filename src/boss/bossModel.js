@@ -1,4 +1,4 @@
-// INKWAVE — HULLBREAKER boss model. Public surface (see docs/BOSS.md "Model" + "ART notes"):
+// WATER RUMBLE — HULLBREAKER boss model. Public surface (see docs/BOSS.md "Model" + "ART notes"):
 //   const m = new BossModel({ ink, weak, quality });  m.root (feet at y = 0, facing +Z), m.ready (Promise)
 //   m.update(dt, st) · m.flash(k, weak) · m.getSocket(name, out) · m.hitShapes · m.setInk(c) · m.setWeak(c)
 //   m.setPhase(p) · m.trigger(name) · m.dispose() · hooks m.onFoot / m.onImpact / m.onEvent · BossModel.makeCrablet()

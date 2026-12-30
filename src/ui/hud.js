@@ -1,4 +1,4 @@
-// INKWAVE — in-match HUD (contract: docs/CONTRACTS.md §3).
+// WATER RUMBLE — in-match HUD (contract: docs/CONTRACTS.md §3).
 //   const hud = new HUD(rootEl [, { playSound }]);
 //   hud.setVisible(bool) · hud.update(dt, HudFrame) · hud.banner(kind, text) · hud.countdown(n)
 //   hud.hitMarker('hit'|'kill') · hud.feed({text,color,kind}) · hud.damage(amount, color, angle?)

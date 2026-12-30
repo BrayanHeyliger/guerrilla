@@ -1,6 +1,6 @@
 // Map diorama overlay. While the map is held, the camera rig swoops the RENDERED view up into a tilted overhead shot of
 // the real stage (the live scene with its live ink — nothing is rebuilt; see CameraRig.mapK / _diorama). This layer
-// pins the people and places onto that view, Splatoon-style:
+// pins the people and places onto that view, water-battle:
 //   · you (arrow = facing), your three teammates (weapon badge, name, [1]–[3]; greyed with a countdown while splatted),
 //     your base ([4]) and your team's Hop Beacons ([5]–[9], [0], oldest first) — enemies are not shown
 //   · a virtual map cursor (pointer stays locked: mouse deltas / right stick) that snaps to pins and tilts the diorama a

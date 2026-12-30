@@ -1,4 +1,4 @@
-// INKWAVE online lobby set: the back alley behind an ink-and-skate shop, blue hour, just after rain.
+// WATER RUMBLE online lobby set: the back alley behind an ink-and-skate shop, blue hour, just after rain.
 //
 //   const set = new LobbySet(renderer, { quality: 'high' | 'medium' | 'low', texlib });  scene.add(set.root);
 //   set.spots[i] { pos, yaw }  — 0..3 your team on the wet asphalt (0 = you, front and centre), 4..7 the rivals on the

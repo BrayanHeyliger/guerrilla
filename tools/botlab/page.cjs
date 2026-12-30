@@ -16,10 +16,10 @@ let claimed = false; app.on('browser-window-created', (_, win) => { if (claimed)
   let started = false;
   win.webContents.on('did-finish-load', async () => {
     if (started) return; started = true;
-    await win.loadURL('app://inkwave/index.html?autopilot');
+    await win.loadURL('app://waterrumble/index.html?autopilot');
     const js = (c) => win.webContents.executeJavaScript(c, true);
-    for (let i = 0; i < 80; i++) { if (await js('!!window.__inkwave?.api')) break; await wait(250); }
-    await js('window.__inkwave._onPointerUnlock = () => {}; 0');
+    for (let i = 0; i < 80; i++) { if (await js('!!window.__wr?.api')) break; await wait(250); }
+    await js('window.__wr._onPointerUnlock = () => {}; 0');
     if (MAP === 'testbox') await js(`(async () => {
       // test-only arena: a flat 56 x 96 m deck, spawn steps and one wall (zipline target); never shipped
       const { MAPS } = await import('./src/config.js'); const { MAP_LAYOUTS } = await import('./src/world/maps.js');
@@ -28,8 +28,8 @@ let claimed = false; app.on('browser-window-created', (_, win) => { if (claimed)
       MAP_LAYOUTS.testbox = { id: 'testbox', bounds: { minX: -28, maxX: 28, minZ: -48, maxZ: 48 }, spawnPads: [[0, 2.4, -44], [0, 2.4, 44]], spawnBarrier: 4.2,
         single: [B(-28, 28, -1.2, 0, -40, 40)], half: [B(-8, 8, -1.2, 2.4, -48, -40), B(14, 15, 0, 4, -8, 8)], decor: { lamps: [], palms: [], flags: [] } };
       return true; })()`);
-    await js(`window.__inkwave.api.startMatch({ mapId: '${MAP}', duration: 180, mode: '${MODE}' })`);
-    for (let i = 0; i < 240; i++) { if (await js(`window.__inkwave.match?.state === 'playing'`)) break; await wait(250); }
+    await js(`window.__wr.api.startMatch({ mapId: '${MAP}', duration: 180, mode: '${MODE}' })`);
+    for (let i = 0; i < 240; i++) { if (await js(`window.__wr.match?.state === 'playing'`)) break; await wait(250); }
     try {
       const out = await js(fs.readFileSync(process.env.PAGE, 'utf8'));
       let pass = 0;

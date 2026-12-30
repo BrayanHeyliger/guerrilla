@@ -1,4 +1,4 @@
-// INKWAVE — HULLBREAKER set-piece FX owned by the model: glossy ink blobs (one InstancedMesh) and soft
+// WATER RUMBLE — HULLBREAKER set-piece FX owned by the model: glossy ink blobs (one InstancedMesh) and soft
 // steam puffs (one Points). World-space (the group keeps an identity world matrix), fixed pools, no per-frame
 // allocation. Gameplay FX (dust, rings, splats, shakes) stay with the game via the model's hooks.
 import * as THREE from 'three';

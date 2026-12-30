@@ -1,4 +1,4 @@
-// INKWAVE — squidkid materials. Body materials are per-character (they carry per-character uniforms for
+// WATER RUMBLE — squidkid materials. Body materials are per-character (they carry per-character uniforms for
 // hurt splotches / invuln flash / special glow) but share one compiled program per kind. Weapon + glass
 // materials are shared and cached by colour hex.
 //

@@ -36,14 +36,14 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
 // The error beacon deliberately requests a path that cannot exist and relies on the dev server logging the 404 — it
 // is how a device with no console reports to the machine serving it. Expected, so not counted as a bad request.
-const isBeacon = (u) => u.includes('/__inkwave_error/');
+const isBeacon = (u) => u.includes('/__wr_error/');
 page.on('response', (r) => { if (r.status() >= 400 && !isBeacon(r.url())) badUrls.push(r.status() + ' ' + r.url()); });
 page.on('requestfailed', (r) => { if (!isBeacon(r.url())) badUrls.push('[failed] ' + r.url() + ' ' + (r.failure()?.errorText || '')); });
 
 // Force the layer on so the run is deterministic whatever Chrome reports for `pointer: coarse`. The auto-detect
 // result is reported separately below.
 await page.evaluateOnNewDocument(() => {
-  try { localStorage.setItem('inkwave.settings', JSON.stringify({ touchControls: 'on', quality: 'low' })); } catch { /* ignore */ }
+  try { localStorage.setItem('wr.settings', JSON.stringify({ touchControls: 'on', quality: 'low' })); } catch { /* ignore */ }
 });
 
 const cdp = await page.createCDPSession();
@@ -75,7 +75,7 @@ try {
   console.log(`info: pointer:coarse=${detect.coarse} maxTouchPoints=${detect.maxTouch} touch.active=${detect.auto}`);
 
   // ---- 2. boot into a live match ----------------------------------------------------------------------------------
-  await page.waitForFunction(() => window.__inkwave?.match?.state === 'playing' && __inkwave.match.local, { timeout: 180000, polling: 200 });
+  await page.waitForFunction(() => window.__wr?.match?.state === 'playing' && __wr.match.local, { timeout: 180000, polling: 200 });
   await sleep(1200);   // let the layer's update() see the live match
 
   const layer = await page.evaluate(() => {
@@ -151,7 +151,7 @@ try {
 
   // ---- 7. map toggle (must be a latch, and must not fight the camera) --------------------------------------------
   // The controls are inert unless the layer is live, so wait for it rather than racing the intro sequence.
-  await page.waitForFunction(() => window.__inkwave?.touch?.enabled === true, { timeout: 30000, polling: 100 });
+  await page.waitForFunction(() => window.__wr?.touch?.enabled === true, { timeout: 30000, polling: 100 });
   const tap = async (b) => { const i = await touchStart(b.cx, b.cy); await sleep(60); await touchEnd(i); await sleep(220); };
   const mapBtn = (await page.evaluate(() => {
     const el = [...document.querySelectorAll('.iw-touch__btn')].find((x) => x.textContent === 'MAP');
@@ -177,7 +177,7 @@ try {
   await page.screenshot({ path: `${SHOT_DIR}/mobile-lab.png` });
   console.log(`\nscreenshot: ${SHOT_DIR}/mobile-lab.png`);
 
-  const perf = await page.evaluate(() => ({ fps: window.__inkwave.fps, perf: window.__inkwave.perf, boot: window.__inkwave.bootMs }));
+  const perf = await page.evaluate(() => ({ fps: window.__wr.fps, perf: window.__wr.perf, boot: window.__wr.bootMs }));
   console.log(`info: fps=${perf.fps} boot=${perf.boot}ms calls=${perf.perf?.calls} tris=${perf.perf?.tris}  (emulated — informational only)`);
 } catch (e) {
   check('run completed', false, e.message);

@@ -1,4 +1,4 @@
-// INKWAVE FX lab: Environment + FX in a mock of the game renderer (NeutralToneMapping, PCF shadows, bloom).
+// WATER RUMBLE FX lab: Environment + FX in a mock of the game renderer (NeutralToneMapping, PCF shadows, bloom).
 // Scripted control via window.lab (see bottom).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

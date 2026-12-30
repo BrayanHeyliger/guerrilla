@@ -1,4 +1,4 @@
-// INKWAVE boss lab — preview + deterministic capture harness for src/boss/bossModel.js (HULLBREAKER).
+// WATER RUMBLE boss lab — preview + deterministic capture harness for src/boss/bossModel.js (HULLBREAKER).
 // URL params: ?ui=0 (hide panels) &q=high &cam=q25 &light=dusk &go={json} (see lab.go)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

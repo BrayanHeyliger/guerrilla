@@ -1,4 +1,4 @@
-// INKWAVE prop kit: procedural set dressing for the harbor / skatepark / container-yard arenas.
+// WATER RUMBLE prop kit: procedural set dressing for the harbor / skatepark / container-yard arenas.
 //
 //   const kit = new PropKit(scene, { castShadow: true, quality: 'high' });
 //   const { colliders } = kit.add('bench', { pos: [x, y, z], rotY, scale, color, variant, length, height, width, count, seed, team });
@@ -354,7 +354,7 @@ function regUV(name, pad = 3) {
 const WHITE_UV = (() => { const [x, y, w, h] = REG.white; return [(x + w / 2) / AW, 1 - (y + h / 2) / AH]; })();
 
 let _fontPromise = null;
-const FONT_D = 'InkwavePropsDisplay', FONT_T = 'InkwavePropsText';
+const FONT_D = 'WaterRumblePropsDisplay', FONT_T = 'WaterRumblePropsText';
 function loadFonts() {
   if (_fontPromise) return _fontPromise;
   if (typeof FontFace === 'undefined' || typeof document === 'undefined') return (_fontPromise = Promise.resolve());
@@ -3083,10 +3083,10 @@ registerMarinaDock(D, PACK_HELPERS);
 for (const [id, st] of Object.entries(STAGES)) {
   if (!st.register) continue;
   const before = new Set(Object.keys(D));
-  try { st.register(D, PACK_HELPERS); } catch (e) { console.error(`[inkwave] stage prop pack ${id} failed`, e); for (const k of Object.keys(D)) if (!before.has(k)) delete D[k]; }
+  try { st.register(D, PACK_HELPERS); } catch (e) { console.error(`[wr] stage prop pack ${id} failed`, e); for (const k of Object.keys(D)) if (!before.has(k)) delete D[k]; }
 }
 
-try { registerBeach(D, PACK_HELPERS); } catch (e) { console.error('[inkwave] beach pack failed', e); }
+try { registerBeach(D, PACK_HELPERS); } catch (e) { console.error('[wr] beach pack failed', e); }
 
 export class PropKit {
   constructor(scene, opts = {}) {

@@ -1,4 +1,4 @@
-// INKWAVE — procedural world props for the specials: Kraken, Howl Box speaker, Vortex Strike missile, Ink Jet pack
+// WATER RUMBLE — procedural world props for the specials: Kraken, Howl Box speaker, Vortex Strike missile, Ink Jet pack
 // and the Crab Rig. Same toy-plastic language as the held weapons (character-weapons.js): every geometry carries vertex
 // colours + the `aMat` surface class, so `body` renders with getPlasticMaterial(), `ink` (and other *Ink parts) with
 // getInkMaterial(teamColor), `glow` with an emissive team material (lit parts always sit on an opaque socket).

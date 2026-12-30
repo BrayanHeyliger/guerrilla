@@ -9,7 +9,7 @@ spec = json.load(open(raw)) if os.path.exists(raw) else json.loads(raw)
 out = sys.argv[2]
 W, H = spec.get('w', 1280), spec.get('h', 720)
 url = f"http://localhost:8490/tools/character-lab.html?ui=0&bloom=1{spec.get('q', '')}"
-tmp = f'/private/tmp/inkwave-film/lab-{os.getpid()}'; os.makedirs(tmp, exist_ok=True)
+tmp = f'/private/tmp/wr-film/lab-{os.getpid()}'; os.makedirs(tmp, exist_ok=True)
 steps = [{"until": "window.lab && window.lab.hero"},
          {"eval": "lab.go(" + json.dumps(spec.get('go', {})) + "); {" + spec.get('setup', '') + "}; 1"}]
 for i, f in enumerate(spec['frames']):

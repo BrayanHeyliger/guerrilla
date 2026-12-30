@@ -1,4 +1,4 @@
-// INKWAVE — gameplay → VFX glue (Stream 5). main.js calls `initFxHooks(G)` once at boot and `hooks.update(dt)` every
+// WATER RUMBLE — gameplay → VFX glue (Stream 5). main.js calls `initFxHooks(G)` once at boot and `hooks.update(dt)` every
 // unpaused frame. Discrete moments come from the event bus (docs/EVENTS.md); continuous effects poll actor / projectile
 // state. Every event has a state-polling fallback that switches itself off the first time the real event is seen, so
 // the effects work whether or not a given event is emitted yet. The recipes themselves live in fx.js.
@@ -38,7 +38,7 @@ class FxHooks {
     this.seenBeams = new WeakSet();
     this.hit = new Hit(); this.hit2 = new Hit();
     this.time = 0; this.stamp = 0;
-    this.count = Object.create(null);    // per-system trigger counters (audits: __inkwave.fxHooks.stats())
+    this.count = Object.create(null);    // per-system trigger counters (audits: __wr.fxHooks.stats())
     this.edges = []; this.edgeLevel = null;
     this.sprayT = 0; this.featherT = 4 + rand() * 6;
     this.flickT = new Map();

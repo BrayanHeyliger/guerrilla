@@ -1,4 +1,4 @@
-// INKWAVE texture lab — every texlib layer on (a) a huge anti-tiled floor from a 1.7 m gameplay camera,
+// WATER RUMBLE texture lab — every texlib layer on (a) a huge anti-tiled floor from a 1.7 m gameplay camera,
 // (b) walls/cubes up close, (c) spheres, (d) a contact sheet, (e) the raw maps (2x2 tiled, for seam checks).
 // Scripted control: window.lab.view('floor'|'wall'|'cubes'|'spheres'|'sheet'|'raw', name?), lab.mat(name),
 // lab.set({ antiTile, macro, tint, normal }), lab.sun(azDeg, elDeg), lab.ui(bool), lab.cam([x,y,z],[tx,ty,tz]).

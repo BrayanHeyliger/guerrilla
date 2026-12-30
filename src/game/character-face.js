@@ -1,4 +1,4 @@
-// INKWAVE — squidkid FACE: sculpted head + neck as one seamless surface, socketed eyeballs under sliding lids, a modelled
+// WATER RUMBLE — squidkid FACE: sculpted head + neck as one seamless surface, socketed eyeballs under sliding lids, a modelled
 // mouth (lips, inner lips, cavity, teeth, tongue) that opens with the jaw, cupped ears, and a baked vertex AO.
 //
 // Topology. A lat-long "carrier" grid covers the head (rays from HEAD_C; below the jaw line the rays come from a point

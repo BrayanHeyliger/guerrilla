@@ -1,4 +1,4 @@
-// INKWAVE model lab — turntable / close-up review harness for the squidkid, squid form and weapons
+// WATER RUMBLE model lab — turntable / close-up review harness for the squidkid, squid form and weapons
 //. Builds its OWN rig straight from character-geo / character-mats /
 // character-weapons (bind pose + a small IK for weapon holds), so it keeps working while character.js is being
 // rewritten; "live" mode additionally drives the real Character class when it imports cleanly.

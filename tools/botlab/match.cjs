@@ -24,12 +24,12 @@ app.on('browser-window-created', (_, win) => {
   let started = false;
   win.webContents.on('did-finish-load', async () => {
     if (started) return; started = true;
-    await win.loadURL('app://inkwave/index.html?autopilot');
+    await win.loadURL('app://waterrumble/index.html?autopilot');
     const js = (c) => win.webContents.executeJavaScript(c, true);
-    for (let i = 0; i < 120; i++) { if (await js('!!window.__inkwave?.api')) break; await wait(250); }
-    await js('window.__inkwave._onPointerUnlock = () => {}; 0');
-    await js(`window.__inkwave.api.startMatch({ mapId: '${MAP}', mode: '${MODE}', duration: ${MODE === 'zones' ? 300 : SECS} })`);
-    for (let i = 0; i < 240; i++) { if (await js(`window.__inkwave.match?.state === 'playing'`)) break; await wait(250); }
+    for (let i = 0; i < 120; i++) { if (await js('!!window.__wr?.api')) break; await wait(250); }
+    await js('window.__wr._onPointerUnlock = () => {}; 0');
+    await js(`window.__wr.api.startMatch({ mapId: '${MAP}', mode: '${MODE}', duration: ${MODE === 'zones' ? 300 : SECS} })`);
+    for (let i = 0; i < 240; i++) { if (await js(`window.__wr.match?.state === 'playing'`)) break; await wait(250); }
     // what-if tuning (TUNE, see the header): patched into the live config before the loadouts
     const tuned = TUNE ? await js(`(async () => { const C = await import('./src/config.js'); const out = [];
       for (const kv of ${JSON.stringify(TUNE)}.split(',')) { const [path, v] = kv.split('='); const [id, key] = path.split('.'); const o = C.WEAPONS[id] || C.SUBS[id];
@@ -37,7 +37,7 @@ app.on('browser-window-created', (_, win) => {
       return out.join(','); })()`) : '';
     // loadouts: WEAPONS / SUBS (see the header)
     const equip = await js(`(() => {
-      const m = window.__inkwave.match, A = m.actors;
+      const m = window.__wr.match, A = m.actors;
       const plan = (spec) => { if (!spec) return A.map(() => null); if (spec.startsWith('all=')) return A.map(() => spec.slice(4));
         if (spec.includes('team')) { const t = {}; for (const p of spec.split(';')) { const [k, v] = p.split('='); t[+k.replace('team', '')] = v; } return A.map((a) => t[a.team] || null); }
         const l = spec.split(','); return A.map((a, i) => l[i] || null); };
@@ -47,7 +47,7 @@ app.on('browser-window-created', (_, win) => {
     })()`);
     const t0 = Date.now();
     const r = await js(`(async () => {
-      const g = window.__inkwave, m = g.match, Z = m.zones, N = __G.nav;
+      const g = window.__wr, m = g.match, Z = m.zones, N = __G.nav;
       const { on } = await import('./src/core/ctx.js');
       g.debug.freeze();
       const ev = { control: [], penalty: [], active: [], overtime: null, end: null, specials: 0, jumps: 0 };
@@ -241,7 +241,7 @@ per: (() => { const A = m.actors, n = A.length || 1; const turf = A.reduce((s, a
       return res;
     })()`);
     const wallS = ((Date.now() - t0) / 1000).toFixed(0);
-    const perf = await js(`(() => { const p = window.__inkwave.perf; return p ? { cpuSimMs: +p.sim.toFixed(2) } : null; })()`);
+    const perf = await js(`(() => { const p = window.__wr.perf; return p ? { cpuSimMs: +p.sim.toFixed(2) } : null; })()`);
     if (MODE === 'zones') {
       console.log(`== ${MAP} [zones]: winner ${r.winner === 0 ? 'Alpha' : r.winner === 1 ? 'Bravo' : '-'} (${r.reason}) | final ${r.counts[0]} vs ${r.counts[1]} (penalty +${r.penalty.join('/+')}) | OT ${r.overtime ? r.overtimeT + 's' : 'no'}`);
       console.log(`   held A ${r.held[0]}s B ${r.held[1]}s neutral ${r.neutral}s | captures ${r.captures} (takeovers ${r.takeovers}), control events ${r.controlEvents}, first capture @${r.firstCapture}s | rotations ${r.rotations}`);

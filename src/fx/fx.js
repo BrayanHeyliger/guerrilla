@@ -1,4 +1,4 @@
-// INKWAVE — ink particle FX. Pooled, allocation-free per frame, 7 draw calls total.
+// WATER RUMBLE — ink particle FX. Pooled, allocation-free per frame, 7 draw calls total.
 //
 // const fx = new FX(scene, { quality: 'high' });      // quality: QUALITY key | QUALITY preset | particles multiplier
 // fx.setCollider((from, to) => ({ point, normal }) | null)

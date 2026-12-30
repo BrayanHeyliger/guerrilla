@@ -1,4 +1,4 @@
-// INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
+// WATER RUMBLE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { initJuice } from './game/juice.js';
 import { installSpanish } from './ui/i18n.js';
 
@@ -79,7 +79,7 @@ const LOADERS = {
 async function loadModule(path, stubName) {
   try { return await LOADERS[path](); }
   catch (e) {
-    console.error(`[inkwave] failed to load ${path} — using stub`, e);
+    console.error(`[wr] failed to load ${path} — using stub`, e);
     const stubs = await import('./dev/stubs.js');
     return stubName ? stubs : {};
   }
@@ -90,16 +90,16 @@ class Game {
     const t0 = performance.now();
     // real top-down thumbnails for the stage cards, generated from each layout's geometry
     for (const m of MAPS) { try { m.thumb = layoutThumbSVG(MAP_LAYOUTS[m.layout || m.id], m.theme); } catch (e) { console.warn('thumb', m.id, e); } }
-    this.settings = G.settings = loadJSON('inkwave.settings', DEFAULT_SETTINGS);
+    this.settings = G.settings = loadJSON('wr.settings', DEFAULT_SETTINGS);
     // The RAW stored blob, read before anything below can save the merged defaults back. The fov migration two lines
     // down persists the whole object, so afterwards "the player never chose a value" and "we just wrote the default"
     // are indistinguishable — which is exactly how the touch quality tier below silently failed to apply.
     let storedRaw = null;
-    try { storedRaw = JSON.parse(localStorage.getItem('inkwave.settings')); } catch { /* private mode */ }
+    try { storedRaw = JSON.parse(localStorage.getItem('wr.settings')); } catch { /* private mode */ }
     // desktop app: the window's fullscreen state is owned by the native shell; mirror it into settings for the menu
-    if (window.inkwaveNative) {
-      this.settings.fullscreen = window.inkwaveNative.isFullScreen();
-      window.inkwaveNative.onFullScreenChange((on) => { this.settings.fullscreen = on; });
+    if (window.wrNative) {
+      this.settings.fullscreen = window.wrNative.isFullScreen();
+      window.wrNative.onFullScreenChange((on) => { this.settings.fullscreen = on; });
     }
     // v1.1: fov became horizontal — migrate old vertical values once
     // Phones: start on the medium preset (lighter shadows, no ambient occlusion) with a slightly sharper pixel ratio.
@@ -112,9 +112,9 @@ class Game {
       if (this.settings.quality === 'high') this.settings.quality = 'medium';
       // phones: a steady 60 paces better than chasing 120 and missing it
       if (isTouchDevice() && !this.settings.fpsCap) this.settings.fpsCap = 60;
-      saveJSON('inkwave.settings', this.settings);
+      saveJSON('wr.settings', this.settings);
     }
-    if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
+    if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('wr.settings', this.settings); }
     // Touch devices: on-screen controls, and a quality tier the hardware can actually hold. Decided before the
     // Renderer exists because the tier picks the paint atlas size and the shadow map — at `high` those are a 4096²
     // ink atlas (64 MB of VRAM) plus a 4096² shadow map re-rendered every frame, which is what kills a phone tab.
@@ -140,7 +140,7 @@ class Game {
       // Moved once (gfxV1) for phones that had the old "off" default stored; a player's own choice always stays.
       if (storedRaw?.shadowsChosen !== true && !this.settings.gfxV1) { this.settings.shadows = true; changed = true; }
       if (!this.settings.gfxV1) { this.settings.gfxV1 = true; changed = true; }
-      if (changed) saveJSON('inkwave.settings', this.settings);
+      if (changed) saveJSON('wr.settings', this.settings);
     }
     // Light graphics: set after the graphics chip gave up once on this device (a lost 3D context), or from the error
     // box. Android Chrome blocks 3D for a whole site after a few graphics crashes in a row, so the next start has to be
@@ -158,16 +158,16 @@ class Game {
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
     const qOverride = params.get('quality');
     if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
-    this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
-    if (initShop(this.profile)) saveJSON('inkwave.profile', this.profile);
+    this.profile = loadJSON('wr.profile', DEFAULT_PROFILE);
+    if (initShop(this.profile)) saveJSON('wr.profile', this.profile);
     // one surfer everywhere: fill in the whole look once. A half-filled look was completed from the name of each
     // model (home, locker, match), so the same player showed up with different faces and clothes.
     const played = this.profile.style?.toon != null || (this.profile.matches || 0) > 0;
     const look = resolveStyle(this.profile.style || {}, nameSeed(this.profile.name || 'Player'));
     // the new kid arrives once: players switch to him the first time, and can change back in the locker
     if (!this.profile.newKid) { Object.assign(look, { hood: NO_HOOD, hair: AFRO, hairCol: 2, skin: 9, helm: 0 }); this.profile.newKid = 1; }
-    if (JSON.stringify(look) !== JSON.stringify(this.profile.style) || this.profile.newKid === 1) { this.profile.newKid = 2; this.profile.style = look; saveJSON('inkwave.profile', this.profile); }
-    if (initSurfers(this.profile, played)) saveJSON('inkwave.profile', this.profile);
+    if (JSON.stringify(look) !== JSON.stringify(this.profile.style) || this.profile.newKid === 1) { this.profile.newKid = 2; this.profile.style = look; saveJSON('wr.profile', this.profile); }
+    if (initSurfers(this.profile, played)) saveJSON('wr.profile', this.profile);
     if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
@@ -178,7 +178,7 @@ class Game {
     this.menus = G.menus = menusMod.Menus ? new menusMod.Menus(this.uiRoot, this._menuApi()) : null;
     this.hud = G.hud = hudMod.HUD ? new hudMod.HUD(this.uiRoot, { playSound: (n, o) => G.audio?.play(n, o) }) : null;
     // map diorama pins/finish live inside the HUD layer (under every other HUD element)
-    try { const { DioramaOverlay } = await import('./ui/diorama.js'); this.diorama = new DioramaOverlay(this.hud ? this.hud.el : this.uiRoot); } catch (e) { console.error('[inkwave] diorama', e); this.diorama = null; }
+    try { const { DioramaOverlay } = await import('./ui/diorama.js'); this.diorama = new DioramaOverlay(this.hud ? this.hud.el : this.uiRoot); } catch (e) { console.error('[wr] diorama', e); this.diorama = null; }
     this.hud?.setVisible(false);
     this.menus?.show('loading');
     this.bootMarks = [];
@@ -257,8 +257,8 @@ class Game {
         window.__beacon?.('context-restored', '');
         // after three.js has re-initialised its state (its own restored handler runs first)
         setTimeout(() => {
-          try { G.env?.rebakeAfterRestore?.(); if (G.env?.envMap && G.scene) G.scene.environment = G.env.envMap; } catch (e) { console.warn('[inkwave] rebake', e); }
-          try { G.paint?.repaint?.(); } catch (e) { console.warn('[inkwave] repaint', e); }
+          try { G.env?.rebakeAfterRestore?.(); if (G.env?.envMap && G.scene) G.scene.environment = G.env.envMap; } catch (e) { console.warn('[wr] rebake', e); }
+          try { G.paint?.repaint?.(); } catch (e) { console.warn('[wr] repaint', e); }
           try { this.showcase?.lob?.set?._rebakeEnv?.(); } catch (e) { /* lobby set not loaded */ }
         }, 0);
       }, false);
@@ -335,7 +335,7 @@ class Game {
       loadModule('./audio/audio.js', true), loadModule('./audio/music.js', true),
     ]);
     this.CharacterClass = charMod.Character;
-    try { this.PropKit = (await import('./world/props.js')).PropKit; } catch (e) { console.error('[inkwave] prop kit failed to load', e); this.PropKit = null; }
+    try { this.PropKit = (await import('./world/props.js')).PropKit; } catch (e) { console.error('[wr] prop kit failed to load', e); this.PropKit = null; }
     G.audio = audioMod.audio; G.music = musicMod.music;
     await progress(0.15, 'Building the plaza…');
 
@@ -343,7 +343,7 @@ class Game {
     // (old ?map=sunset links = Tidewater at dusk)
     const pm = params.get('map') === 'sunset' ? 'tidewater' : params.get('map');
     let map = MAPS.find((m) => m.id === pm) || MAPS[0];
-    if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[inkwave] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
+    if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[wr] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
     this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
     this.weather = this._pickWeather();
@@ -352,7 +352,7 @@ class Game {
     try {
       const { createTextureLibrary } = await import('./world/texlib.js');
       this.texlib = await createTextureLibrary(G.renderer, { size: (q.paintAtlas >= 4096 ? 512 : 256) * this.memK });
-    } catch (e) { console.error('[inkwave] texture library failed — procedural fallback', e); this.texlib = null; }
+    } catch (e) { console.error('[wr] texture library failed — procedural fallback', e); this.texlib = null; }
     await this._buildWorld(map);
     this.zoneMarks = new ZoneMarks(scene);
     this.contactShadows = new ContactShadows(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
@@ -381,11 +381,11 @@ class Game {
     this.rig = new CameraRig(camera);
     G.post = this.R; G.game = this; G.rig = this.rig;
     // optional modules owned by the VFX / screen-FX work streams (absent = skipped)
-    try { const m = await import('./fx/fxHooks.js'); this.fxHooks = m.initFxHooks?.(G) || null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] fxHooks', e); }
-    try { const m = await import('./fx/screenfx.js'); this.screenfx = m.ScreenFX ? new m.ScreenFX(this.R, G) : null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] screenfx', e); }
+    try { const m = await import('./fx/fxHooks.js'); this.fxHooks = m.initFxHooks?.(G) || null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[wr] fxHooks', e); }
+    try { const m = await import('./fx/screenfx.js'); this.screenfx = m.ScreenFX ? new m.ScreenFX(this.R, G) : null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[wr] screenfx', e); }
     this.showcase = new Showcase(G.renderer, this.CharacterClass);
     // online session (G.net) — the menus' online screens and startNetMatch/netMatchGo/netMatchEnd below drive it
-    try { (await import('./net/session.js')).installNet(); } catch (e) { console.error('[inkwave] net', e); }
+    try { (await import('./net/session.js')).installNet(); } catch (e) { console.error('[wr] net', e); }
     G.net?.on?.('lobby', ({ lobby }) => this._roomPalette(lobby));
     // Game Center (iPhone app): sign in once the menus are up, so a friend's invitation can open the online screen
     import('./net/gamecenter.js').then(({ gcBridge }) => {
@@ -415,7 +415,7 @@ class Game {
     if (parallelCompile && !params.has('lazycompile')) {
       try { await G.renderer.compileAsync(scene, camera); } catch { G.renderer.compile(scene, camera); }
     } else {
-      console.info('[inkwave] compiling shaders lazily (no KHR_parallel_shader_compile)');
+      console.info('[wr] compiling shaders lazily (no KHR_parallel_shader_compile)');
     }
     for (const m of this._warmMeshes || []) { G.scene.remove(m); }
     this._warmMeshes?.[0]?.geometry.dispose(); this._warmMeshes = null;
@@ -445,7 +445,7 @@ class Game {
       this.api.startMatch({ mapId: map.id, difficulty: params.get('difficulty') || this.settings.difficulty, duration: +params.get('autostart') || undefined, mode: pm === 'boss' || pm === 'zones' || pm === 'tide' ? pm : 'turf' });
     }
     this.bootMs = Math.round(performance.now() - t0);
-    window.__inkwave = this; // debug/audit hook
+    window.__wr = this; // debug/audit hook
     window.__G = G;
     this.debug = {
       endMatch: (t = 0.5) => { if (this.match && !this.match.attract) this.match.time = t; },
@@ -505,7 +505,7 @@ class Game {
         // beach remodel: every prop whose look was swapped keeps its colliders, drawn here as beach pieces
         if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true });
         this.props.build();
-      } catch (e) { console.error('[inkwave] props failed', e); this.props = null; }
+      } catch (e) { console.error('[wr] props failed', e); this.props = null; }
     }
     const level = (G.level = new Level(layoutFor(MAP_LAYOUTS[layoutId], mode), colliders));
     G.physics = new Physics(level);
@@ -564,14 +564,14 @@ class Game {
     try {
       const meta = await (await fetch(`assets/lightmaps/${layoutId}.json`, { cache: 'no-cache' })).json();
       level.layoutLightmap(meta.ppm, meta.size);
-      if (level.layoutHash !== meta.hash) { console.warn(`[inkwave] lightmap for ${layoutId} is stale — re-run tools/bake-ao.mjs`); level.lightSize = 0; for (const f of level.faces) f.light = null; return null; }
+      if (level.layoutHash !== meta.hash) { console.warn(`[wr] lightmap for ${layoutId} is stale — re-run tools/bake-ao.mjs`); level.lightSize = 0; for (const f of level.faces) f.light = null; return null; }
       const tex = await new THREE.TextureLoader().loadAsync(`assets/lightmaps/${layoutId}.png?h=${meta.hash}`);
       tex.colorSpace = THREE.NoColorSpace;
       tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
       tex.anisotropy = 4;
       return tex;
     } catch (e) {
-      console.warn('[inkwave] no lightmap for', layoutId, e.message);
+      console.warn('[wr] no lightmap for', layoutId, e.message);
       for (const f of level.faces) f.light = null;
       return null;
     }
@@ -648,10 +648,10 @@ class Game {
         const p = self.profile;
         return { ...p, played: p.matches, xpToNext: PROGRESSION.xpForLevel(p.level) };
       },
-      setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('inkwave.profile', self.profile); },
+      setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('wr.profile', self.profile); },
       // locker look ({ hair, skin, outfit, eyes, hat, brows, … } — indices into character-style.js tables)
-      buyItem: (slot, i) => { const r = buy(self.profile, slot, i); if (r.ok) saveJSON('inkwave.profile', self.profile); return r; },
-      setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('inkwave.profile', self.profile); },
+      buyItem: (slot, i) => { const r = buy(self.profile, slot, i); if (r.ok) saveJSON('wr.profile', self.profile); return r; },
+      setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('wr.profile', self.profile); },
       getLoadout: () => ({ weapon: self.profile.weapon || 'shooter', sub: self._subFor(self.profile.weapon), special: self._specialFor(self.profile.weapon) }),
       setLoadout: ({ weapon, sub, special }) => {
         if (weapon !== undefined) {
@@ -660,7 +660,7 @@ class Game {
         }
         if (sub !== undefined) self.profile.sub = SUBS[sub] ? sub : null;
         if (special !== undefined) self.profile.special = SPECIALS[special] ? special : null;
-        saveJSON('inkwave.profile', self.profile);
+        saveJSON('wr.profile', self.profile);
         if (self.menus?.current === 'loadout' && weapon !== undefined) self.showcase.showLoadout(weapon, G.teamColors[0], self.profile.style);
         self._applyPracticeLoadout();   // in practice the new kit is in your hands straight away
       },
@@ -712,9 +712,9 @@ class Game {
     // quality says nothing about whether the player wants shadows.
     if ('quality' in partial) this.settings.qualityChosen = true;
     if ('shadows' in partial) this.settings.shadowsChosen = true;
-    saveJSON('inkwave.settings', this.settings);
+    saveJSON('wr.settings', this.settings);
     if ('quality' in partial || 'shadows' in partial || 'bloom' in partial) this.R?.applySettings(this.settings);
-    if ('fullscreen' in partial && window.inkwaveNative) window.inkwaveNative.setFullScreen(!!partial.fullscreen);
+    if ('fullscreen' in partial && window.wrNative) window.wrNative.setFullScreen(!!partial.fullscreen);
     if ('master' in partial || 'music' in partial || 'sfx' in partial) this._applyAudioVolumes();
     if ('colorblind' in partial && G.mode !== 'match') this._setPalette(this._pickPalette());
   }
@@ -1015,7 +1015,7 @@ class Game {
     let map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
     // offline never plays an online-only stage (the menus don't offer one; a stray ?autostart / api call falls back)
     if (!mapOfflineOk(map.id) && !DEV_STAGE) {
-      console.warn(`[inkwave] ${map.name} is online only — offline match on ${OFFLINE_MAPS[0].name} instead`);
+      console.warn(`[wr] ${map.name} is online only — offline match on ${OFFLINE_MAPS[0].name} instead`);
       this.menus?.toast?.(`${map.name} is online only`);
       map = OFFLINE_MAPS[0];
     }
@@ -1151,8 +1151,8 @@ class Game {
     // special now, inside the loading fade, instead of the first time they fire it mid-match (a hitch on phones)
     const SP_HELD = { zooka: 'sp_zooka', blower: 'sp_blower', jetpack: 'sp_jetgun', stamp: 'sp_stamp' };
     for (const a of m.actors) { const k = SP_HELD[a.specialId]; if (k && a.character?._getWeapon) try { a.character._getWeapon(k); } catch (e) { /* built on first use */ } }
-    const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[inkwave] warm', e)) : null).filter(Boolean);
-    if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[inkwave] boss warm', e)));
+    const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[wr] warm', e)) : null).filter(Boolean);
+    if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[wr] boss warm', e)));
     if (jobs.length) await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 8000))]);   // never hang a load
   }
   netMatchGo() {
@@ -1300,7 +1300,7 @@ class Game {
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
     this.menus?.toast(`+${earn(p, won)} coins`);
-    saveJSON('inkwave.profile', p);
+    saveJSON('wr.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
       boss: { name: bo.name, defeated: won, time: bo.time, hpLeft: bo.maxHp ? bo.hp / bo.maxHp : 0, phase: bo.phase, maxHp: bo.maxHp },
@@ -1358,7 +1358,7 @@ class Game {
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
     this.menus?.toast(`+${earn(p, won)} coins`);
-    saveJSON('inkwave.profile', p);
+    saveJSON('wr.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
       players: m.actors.map((a) => ({ name: a.name, team: a.team, weapon: a.weaponId, turf: Math.round(a.stats.turf), splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot, ...(zr ? { zoneTurf: Math.round(a.stats.zoneTurf || 0) } : {}) })),

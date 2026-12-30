@@ -1,4 +1,4 @@
-// INKWAVE — front-end menus (contract: docs/CONTRACTS.md §3).
+// WATER RUMBLE — front-end menus (contract: docs/CONTRACTS.md §3).
 //   const menus = new Menus(rootEl, api);
 //   menus.show(screen) · menus.current · menus.setLoading(p, label) · menus.showResults(data)
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
@@ -213,8 +213,8 @@ const SETTINGS_TABS = [
     { key: 'weather', label: 'Weather', type: 'seg', options: [['random', 'Mix'], ['clear', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain']], help: 'Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes cloudy or rainy. Looks only, the game plays the same.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
     { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
-    // desktop app only (the Electron preload provides window.inkwaveNative)
-    ...(typeof window !== 'undefined' && window.inkwaveNative ? [{ key: 'fullscreen', label: 'Fullscreen', type: 'toggle', help: 'Fill the whole display. Also ⌃⌘F or F11.' }] : []),
+    // desktop app only (the Electron preload provides window.wrNative)
+    ...(typeof window !== 'undefined' && window.wrNative ? [{ key: 'fullscreen', label: 'Fullscreen', type: 'toggle', help: 'Fill the whole display. Also ⌃⌘F or F11.' }] : []),
   ] },
   { id: 'audio', label: 'Audio', icon: 'speaker', rows: [
     { key: 'master', label: 'Master volume', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Overall loudness of everything.' },
@@ -1440,7 +1440,7 @@ export class Menus {
     if (this.api.setProfileStyle) { safeCall(() => this.api.setProfileStyle(clean)); return; }
     // until the engine exposes api.setProfileStyle: the same localStorage record main.js saves the profile to
     const g = G.game;
-    if (g && g.profile) { g.profile.style = clean; try { localStorage.setItem('inkwave.profile', JSON.stringify(g.profile)); } catch (e) { /* private mode */ } }
+    if (g && g.profile) { g.profile.style = clean; try { localStorage.setItem('wr.profile', JSON.stringify(g.profile)); } catch (e) { /* private mode */ } }
   }
 
   // ================================================================ SCREEN: locker (choose + customise your squidkid)

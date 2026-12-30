@@ -42,7 +42,7 @@ import { MAPS, TIMES, TEAM_PALETTES } from '../src/config.js';
 // it — at dusk that blows out the sea and the floor).
 const SHOTS = {
   // Tidewater Plaza — from off the Alpha kiosk corner (SE) looking NW over the tiled plaza: Bravo's lavender deck +
-  // palm in the foreground, the central tower mid-frame, the INKWAVE spawn wall at the back, the suspension bridge
+  // palm in the foreground, the central tower mid-frame, the WATER RUMBLE spawn wall at the back, the suspension bridge
   // spanning the bay behind. Sun from the right (golden rim at dusk, bridge lights on).
   tidewater: { pos: [36, 12.5, -30], look: [-3.07, 5.19, 14.95], fov: 62, t: 40, palette: 'tangerine-cobalt' },
   // Kelpline Terminal — from off the Bravo yard (NW) looking SE: the steel gantry deck over the trench + grate bridges
@@ -110,7 +110,7 @@ function camFor(c) {
 // re-clean, pin the world clock, render ONE frame via debug.step and grab the drawing buffer in the same task
 // (preserveDrawingBuffer is off — the buffer is only valid until the frame is composited).
 async function captureInPage(P) {
-  const g = window.__inkwave, G = window.__G;
+  const g = window.__wr, G = window.__G;
   const V = g.rig.camera.position.constructor;
   g.debug.freeze();
   g.shotT = 1e9;              // attract director never cuts to another shot
@@ -193,7 +193,7 @@ const browser = await puppeteer.launch({
   protocolTimeout: 600000,
 });
 
-const READY = "window.__inkwave && __inkwave.menus && __inkwave.menus.current === 'main' && window.__G && __G.level && __G.env";
+const READY = "window.__wr && __wr.menus && __wr.menus.current === 'main' && window.__G && __G.level && __G.env";
 
 // Boot one stage × time; a boot that fails (the shared dev server may be mid-edit) is retried after a minute.
 async function boot(id, time) {
@@ -207,7 +207,7 @@ async function boot(id, time) {
     // ultra quality for the run, set before any game script reads it (fresh headless profile)
     await page.evaluateOnNewDocument(() => {
       try {
-        const k = 'inkwave.settings';
+        const k = 'wr.settings';
         const s = JSON.parse(localStorage.getItem(k) || '{}') || {};
         localStorage.setItem(k, JSON.stringify({ ...s, quality: 'ultra', fovMode: 'h', shadows: true, bloom: true }));
       } catch { /* no storage */ }

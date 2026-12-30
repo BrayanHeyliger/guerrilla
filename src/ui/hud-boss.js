@@ -1,4 +1,4 @@
-// INKWAVE — boss-mode HUD layer (docs/BOSS.md "UI"). The HUD owns one: `hud.boss = new BossHud(hud)`.
+// WATER RUMBLE — boss-mode HUD layer (docs/BOSS.md "UI"). The HUD owns one: `hud.boss = new BossHud(hud)`.
 //   Boss bar (top centre, under the timer): emblem, name tape, phase pips, HP with 66 / 33 % notches, white chip-away
 //   trail, damage + weak-point flashes, OPEN! stun state with a draining stun meter, phase-change shield, phase-3 enrage.
 //   Title card on boss:intro (splat band + slammed letters, ~2.5 s, never blocks input), move callouts pinned to the

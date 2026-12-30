@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0d1020">
-<title>INKWAVE — mobile perf lab</title>
+<title>WATER RUMBLE — mobile perf lab</title>
 <link rel="icon" href="data:,"><!-- the lab needs no icon; without this the browser asks for /favicon.ico and logs a 404 -->
 <style>
   html, body { margin: 0; height: 100%; background: #0d1020; color: #eae6f5;
@@ -166,8 +166,8 @@ function instrument(w) {
     };
     g.__lab = 1; obj[key] = g;
   };
-  wrap(w.__inkwave, '_updateHud', 'tail');   // main.js:1342 — everything after perf.render closes
-  wrap(w.__inkwave?.minimap, 'update', 'minimap');
+  wrap(w.__wr, '_updateHud', 'tail');   // main.js:1342 — everything after perf.render closes
+  wrap(w.__wr?.minimap, 'update', 'minimap');
   wrap(w.__G?.menus, 'update', 'menus');
   wrap(w.__G?.fx, 'update', 'fx');
   wrap(w.__G?.env, 'update', 'env');
@@ -181,7 +181,7 @@ const peak = (a) => (a && a.length ? Math.max(...a) : null);
 function toggle(k) {
   if (!G || !W) return;
   ab[k] = !ab[k];
-  const on = ab[k], I = W.__inkwave;
+  const on = ab[k], I = W.__wr;
   if (k === 'characters') for (const a of G.actors || []) if (a.character?.root) a.character.root.visible = !on;
   if (k === 'environment' && G.env?.root) G.env.root.visible = !on;
   if (k === 'level' && I.levelMesh) I.levelMesh.visible = !on;
@@ -209,7 +209,7 @@ function toggle(k) {
 function setQuality(q) {
   if (!G || !W) return;
   G.settings.quality = q;
-  W.__inkwave.R.applySettings(G.settings);
+  W.__wr.R.applySettings(G.settings);
   for (const k in ab) if (ab[k]) toggle(k);                 // composer was rebuilt; drop stale toggle state
   paint();
 }
@@ -244,7 +244,7 @@ function tick() {
   if (!W) {
     try {
       const w = frame.contentWindow;
-      if (w && w.__inkwave && w.__G && w.__G.settings) {
+      if (w && w.__wr && w.__G && w.__G.settings) {
         W = w; G = w.__G; instrument(w); upAt = performance.now(); winT = upAt; paint();
         // The sweep starts on its own: the whole point is that the person holding the phone does not have to do
         // anything but open this page. ?manual keeps the buttons for when someone wants to drive it by hand.
@@ -264,7 +264,7 @@ function tick() {
 
   // Liveness, counted from the game's own frame counter over a real one-second window. Everything else on this panel
   // is meaningless without it, so it is computed first and gates the verdict.
-  const n = W.__inkwave._frameN ?? -1;
+  const n = W.__wr._frameN ?? -1;
   if (n !== lastFrameN) { winN += Math.max(0, n - lastFrameN); lastFrameN = n; }
   if (winT === 0) { winT = now; winN = 0; }
   if (now - winT >= 1000) {
@@ -284,7 +284,7 @@ function tick() {
   // both counters read the game's rate whether the limit is the game or the browser. What does prove it is the
   // no-render probe still not reaching a playable rate with the whole scene switched off.
   capped = !warm && ab.norender && liveFps != null && liveFps > 0 && liveFps < 45;
-  const I = W.__inkwave, P = I.perf || {}, R = I.R || {}, t = W.__lab;
+  const I = W.__wr, P = I.perf || {}, R = I.R || {}, t = W.__lab;
   const gl = G.renderer.getContext();
   lastTris = P.tris ?? null;
 
@@ -350,14 +350,14 @@ function tick() {
 }
 
 function build(failed, progs, total) {
-  const I = W.__inkwave, P = I.perf || {}, R = I.R || {}, t = W.__lab, d = window.__labDevice || {};
+  const I = W.__wr, P = I.perf || {}, R = I.R || {}, t = W.__lab, d = window.__labDevice || {};
   const delta = AB.map((a) => {
     if (base[a.k] == null || liveFps == null) return null;
     const t = baseTris[a.k] != null && lastTris != null ? `, ${Math.round((lastTris - baseTris[a.k]) / 1000)}k tris` : '';
     return `${a.k} ${liveFps - base[a.k] >= 0 ? '+' : ''}${liveFps - base[a.k]}fps${t}`;
   }).filter(Boolean).join(' | ');
   return [
-    `INKWAVE perf lab  ${new Date().toISOString()}`,
+    `WATER RUMBLE perf lab  ${new Date().toISOString()}`,
     `page   ${location.href}`,
     `gpu    ${d.renderer}`,
     `gl     ${d.ver}  webgl2 ${d.webgl2}`,
@@ -386,11 +386,11 @@ const PRIVATE = (() => {
       || /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(h);
   } catch (e) { return false; }
 })();
-const send = (line) => { if (PRIVATE) fetch('/__inkwave_error/lab:' + encodeURIComponent(line)).catch(() => {}); };
+const send = (line) => { if (PRIVATE) fetch('/__wr_error/lab:' + encodeURIComponent(line)).catch(() => {}); };
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
 
 function sample(label, ref) {
-  const I = W.__inkwave, P = I.perf || {}, R = I.R || {}, t = W.__lab || {};
+  const I = W.__wr, P = I.perf || {}, R = I.R || {}, t = W.__lab || {};
   const f = (v, d = 1) => (typeof v === 'number' && isFinite(v) ? v.toFixed(d) : '?');
   const d = ref != null && liveFps != null ? `  dfps=${liveFps - ref >= 0 ? '+' : ''}${liveFps - ref}` : '';
   return `${label}  fps=${liveFps} raf=${rafFps}${d}  sim=${f(P.sim, 2)} render=${f(P.render, 2)}`

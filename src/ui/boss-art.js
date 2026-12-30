@@ -1,4 +1,4 @@
-// INKWAVE UI — HULLBREAKER art (boss mode): original sticker illustrations as SVG markup strings, shared by the HUD
+// WATER RUMBLE UI — HULLBREAKER art (boss mode): original sticker illustrations as SVG markup strings, shared by the HUD
 // (boss bar emblem, move callouts, title card) and the menus (mode card, lobby, results).
 //   bossEmblem({ cracked })   front view head-and-shell badge (100×100)
 //   bossSilhouette()          side view full body, facing left (360×240) — the mode-select card art

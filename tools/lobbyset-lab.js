@@ -1,4 +1,4 @@
-// INKWAVE lobby set lab: the alley set (src/game/lobbySet.js) rendered the way the showcase draws it — an HDR MSAA
+// WATER RUMBLE lobby set lab: the alley set (src/game/lobbySet.js) rendered the way the showcase draws it — an HDR MSAA
 // half-float target, then un-premultiplied + tone mapped (Neutral) + sRGB in a composite pass — with real squidkids on the
 // marks, nameplates, and translucent stand-ins for the lobby UI (left 28% / bottom 13%, hub: left 55%).
 // URL: ?q=high|medium|low  ?tex=0 (no texture library)  ?ui=0  ?kids=0

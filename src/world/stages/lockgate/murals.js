@@ -6,7 +6,7 @@
 //   { id, x, y, w, h, place: [x0, xLen, y0, yLen], fx: [weather, chip] }  explicit placement (murals.js header)
 // fx defaults to [0.85, 1] (how much the surface's paint mottling shows through / its chips cut the decal).
 // A layout face shows a mural with `mural: [{ n: [nx, ny, nz], id }]` on a box (the face whose outward normal
-// matches n). Ids 0–3 are the shared tileable strips (INKWAVE banner, chevrons, shop fronts, shipping line).
+// matches n). Ids 0–3 are the shared tileable strips (WATER RUMBLE banner, chevrons, shop fronts, shipping line).
 //
 //   4  narrowboat PERSEVERANCE: traditional cabin-side livery (green, coach-lined red panel, shaded name, roses)
 //   5  transit shed ghost sign: J. BARGE & SONS · CANAL CARRIERS (faded paint on brick)

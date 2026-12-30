@@ -1,4 +1,4 @@
-// INKWAVE — boss-mode audio director (docs/BOSS.md). Listens to the boss:* events and plays the procedural HULLBREAKER
+// WATER RUMBLE — boss-mode audio director (docs/BOSS.md). Listens to the boss:* events and plays the procedural HULLBREAKER
 // sounds (src/audio/audio.js "Boss" group) positioned at the boss / its sockets, plus the phase-escalating boss music
 // ('boss' → 'boss_2' → 'boss_3', one tempo so each change lands on a bar line with a riser).
 //   installBossAudio()   idempotent; the HUD installs it at boot. Nothing here runs outside boss matches.
