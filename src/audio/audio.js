@@ -25,6 +25,10 @@ import {
 
 const MAX_VOICES = 48;   // one-shots alive at once (oldest stolen beyond this)
 const MAX_LOOPS = 24;
+// Phones: the audio thread shares a hot, busy chip with the renderer, and when it misses its deadline you hear a
+// stuttering "tutututut". So: cheaper 3D panning, fewer voices at once and a roomier output buffer.
+const PHONE = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+const PHONE_VOICES = 24;
 const taper = (v) => Math.pow(Math.min(1, Math.max(0, +v || 0)), 1.5);
 const validPos = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 const distCut = (d) => (d < 10 ? 22000 : Math.max(900, 22000 * Math.pow(0.5, (d - 10) / 13)));
@@ -91,7 +95,8 @@ export class AudioEngine {
   constructor(opts = {}) {
     this.opts = opts;
     this.ctx = null; this.ready = false; this.offline = false;
-    this.hrtf = opts.hrtf ?? true;
+    this.hrtf = opts.hrtf ?? !PHONE;
+    this.maxVoices = PHONE && !opts.context ? PHONE_VOICES : MAX_VOICES;
     this.vol = { master: DEFAULT_SETTINGS.master ?? 0.8, music: DEFAULT_SETTINGS.music ?? 0.6, sfx: DEFAULT_SETTINGS.sfx ?? 0.85 };
     this.byName = new Map(); this.voices = []; this.loops = new Set(); this.last = new Map();
     this.L = { x: 0, y: 0, z: 0 };
@@ -107,7 +112,7 @@ export class AudioEngine {
     if (!ctx) {
       const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
       if (!AC) return this;
-      try { ctx = new AC({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return this; } }
+      try { ctx = new AC({ latencyHint: PHONE ? 'balanced' : 'interactive' }); } catch (e) { try { ctx = new AC(); } catch (e2) { return this; } }
     }
     this.ctx = ctx;
     this.offline = typeof OfflineAudioContext !== 'undefined' && ctx instanceof OfflineAudioContext;
@@ -278,9 +283,9 @@ export class AudioEngine {
     if (!list) this.byName.set(name, (list = []));
     for (let i = list.length - 1; i >= 0; i--) if (list[i].v.dead || list[i].stolen) list.splice(i, 1);
     while (list.length >= (d.max ?? 6)) this._steal(list.shift(), now);
-    if (this.voices.length >= MAX_VOICES) {
+    if (this.voices.length >= this.maxVoices) {
       for (let i = this.voices.length - 1; i >= 0; i--) if (this.voices[i].v.dead || this.voices[i].stolen) this.voices.splice(i, 1);
-      while (this.voices.length >= MAX_VOICES) this._steal(this.voices.shift(), now);
+      while (this.voices.length >= this.maxVoices) this._steal(this.voices.shift(), now);
     }
     const pitch = Math.max(0.05, o.pitch ?? 1) * (1 + (this.rng() * 2 - 1) * (d.jitter ?? 0.06));
     const voice = this._voice(d, t, o.pos, vol);

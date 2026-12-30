@@ -1243,7 +1243,8 @@ class Player {
   }
 }
 
-const LOOKAHEAD = 0.16, TICK_MS = 25;
+// notes are written this far ahead, so a long frame (loading, a heavy scene on a phone) leaves no holes in the music
+const LOOKAHEAD = 0.35, TICK_MS = 25;
 const OVERTIME_RATE = 1.06;       // Zone Control overtime: recordings run ~1 semitone fast
 const MANIFEST_URL = 'songs/manifest.json';
 
