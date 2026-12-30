@@ -155,6 +155,18 @@ class Game {
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
     this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
+    // wr.run holds the stage while a match is up. Still there at boot: the phone closed the game mid-match (iOS drops
+    // the web view when it runs short of memory, with no error to catch). Start this session on the lightest settings.
+    this._died = null;
+    if (this.touchMode) {
+      try { this._died = localStorage.getItem('wr.run'); localStorage.removeItem('wr.run'); } catch (e) { /* private mode */ }
+      this.settings.noHd = !!this._died;
+      if (this._died) { this.settings.quality = 'low'; this.settings.shadows = false; }
+      // closing the app from the background is not a crash
+      document.addEventListener('visibilitychange', () => {
+        try { if (document.hidden) localStorage.removeItem('wr.run'); else if (G.mode === 'match' && this.mapDef) localStorage.setItem('wr.run', this.mapDef.id); } catch (e) { /* private mode */ }
+      });
+    }
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
     const qOverride = params.get('quality');
@@ -354,7 +366,7 @@ class Game {
     this.murals = await createMuralTexture();
     try {
       const { createTextureLibrary } = await import('./world/texlib.js');
-      this.texlib = await createTextureLibrary(G.renderer, { size: (q.paintAtlas >= 4096 ? 512 : 256) * (this._hdTex() ? 1 : this.memK) });
+      this.texlib = await createTextureLibrary(G.renderer, { size: (q.paintAtlas >= 4096 ? 512 : 256) * this.memK });
     } catch (e) { console.error('[inkwave] texture library failed — procedural fallback', e); this.texlib = null; }
     await this._buildWorld(map);
     this.zoneMarks = new ZoneMarks(scene);
@@ -439,6 +451,10 @@ class Game {
     });
     G.mode = 'menu';
     this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
+    if (this._died) {
+      const name = MAPS.find((x) => x.id === this._died)?.name || this._died;
+      this.menus?.toast(`El juego se cerró en ${name}. Bajé la calidad gráfica.`, { ms: 12000 });
+    }
     // the online hub / lobby set loads in the background once the menus are idle (no arena flash on the first visit)
     if (!params.has('autostart') && !isTouchDevice()) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);
     this._applyAudioVolumes();
@@ -513,7 +529,7 @@ class Game {
     const level = (G.level = new Level(layoutFor(MAP_LAYOUTS[layoutId], mode), colliders));
     G.physics = new Physics(level);
     const lightmap = await this._loadLightmap(level, worldKey);
-    G.paint = new PaintSystem(G.renderer, level, { atlasSize: Math.max(512, Math.round(q.paintAtlas * (this._hdTex() ? 0.75 : this.memK))), maxDensity: q.paintAtlas >= 4096 ? 30 : 18 });
+    G.paint = new PaintSystem(G.renderer, level, { atlasSize: Math.max(512, Math.round(q.paintAtlas * this.memK)), maxDensity: q.paintAtlas >= 4096 ? 30 : 18 });
     this.murals.userData.setStage?.(layoutId);   // stage decals (murals.js) before the material reads the table
     this.levelMat = createLevelMaterial(G.paint.texture, G.paint.size, this.murals, { lightmap, texlib: this.texlib });
     (this.swimWake || (this.swimWake = new SwimWake())).reset();
@@ -1035,6 +1051,7 @@ class Game {
     G.audio?.duck?.(1, 0.01);   // a new stage picked from the practice pause menu starts un-ducked
     this.input.requestLock();
     this.menus?.show(null);
+    if (this.touchMode) try { localStorage.setItem('wr.run', opts.mapId); } catch (e) { /* private mode */ }
     await this._fade(1, 350);
     G.music?.stop?.(0.3); this._musicTrack = null;
     // start buffering this round's match song and the final-minute song while the world loads
@@ -1265,6 +1282,7 @@ class Game {
     G.music?.resume?.();
   }
   async quitToMenu(screen = 'main') {
+    try { localStorage.removeItem('wr.run'); } catch (e) { /* private mode */ }
     this.guide?.dispose();
     clearTimeout(this._netEndT);
     if (G.net && G.net.state !== 'offline' && G.net.state !== 'error') G.net.leave();

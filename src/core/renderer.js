@@ -147,15 +147,15 @@ export class Renderer {
     return this._basePr(d) * (this.dynScale || 1);
   }
 
-  // A match in the iPhone app draws up to 2x (1.5x on a 3x screen looked pixelated), capped at about 3.6 million
+  // A match in the iPhone app draws up to 1.75x (1.5x on a 3x screen looked pixelated), capped at about 2.8 million
   // pixels so a big iPad does not pay for more than it did before. Dynamic scale steps back down if frames get slow.
   _basePr(d = window.devicePixelRatio || 1) {
     const base = Math.min(d, this.q.pixelRatio);
     if (!this.hd) return base;
-    return Math.max(base, Math.min(d, 2, Math.sqrt(3.6e6 / (window.innerWidth * window.innerHeight))));
+    return Math.max(base, Math.min(d, 1.75, Math.sqrt(2.8e6 / (window.innerWidth * window.innerHeight))));
   }
 
-  get hd() { return !!this.touch && !this.settings.lite && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
+  get hd() { return !!this.touch && !this.settings.lite && !this.settings.noHd && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
 
   setSharp(on) {
     on = !!on && this.touch && !this.settings.lite;

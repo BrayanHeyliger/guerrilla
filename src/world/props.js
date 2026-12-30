@@ -303,6 +303,7 @@ const TPL = new Map();
 const kf = (a) => (typeof a === 'number' ? a.toFixed(4) : String(a));
 function tpl(key, fn) { let g = TPL.get(key); if (!g) { g = fn(); TPL.set(key, g); } return g; }
 const G = {
+  box: (w, h, d) => tpl(['bx', w, h, d].map(kf).join('|'), () => new THREE.BoxGeometry(w, h, d)),
   cbox: (w, h, d, r) => tpl(['cb', w, h, d, r].map(kf).join('|'), () => chamferBox(w, h, d, r)),
   rbox: (w, h, d, r) => tpl(['rb', w, h, d, r].map(kf).join('|'), () => roundBox(w, h, d, r)),
   cyl: (rt, rb, h, seg, open) => tpl(['cy', rt, rb, h, seg, open ? 1 : 0].map(kf).join('|'), () => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open)),
@@ -1158,7 +1159,8 @@ class Builder {
   }
   box(mat, c, w, h, d, x, y, z, o = {}) {
     const r = o.r ?? Math.min(0.045, Math.min(w, h, d) * 0.22);
-    this.add(mat, o.round ? G.rbox(w, h, d, r) : G.cbox(w, h, d, r), c, x, y, z, o);
+    // strips and trims a few cm thick: a chamfer there cannot be seen and costs 4x the triangles (memory on phones)
+    this.add(mat, o.round ? G.rbox(w, h, d, r) : Math.min(w, h, d) <= 0.07 ? G.box(w, h, d) : G.cbox(w, h, d, r), c, x, y, z, o);
   }
   cyl(mat, c, r, h, x, y, z, o = {}) {
     const seg = this.seg(o.seg ?? 12);
