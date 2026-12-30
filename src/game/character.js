@@ -384,6 +384,9 @@ HOLD.blade = {
   lobby: { p: [-0.2, 0.98, 0.02], r: [-2.35, 0.25, 0.3] }, lobbyTwo: 0,
 };
 const LEG_W = 0.66, TOE_W = 0.3;
+// Walk and run feel. A run keeps the feet close to the ground with almost no flight, so the body glides instead of
+// hopping: duty/half are the run's stance share and half stride, the rest are how much the body rises, squashes and kicks.
+const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.38 };
 const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
@@ -1678,10 +1681,11 @@ export class Character {
     // gait params from the smoothed speed
     const v = this.moving ? Math.max(this.gv, 0.6) : this.gs;   // gait params follow the real ground speed (no lag)
     const rw = this.runW = sstep(1.7, 4.3, v);
-    this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
-    const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
-    this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, 0.26, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
+    const g = this.gait = globalThis.__GAIT || GAIT;
+    this.duty = lerp(0.62, g.dutyRun, rw) + 0.06 * this.wGoo;
+    const half = lerp(0.19, g.halfRun, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
+    this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, g.cadMax) * (1 - 0.1 * this.wGoo);
+    this.liftH = lerp(0.05, g.lift, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1997,7 +2001,7 @@ export class Character {
     f.cw.y = gy + (f.lift + rise * 0.6) * Math.pow(Math.max(0, lc), 1.15);
     // running heel kick: the foot trails up behind before it comes through
     const sl = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
-    if (sl > 0.05) { const back = 0.17 * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
+    if (sl > 0.05) { const back = (this.gait || GAIT).kick * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
     f.cyaw = f.fromYaw + wrapA(f.toYaw - f.fromYaw) * e;
     f.cn.copy(f.n).lerp(f.tn, e);
     f.pitch = f.toe * (1 - sstep(0, 0.5, u)) - f.land * sstep(0.55, 0.96, u) + 0.12 * Math.sin(Math.PI * u) * this.runW;
@@ -2057,8 +2061,9 @@ export class Character {
       // vertical: a run compresses through each stance (lowest ~45 % into it) and floats through the flight; a walk
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
-      const bob = lerp(0.014, -0.036, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
-      P[HIPS_P + 1] += gw * lerp(0.014, -0.02, rn) * (1 + 0.5 * this.wGoo) + bob;
+      const g = this.gait || GAIT;
+      const bob = lerp(g.bobWalk, g.bobRun, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
+      P[HIPS_P + 1] += gw * lerp(0.014, g.pelvisRun, rn) * (1 + 0.5 * this.wGoo) + bob;
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
@@ -2067,16 +2072,16 @@ export class Character {
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.07, 0.56, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (lerp(0.07, g.lean, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      const sq2 = 0.024 * c2 * rn * gw;
+      const sq2 = g.squash * c2 * rn * gw;
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
-      P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
+      P[HEAD] -= 0.03 * g.nod * c2 * rn * gw; P[NECK] += 0.02 * g.nod * c2 * rn * gw;
     }
 
     // ---------------- lean springs: acceleration, braking, turn banking
