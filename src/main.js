@@ -156,12 +156,10 @@ class Game {
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
     this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // wr.run holds the stage while a match is up. Still there at boot: the phone closed the game mid-match (iOS drops
-    // the web view when it runs short of memory, with no error to catch). Start this session on the lightest settings.
+    // the web view when it runs short of memory, with no error to catch). Say so, with the stage; the picture quality stays as it was.
     this._died = null;
     if (this.touchMode) {
       try { this._died = localStorage.getItem('wr.run'); localStorage.removeItem('wr.run'); } catch (e) { /* private mode */ }
-      this.settings.noHd = !!this._died;
-      if (this._died) { this.settings.quality = 'low'; this.settings.shadows = false; }
       // closing the app from the background is not a crash. Our own reload after a lost 3D context also "hides" the
       // page on its way out: keep the mark then, so the next start says what happened.
       document.addEventListener('visibilitychange', () => {
@@ -243,7 +241,8 @@ class Game {
       // the chip was already lost once in the last 10 minutes
       let recent = []; try { recent = JSON.parse(localStorage.getItem('wr.lost') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
       recent.push(Date.now());
-      try { localStorage.setItem('wr.lost', JSON.stringify(recent)); if (recent.length >= 2) localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
+      try { localStorage.setItem('wr.lost', JSON.stringify(recent)); // the iPhone app never lowers the picture by itself: the player asked to keep it
+        if (recent.length >= 2 && !globalThis.Capacitor?.isNativePlatform?.()) localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
       // what was on screen when the chip gave up: a photo of this line is the only report we get from a player's device
       let detail = '';
       try {
@@ -463,7 +462,7 @@ class Game {
     if (this._died) {
       const [id, secs, gpu] = this._died.split('|'), name = MAPS.find((x) => x.id === id)?.name || id;
       const when = secs ? ` a los ${secs} s` : ' al cargar';
-      this.menus?.toast(`El juego se cerró en ${name}${when}${gpu ? ' (gráficos)' : ''}. Bajé la calidad gráfica.`, { ms: 12000 });
+      this.menus?.toast(`El juego se cerró en ${name}${when}${gpu ? ' (gráficos)' : ''}.`, { ms: 12000 });
     }
     // the online hub / lobby set loads in the background once the menus are idle (no arena flash on the first visit)
     if (!params.has('autostart') && !isTouchDevice()) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);

@@ -155,7 +155,7 @@ export class Renderer {
     return Math.max(base, Math.min(d, 1.75, Math.sqrt(2.8e6 / (window.innerWidth * window.innerHeight))));
   }
 
-  get hd() { return !!this.touch && !this.settings.lite && !this.settings.noHd && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
+  get hd() { return !!this.touch && !this.settings.lite && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
 
   setSharp(on) {
     on = !!on && this.touch && !this.settings.lite;
