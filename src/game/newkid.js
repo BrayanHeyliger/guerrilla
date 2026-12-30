@@ -20,6 +20,50 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 const BONE = (n) => BONE_NAMES.indexOf(n);
 
+// Brayan's own cut: a short, round afro made of little curls that follow the skull, with a clean hairline.
+function shortAfro() {
+  const C = [0, 1.262, 0.004], A = [0.124, 0.128, 0.128];
+  const ball = new THREE.IcosahedronGeometry(1, 1), bp = ball.attributes.position;
+  const uniq = [], ids = [], seen = new Map();          // weld the ball so each curl shades round
+  for (let i = 0; i < bp.count; i++) {
+    const v = [bp.getX(i), bp.getY(i), bp.getZ(i)], key = v.map((n) => n.toFixed(3)).join();
+    if (!seen.has(key)) { seen.set(key, uniq.length); uniq.push(v); }
+    ids.push(seen.get(key));
+  }
+  const pos = [], nor = [], idx = [];
+  const N = 620;
+  for (let k = 0; k < N; k++) {
+    const dy = 1 - 2 * (k + 0.5) / N, q = Math.sqrt(1 - dy * dy), t = k * 2.399963;
+    const dx = q * Math.cos(t), dz = q * Math.sin(t);
+    const line = -0.04 + 0.6 * sstep(0.1, 0.8, dz) + 0.3 * sstep(0.2, 0.9, -dz) * 0;   // higher on the forehead than at the sides and back
+    if (dy < line) continue;
+    const skull = 1 / Math.hypot(dx / A[0], dy / A[1], dz / A[2]);
+    const edge = sstep(line, line + 0.22, dy);           // small curls at the hairline, fuller on top
+    const rad = (0.0115 + 0.006 * edge) * (1 + 0.14 * Math.sin(k * 7.3));
+    const out = skull + 0.004 + 0.013 * edge + 0.008 * sstep(0.55, 1, dy);
+    const base = pos.length / 3;
+    for (const [x, y, z] of uniq) {
+      pos.push(C[0] + dx * out + x * rad, C[1] + dy * out + y * rad - NECK_DROP, C[2] + dz * out + z * rad);
+      nor.push(x, y, z);
+    }
+    for (const i of ids) idx.push(base + i);
+  }
+  const n = pos.length / 3, g = new THREE.BufferGeometry();
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), head = BONE('head');
+  for (let i = 0; i < n; i++) { si[i * 4] = head; sw[i * 4] = 1; }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex(idx);
+  headScale(g);
+  g.computeBoundingSphere();
+  return g;
+}
+
 function build(name, { shade = null } = {}) {
   const M = NK_MESH[name], P = new Int16Array(bytes(M.p)), N = new Int8Array(bytes(M.n)), I = new Uint16Array(bytes(M.i));
   const n = P.length / 3, U = M.u ? new Uint16Array(bytes(M.u)) : null;
@@ -72,12 +116,12 @@ function shaped(geo, C, hair) {
   return g;
 }
 
-let _geo = null;
+let _geo = null, _own = null;
 const _cast = new Map();
 /** Shared meshes of the new head (`char` = a cast kid's own shape). */
 export function newKidGeometry(char) {
   const C = CAST[char];
-  if (!C) return baseGeometry();
+  if (!C) return _own || (_own = { ...baseGeometry(), hair: shortAfro() });   // the cast keeps its own puffs
   let g = _cast.get(char);
   if (!g) { const b = baseGeometry(); g = {}; for (const k in b) g[k] = shaped(b[k], C, k === 'hair'); _cast.set(char, g); }
   return g;
@@ -202,13 +246,13 @@ function expression(a, W, H) {
     return (src[i] * (1 - fx) + src[i + 4] * fx) * (1 - fy) + (src[i + r] * (1 - fx) + src[i + r + 4] * fx) * fy;
   };
   const put = (x, y, sx, sy) => { const p = (y * W + x) * 4; for (let c = 0; c < 3; c++) a[p + c] = at(sx, sy, c); };
-  for (const cx of [333.5, 434.5]) {                   // eyes
-    const Cx = cx * s, Cy = 209.5 * s, rx = 44 * s, ry = 27 * s;
+  for (const cx of [333.5, 434.5]) {                   // eyes: rounder and more open, outer corners lifted
+    const Cx = cx * s, Cy = 209.5 * s, rx = 46 * s, ry = 31 * s, side = cx > 383.5 ? 1 : -1;
     for (let y = Math.floor(Cy - ry); y <= Cy + ry; y++) for (let x = Math.floor(Cx - rx); x <= Cx + rx; x++) {
       const r2 = ((x - Cx) / rx) ** 2 + ((y - Cy) / ry) ** 2;
       if (r2 >= 1) continue;
-      const f = 1 - 0.2 * (1 - sstep(0.22, 1, r2));    // the eye itself scales evenly (x 1.25)
-      put(x, y, Cx + (x - Cx) * f, Cy + (y - Cy) * f);
+      const k = 1 - sstep(0.45, 1, r2), u = side * (x - Cx) / rx;   // u > 0 towards the temple
+      put(x, y, Cx + (x - Cx) * (1 - 0.2 * k), Cy + (y - Cy) * (1 - 0.3 * k) + 11 * s * u * Math.abs(u) * k);
     }
   }
   const Mx = 383.5 * s, My = 268 * s;                  // mouth
