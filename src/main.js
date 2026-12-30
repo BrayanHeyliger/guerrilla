@@ -162,10 +162,17 @@ class Game {
       try { this._died = localStorage.getItem('wr.run'); localStorage.removeItem('wr.run'); } catch (e) { /* private mode */ }
       this.settings.noHd = !!this._died;
       if (this._died) { this.settings.quality = 'low'; this.settings.shadows = false; }
-      // closing the app from the background is not a crash
+      // closing the app from the background is not a crash. Our own reload after a lost 3D context also "hides" the
+      // page on its way out: keep the mark then, so the next start says what happened.
       document.addEventListener('visibilitychange', () => {
-        try { if (document.hidden) localStorage.removeItem('wr.run'); else if (G.mode === 'match' && this.mapDef) localStorage.setItem('wr.run', this.mapDef.id); } catch (e) { /* private mode */ }
+        try { if (document.hidden) { if (!this._gpuReload) localStorage.removeItem('wr.run'); } else if (G.mode === 'match' && this.mapDef) localStorage.setItem('wr.run', this.mapDef.id); } catch (e) { /* private mode */ }
       });
+      // how far into the match it was, for the notice after a crash
+      setInterval(() => {
+        const m = this.match;
+        if (document.hidden || this._gpuReload || G.mode !== 'match' || !m || m.attract || m.state !== 'playing') return;
+        try { localStorage.setItem('wr.run', `${this.mapDef.id}|${Math.round(m.duration - m.time)}`); } catch (e) { /* private mode */ }
+      }, 5000);
     }
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
@@ -257,6 +264,8 @@ class Game {
       let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
       if (n.length >= 3) return;
       n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
+      this._gpuReload = true;
+      try { const run = localStorage.getItem('wr.run'); if (run) { const [id, secs = ''] = run.split('|'); localStorage.setItem('wr.run', `${id}|${secs}|gpu`); } } catch (e) { /* private mode */ }
       setTimeout(() => location.reload(), 400);
     };
     if (this.touchMode) {
@@ -452,8 +461,9 @@ class Game {
     G.mode = 'menu';
     this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
     if (this._died) {
-      const name = MAPS.find((x) => x.id === this._died)?.name || this._died;
-      this.menus?.toast(`El juego se cerró en ${name}. Bajé la calidad gráfica.`, { ms: 12000 });
+      const [id, secs, gpu] = this._died.split('|'), name = MAPS.find((x) => x.id === id)?.name || id;
+      const when = secs ? ` a los ${secs} s` : ' al cargar';
+      this.menus?.toast(`El juego se cerró en ${name}${when}${gpu ? ' (gráficos)' : ''}. Bajé la calidad gráfica.`, { ms: 12000 });
     }
     // the online hub / lobby set loads in the background once the menus are idle (no arena flash on the first visit)
     if (!params.has('autostart') && !isTouchDevice()) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);
