@@ -18,44 +18,62 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
     return b;
   };
 
+  // Mode select: the four modes as a list, the chosen one large beside it with PLAY next to it.
   Menus.prototype._scr_mode = function () {
     const s = this._settings();
     const st = this._setup || (this._setup = { times: {} });
-    const cur = modeOf(st.mode || s.lastMode);
-    const NEW = T('NEW!', '¡NUEVO!');
+    let cur = modeOf(st.mode || s.lastMode);
     const MODES = [
-      { id: 'turf', kicker: T('CLASSIC', 'CLÁSICO'), name: T('SOAK WAR', 'GUERRA DE AGUA'), blurb: T('Two teams of four. Soak the most ground before the whistle.', 'Dos equipos de cuatro. Moja más suelo antes del silbato.') },
-      { id: 'zones', kicker: T('RANKED RULES', 'REGLAS DE RANKING'), name: T('ZONE CONTROL', 'CONTROL DE ZONA'), blurb: T('Take the zone and hold it: your count ticks down from 100. The zone moves!', 'Toma la zona y aguántala: tu cuenta baja desde 100. ¡La zona se mueve!') },
-      { id: 'tide', kicker: T('NEW WAVE', 'OLA NUEVA'), name: T('TIDE WAR', 'GUERRA DE OLAS'), badge: NEW, blurb: T('Shoot the giant wave to push it. Flood the rival castle!', 'Dispara a la ola gigante para empujarla. ¡Inunda el castillo rival!') },
-      { id: 'boss', kicker: T('CO-OP', 'EN EQUIPO'), name: T('BOSS BATTLE', 'JEFE FINAL'), badge: NEW, blurb: T(`One big squad against ${BOSS_NAME}, a giant crab. Sink it before time runs out!`, `Todo el equipo contra ${BOSS_NAME}, un cangrejo gigante. ¡Húndelo antes de que acabe el tiempo!`) },
+      { id: 'turf', map: s.lastStage || 'tidewater', kicker: T('CLASSIC', 'CLÁSICO'), name: T('Soak War', 'Guerra de agua'), blurb: T('Two teams of four. Soak the most ground before the whistle.', 'Dos equipos de cuatro. Moja más suelo antes del silbato.') },
+      { id: 'zones', map: 'terraces', kicker: T('RANKED RULES', 'REGLAS DE RANKING'), name: T('Zone Control', 'Control de zona'), blurb: T('Take the zone and hold it: your count ticks down from 100. The zone moves!', 'Toma la zona y aguántala: tu cuenta baja desde 100. ¡La zona se mueve!') },
+      { id: 'tide', map: TIDE.mapId, kicker: T('NEW!', '¡NUEVO!'), name: T('Tide War', 'Guerra de olas'), blurb: T('Shoot the giant wave to push it. Flood the rival castle!', 'Dispara a la ola gigante para empujarla. ¡Inunda el castillo rival!') },
+      { id: 'boss', map: 'kelpline', kicker: T('CO-OP', 'EN EQUIPO'), name: T('Boss Battle', 'Jefe final'), blurb: T(`One big squad against ${BOSS_NAME}, a giant crab. Sink it before time runs out!`, `Todo el equipo contra ${BOSS_NAME}, un cangrejo gigante. ¡Húndelo antes de que acabe el tiempo!`) },
     ];
-    let picking = false;
-    const cards = MODES.map((m, i) => {
-      const c = h('button', { class: 'pl-card' + (m.id === cur ? ' is-sel' : ''), style: { '--i': i } },
-        h('span', { class: 'pl-card__art' }, h('img', { src: `assets/menu/mode-${m.id}.webp`, alt: '', draggable: 'false' })),
-        h('span', { class: 'pl-card__kicker' }, m.kicker),
-        h('span', { class: 'pl-card__body' },
-          h('span', { class: 'pl-card__head' }, h('b', null, m.name), m.badge ? h('em', null, m.badge) : null),
-          h('span', { class: 'pl-card__blurb' }, m.blurb)));
+    let going = false;
+    const art = h('div', { class: 'pl-view__art' });
+    const kicker = h('em'), name = h('b'), blurb = h('p');
+    const show = (m) => {
+      cur = m.id;
+      rows.forEach((x) => { x.classList.toggle('is-sel', x._mode === m.id); x.setAttribute('aria-pressed', String(x._mode === m.id)); });
+      kicker.textContent = m.kicker; name.textContent = m.name; blurb.textContent = m.blurb;
+      const src = stageArt(m.map, 'day');
+      if (art._src === src) return;
+      art._src = src;
+      const img = h('img', { src, alt: '', draggable: 'false' });
+      const swap = () => { img.classList.add('is-on'); const olds = [...art.children].filter((c) => c !== img); setTimeout(() => olds.forEach((o) => o.remove()), 450); };
+      img.addEventListener('load', () => requestAnimationFrame(swap), { once: true });
+      art.appendChild(img);
+    };
+    const play = () => {
+      if (going) return;
+      going = true;
+      st.mode = cur;
+      this._setSetting('lastMode', cur);
+      this._sfx('ui_confirm'); this._sfx('splat_small', 0.06);
+      setTimeout(() => { going = false; if (this.current === 'mode') this._go('setup'); }, 160);
+    };
+    const rows = MODES.map((m, i) => {
+      const c = h('button', { class: 'pl-row', style: { '--i': i } },
+        h('img', { src: `assets/menu/mode-${m.id}.webp`, alt: '', draggable: 'false' }),
+        h('span', null, h('b', null, m.name), h('em', null, m.kicker)));
       c._mode = m.id;
-      this._bind(c, { id: 'mode-' + m.id, accept: () => {
-        if (picking) return;
-        picking = true;
-        st.mode = m.id;
-        this._setSetting('lastMode', m.id);
-        this._sfx('ui_confirm'); this._sfx('splat_small', 0.06);
-        cards.forEach((x) => x.classList.toggle('is-sel', x === c));
-        setTimeout(() => { picking = false; if (this.current === 'mode') this._go('setup'); }, 200);
-      } });
+      // first tap shows the mode, a second tap (or PLAY) goes on
+      this._bind(c, { id: 'mode-' + m.id, accept: () => { if (cur === m.id) play(); else { this._sfx('ui_click'); show(m); } } });
       return c;
     });
+    const go = h('button', { class: 'pl-go' }, T('PLAY!', '¡JUGAR!'));
+    this._bind(go, { id: 'mode-go', accept: play });
     const el = h('div', { class: 'iw-screen pl pl-modes' },
       h('header', { class: 'pl-head' }, backBtn(this), h('h1', null, T('PLAY', 'JUGAR'))),
-      h('div', { class: 'pl-cards' }, cards));
-    const graph = new Map(cards.map((c, i) => [c, { left: cards[i - 1] || null, right: cards[i + 1] || null }]));
+      h('div', { class: 'pl-pick' },
+        h('div', { class: 'pl-list' }, rows),
+        h('div', { class: 'pl-view' }, art, h('div', { class: 'pl-view__foot' }, h('div', null, kicker, name, blurb), go))));
+    const graph = new Map(rows.map((c, i) => [c, { up: rows[i - 1] || null, down: rows[i + 1] || null, right: go }]));
+    graph.set(go, { left: () => rows.find((c) => c._mode === cur) });
+    show(MODES.find((m) => m.id === cur) || MODES[0]);
     return {
-      el, initial: cards.find((c) => c._mode === cur) || cards[0],
-      onFocus: (f) => { if (f && f._mode) cards.forEach((x) => x.classList.toggle('is-sel', x === f)); },
+      el, initial: rows.find((c) => c._mode === cur) || rows[0],
+      onFocus: (f) => { if (f && f._mode && this._navFocus) show(MODES.find((m) => m.id === f._mode)); },
       onNav: (dir) => this._graphNav(graph, dir),
     };
   };
