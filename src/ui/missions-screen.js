@@ -10,6 +10,7 @@ const CSS = `
   padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;overflow-y:auto;
   background:linear-gradient(180deg,rgba(9,30,58,.94),rgba(12,62,104,.94) 62%,rgba(18,104,140,.94));color:#fff;font-family:Rubik,system-ui,sans-serif}
 .wr-mis__w{width:min(720px,100%);display:flex;flex-direction:column;gap:clamp(7px,1.8vh,14px)}
+@media (min-width:900px) and (min-height:700px){.wr-mis__w{zoom:1.35}}
 .wr-mis header{display:flex;align-items:center;gap:12px}
 .wr-mis h2{margin:0;flex:1;font:400 clamp(22px,4.4vh,34px)/1.1 "Titan One","Baloo 2",system-ui}
 .wr-mis h2 small{display:block;font:600 clamp(12px,2vh,15px)/1.4 Rubik,system-ui;color:#a9d6f2}
