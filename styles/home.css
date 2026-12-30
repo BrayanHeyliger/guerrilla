@@ -81,3 +81,12 @@
 .hm-plaza small { font-size: max(11px, calc(12 * var(--s))); font-weight: 700; }
 .iw-main.hm .hm-plaza.is-focus { border-color: #ff7a6b; }
 @media (prefers-reduced-motion: reduce) { .iw-main.hm .hm-plaza { animation: none; } }
+
+/* a bigger player bar (phones asked for it): picture, name, level and coins */
+.hm-me { gap: max(8px, calc(16 * var(--s))); padding: max(5px, calc(7 * var(--s))) max(6px, calc(9 * var(--s))) max(5px, calc(7 * var(--s))) max(5px, calc(7 * var(--s))); }
+.hm-me__av { width: max(44px, calc(68 * var(--s))); height: max(44px, calc(68 * var(--s))); }
+.hm-me__who { min-width: max(150px, calc(184 * var(--s))); gap: max(3px, calc(5 * var(--s))); }
+.hm-me__who > b { font-size: max(17px, calc(28 * var(--s))); }
+.hm-me__who > span { font-size: max(12px, calc(17 * var(--s))); }
+.hm-me__bar { height: max(5px, calc(8 * var(--s))); }
+.iw-main.hm .hm-me__coins { min-height: max(44px, calc(58 * var(--s))); padding: 0 max(12px, calc(20 * var(--s))); font-size: max(17px, calc(28 * var(--s))); }

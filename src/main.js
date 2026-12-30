@@ -1492,13 +1492,14 @@ class Game {
     if (this.plaza) {
       this.plaza.update(dt);
       this.showcase.update(dt);
-      if (!this._skipRender) { this.R.resize(); this.plaza.render(); }
+      if (!this._skipRender) { this.R.setSharp(true); this.R.resize(); this.plaza.render(); }
       return;
     }
     const m = this.match;
     // the online lobby / hub stand in their own full-frame set (showcase): the attract match behind them is neither
     // simulated nor drawn while it's covered — it resumes exactly where it was when the set fades away
     const setUp = !!this.showcase?.fullFrame;
+    this.R.setSharp(setUp);
     if (m && !(setUp && m.attract)) {
       m.updateController(dt);
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames

@@ -139,6 +139,24 @@ export class Renderer {
     this._w = 0; this._h = 0;
   }
 
+  // Pixel density. Menus and the plaza draw far less than a match, so on a phone they get up to 2x (a 3x screen shows
+  // 1.5x as soft and jagged); matches keep the preset density.
+  _pr() {
+    const d = window.devicePixelRatio || 1;
+    if (this.sharp) return Math.min(d, Math.max(this.q.pixelRatio, 2));
+    return Math.min(d, this.q.pixelRatio) * (this.dynScale || 1);
+  }
+
+  setSharp(on) {
+    on = !!on && this.touch && !this.settings.lite;
+    if (on === !!this.sharp) return;
+    this.sharp = on;
+    if (!this.composer) return;
+    this.renderer.setPixelRatio(this._pr());
+    this.composer.setPixelRatio(this._pr());
+    this.composer.setSize(this._w, this._h);
+  }
+
   setScene(scene, camera) {
     this.scene = scene; this.camera = camera;
     this._buildComposer();
@@ -148,7 +166,7 @@ export class Renderer {
     const r = this.renderer, q = this.q;
     if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
     this.dynScale = this.dynScale || 1;
-    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio) * this.dynScale;
+    const pr = this._pr();
     r.setPixelRatio(pr);
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
@@ -230,7 +248,7 @@ export class Renderer {
     s = Math.max(this.dynFloor(), Math.min(1, s));
     if (Math.abs(s - this.dynScale) < 0.01) return;
     this.dynScale = s;
-    const pr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio) * s;
+    const pr = this._pr();
     this.renderer.setPixelRatio(pr);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this._w, this._h);

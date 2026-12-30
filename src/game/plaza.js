@@ -86,12 +86,40 @@ export class Plaza {
   _sky() {
     this.scene.background = this._keep(canvasTexture(4, 256, (g) => {
       const gr = g.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, '#3f86e0'); gr.addColorStop(0.55, '#9fd3f7'); gr.addColorStop(1, '#ffe2bd');
+      gr.addColorStop(0, '#2f6fd6'); gr.addColorStop(0.3, '#6fb4f0'); gr.addColorStop(0.5, '#ffd9b0'); gr.addColorStop(1, '#ffc79a');
       g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
     }));
     this.scene.fog = new THREE.Fog('#bfe2f6', 70, 190);
     this.scene.add(new THREE.HemisphereLight('#dff1ff', '#c99a62', 1.5));
     const sun = new THREE.DirectionalLight('#fff0d4', 2.0); sun.position.set(12, 22, 14); this.scene.add(sun);
+  }
+
+  _horizon(B) {
+    for (const [a, d, r] of [[0.5, 120, 16], [2.3, 135, 22], [3.9, 110, 12], [5.3, 140, 18]]) {
+      const x = Math.sin(a) * d, z = Math.cos(a) * d;
+      B.add(new THREE.SphereGeometry(r, 18, 8, 0, TAU, 0, Math.PI * 0.22), '#3f9a63', x, -r * 0.78, z);
+      B.add(new THREE.CylinderGeometry(r * 0.66, r * 0.72, 0.8, 18), C.sand, x, 0, z);
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.35, x = Math.sin(a) * 150, z = Math.cos(a) * 150, y = 16 + (i % 3) * 7;
+      for (const [dx, dy, r] of [[-6, 0, 4.5], [0, 1.6, 6.5], [6.5, 0, 5]]) B.add(new THREE.SphereGeometry(r, 12, 8), '#fff6ee', x + Math.cos(a) * dx, y + dy, z - Math.sin(a) * dx);
+    }
+  }
+
+  // tiled ring around the fountain, painted paths to each stand and bunting: the deck stops reading as one empty floor
+  _deck(B) {
+    const flat = (geo, color, y, x = 0, z = 0, ry = 0) => B.add(geo.rotateX(-Math.PI / 2), color, x, y, z, 0, ry);
+    for (let i = 0; i < 32; i++) flat(new THREE.RingGeometry(3.3, 6.9, 3, 1, (i / 32) * TAU, TAU / 32), i % 2 ? '#2b86d8' : '#f6efe0', 0.012);
+    flat(new THREE.RingGeometry(6.9, 7.25, 64), C.yellow, 0.014);
+    for (const [x, z] of [[0, -20], [-12, 3], [12, 3], [10.1, 13], [-11, 14], [0, 17]]) {
+      const d = Math.hypot(x, z), len = d - 7.2, a = Math.atan2(x, z), m = 7.2 + len / 2;
+      flat(new THREE.PlaneGeometry(2.5, len), '#f2d190', 0.008, Math.sin(a) * m, Math.cos(a) * m, a);
+      for (const s of [-1.33, 1.33]) flat(new THREE.PlaneGeometry(0.16, len), C.white, 0.01, Math.sin(a) * m + Math.cos(a) * s, Math.cos(a) * m - Math.sin(a) * s, a);
+    }
+    for (const [x, z, r, a] of [[-3.6, 9, 0.32, C.red], [6.2, 9.4, 0.26, C.blue], [-9, -1.5, 0.3, C.teal], [8.4, -5, 0.34, C.pink]]) {
+      for (let i = 0; i < 6; i++) B.add(new THREE.SphereGeometry(r, 6, 10, (i / 6) * TAU, TAU / 6), i % 2 ? a : C.white, x, r, z);
+      this._solid(x, z, r);
+    }
   }
 
   _ground() {
@@ -207,7 +235,7 @@ export class Plaza {
       const tx = x + lean * 4.9;
       for (let k = 0; k < 8; k++) B.add(new THREE.ConeGeometry(0.42, 2.9, 4), k % 2 ? '#2f9a4a' : '#3fb35a', tx + Math.sin((k / 8) * TAU) * 1.25, 4.55, z + Math.cos((k / 8) * TAU) * 1.25, Math.cos((k / 8) * TAU) * 1.75, 0, -Math.sin((k / 8) * TAU) * 1.75);
     }
-    for (const [x, z] of [[-7, -6], [7, -6], [-7, 8], [7, 8]]) { B.cyl(0.09, 0.11, 4.6, C.woodD, x, 2.3, z, 8); B.ball(0.18, C.yellow, x, 4.65, z); this._solid(x, z, 0.25); }
+    for (const [x, z] of [[-7, -6], [7, -6], [-7, 8], [7, 8]]) { B.cyl(0.09, 0.11, 5.8, C.woodD, x, 2.9, z, 8); B.ball(0.18, C.yellow, x, 5.85, z); this._solid(x, z, 0.25); }
     // benches by the fountain
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + i * Math.PI / 2, x = Math.sin(a) * 5.4, z = Math.cos(a) * 5.4;
@@ -217,6 +245,8 @@ export class Plaza {
     }
     this._carousel(B, 14.5, -8);
     this._wheel(B, -15, -13);
+    this._deck(B);
+    this._horizon(B);
     this.scene.add(B.mesh(this.mat));
 
     // falling water around the fountain
@@ -277,8 +307,8 @@ export class Plaza {
 
   // strings of fair bulbs between the poles, the arch and the stalls
   _lights() {
-    const runs = [[[-7, 4.5, -6], [7, 4.5, -6]], [[-7, 4.5, -6], [-7, 4.5, 8]], [[7, 4.5, -6], [7, 4.5, 8]], [[-7, 4.5, 8], [7, 4.5, 8]],
-      [[-7, 4.5, 8], [-18, 3.6, 8]], [[7, 4.5, 8], [18, 3.6, 8]], [[-7, 4.5, -6], [-4.6, 4.7, -9]], [[7, 4.5, -6], [4.6, 4.7, -9]]];
+    const runs = [[[-7, 5.7, -6], [7, 5.7, -6]], [[-7, 5.7, -6], [-7, 5.7, 8]], [[7, 5.7, -6], [7, 5.7, 8]], [[-7, 5.7, 8], [7, 5.7, 8]],
+      [[-7, 5.7, 8], [-18, 4.6, 8]], [[7, 5.7, 8], [18, 4.6, 8]], [[-7, 5.7, -6], [-4.6, 5.4, -9]], [[7, 5.7, -6], [4.6, 5.4, -9]]];
     const pts = [];
     for (const [a, b] of runs) {
       const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), n = Math.ceil(A.distanceTo(Bv) / 0.55);
@@ -412,14 +442,15 @@ export class Plaza {
     // follow camera
     const cv = G.renderer.domElement, aspect = cv.clientWidth / Math.max(1, cv.clientHeight);
     if (Math.abs(this.camera.aspect - aspect) > 0.001) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
-    const D = aspect > 1 ? 6.4 : 9.5;
-    _v.set(P.x + Math.sin(this.yaw) * D, 3.8, P.z + Math.cos(this.yaw) * D);
+    const wide = aspect > 1, D = wide ? 4.0 : 5.8, side = wide ? 0.55 : 0.25;
+    const rx = Math.cos(this.yaw) * side, rz = -Math.sin(this.yaw) * side;      // over the right shoulder
+    _v.set(P.x + rx + Math.sin(this.yaw) * D, wide ? 2.4 : 2.9, P.z + rz + Math.cos(this.yaw) * D);
     if (!this._camSet) { this.camPos.copy(_v); this._camSet = true; }
     this.camPos.lerp(_v, 1 - Math.exp(-10 * dt));
     this.camera.position.copy(this.camPos);
-    this.camera.lookAt(P.x, 2.5, P.z);
+    this.camera.lookAt(P.x + rx, 1.65, P.z + rz);
     // a sign right in front of the lens would cover the screen: it fades as the camera comes up to it
-    for (const s of this.signs) s.material.opacity = clamp((s.position.distanceTo(this.camera.position) - 7) / 4, 0, 1);
+    for (const s of this.signs) s.material.opacity = clamp((s.position.distanceTo(this.camera.position) - 5) / 3, 0, 1);
 
     // what is within reach
     let near = null, best = 1;
