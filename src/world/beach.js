@@ -50,7 +50,7 @@ export function themeFace(face, b, layoutId) {
 
 // ------------------------------------------------------------------------------------------------ set dressing
 // stays exactly as it is (boats, structure you walk on, things that already belong on a beach)
-const KEEP = /(ship|boat|vessel|hull|tug|ferry|houseboat|dinghy|kayak|tarpboat|pier|quayedge|seaedge|revet|stair|gangway|bridge|gates|sluice|cliff|hillside|track|funicar|backdrop|farside|ponds|flamingos|crane|straddle|gantry|reachstacker|keelblocks|travellift|beacon|channelmarker|searail|rampbal|scaffrail|stopplanks|ladder|lighttower|mast|stagekit|wallcap|cheek|breakwater|pieredge|lifering|lifebuoy|deckchair|cooler|surfrack|bunting|stringlights|cafeset|picnic|buoy|ropecoil|barrel|cone|kayakrack|gull|sailboat|yacht|marina|dock|pontoon|catenary|wire|cable|kerb|drain|border|manhole|samphire|weeds)/;
+const KEEP = /(ship|boat|vessel|hull|tug|ferry|houseboat|dinghy|kayak|tarpboat|pier|quayedge|seaedge|revet|stair|gangway|bridge|gates|sluice|cliff|hillside|track|funicar|backdrop|farside|ponds|flamingos|crane|straddle|gantry|reachstacker|keelblocks|travellift|beacon|channelmarker|searail|rampbal|scaffrail|stopplanks|ladder|lighttower|mast|stagekit|wallcap|cheek|breakwater|pieredge|lifering|lifebuoy|deckchair|cooler|surfrack|bunting|stringlights|cafeset|picnic|buoy|ropecoil|barrel|cone|kayakrack|gull|sailboat|yacht|marina|dock|pontoon|catenary|wire|cable|kerb|drain|border|manhole|samphire|weeds)|_slidetower|_lazyriver|_bowlslide|_mushroom/;
 // a beach prop on the same spot (the original's colliders stay, unseen: the beach prop covers them)
 const SUB = [
   [/(lamp|lamppost|tree|olive|fingerpost|lightpole|palm|bollardlight|milepost|telescope|tidegauge|gauge)$/, 'tall'],
