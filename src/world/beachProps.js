@@ -107,6 +107,7 @@ export function registerBeach(D, H) {
           // timber crate / painted bench box: planks + a darker frame
           const painted = r > 0.62, base = painted ? PASTEL[Math.floor(r * 97) % PASTEL.length] : C.woodLt;
           B.box('wood', base, w, h, d, 0, 0, 0, { r: Math.min(0.05, m * 0.15) });
+          if (o.isle && m > 0.5) for (let i = 0; i < Math.min(10, Math.floor(L * 3)); i++) B.sph(ns('gloss'), ['#ff2f6d', '#ffd21f', '#ffffff', '#ff7a1a'][(i + Math.floor(r * 9)) % 4], 0.07, (h3(i, r, 1) - 0.5) * (w - 0.2), h / 2 + 0.03, (h3(i, r, 2) - 0.5) * (d - 0.2), { ws: 6, hs: 4, sy: 0.5 });
           const nb = Math.max(1, Math.floor(h / 0.28));
           for (let i = 1; i <= nb; i++) B.box(ns('wood'), painted ? H.shade(base, 0.85) : C.woodDk, w + 0.02, 0.03, d + 0.02, 0, -h / 2 + i * (h / (nb + 1)), 0, { r: 0.01 });
           if (L > 1.2 && m > 0.5 && r < 0.3) {   // a towel or a board on top now and then
@@ -117,7 +118,8 @@ export function registerBeach(D, H) {
           const wall = PASTEL[Math.floor(r * 89) % PASTEL.length];
           B.box('paint', wall, w, h, d, 0, 0, 0, { r: 0.05 });
           for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) B.box(ns('paint'), C.white, 0.12, h, 0.12, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04), { r: 0.02 });
-          B.box('paint', c.roof ? C.thatch : C.white, w + 0.16, 0.16, d + 0.16, 0, h / 2 + 0.06, 0, { r: 0.04 });
+          B.box('paint', o.isle || c.roof ? C.thatch : C.white, w + (o.isle ? 0.5 : 0.16), 0.16, d + (o.isle ? 0.5 : 0.16), 0, h / 2 + 0.06, 0, { r: 0.04 });
+          if (o.isle) for (let i = 0; i < Math.min(90, Math.floor((w + d) * 5)); i++) { const t = (i / Math.min(90, Math.floor((w + d) * 5))) * 2 * (w + d + 1); const W2 = w + 0.46, D2 = d + 0.46; const [x, z] = t < W2 ? [t - W2 / 2, D2 / 2] : t < W2 + D2 ? [W2 / 2, D2 / 2 - (t - W2)] : t < 2 * W2 + D2 ? [W2 / 2 - (t - W2 - D2), -D2 / 2] : [-W2 / 2, -D2 / 2 + (t - 2 * W2 - D2)]; B.box(ns('wood'), i % 2 ? '#d6a44c' : '#a97a2e', 0.2, 0.3, 0.2, x, h / 2 - 0.1, z, { r: 0.02, ry: h3(i, r, 3) }); }
           if (h >= 2.0) {
             for (const [nx, nz, fw] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]]) {
               if (fw < 1.6) continue;
@@ -142,6 +144,8 @@ export function registerBeach(D, H) {
             }
           }
         }
+        // Isla Paraíso: big high buildings get a hip roof instead of a flat cap
+        if (o.isle && cy + h / 2 >= 4.4 && w > 2.6 && d > 2.6) D.paraiso_roof.build(B, { pos: [0, cy + h / 2 + 0.14, 0], y: h / 2 + 0.14, width: w - 0.8, depth: d - 0.8, seed: Math.floor(r * 97) });
         B.pop();
       }
     },

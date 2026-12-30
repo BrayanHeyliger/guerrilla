@@ -2143,11 +2143,7 @@ const out = [];
 const SQL = (x, z, o) => ({ pos: [x, SQ, z], ...o });
 export const PLACEMENTS = [
   // ---- the clock tower (single, self-symmetric) on its dais
-  { type: 'tidewater_slidetower', pos: [0, TERR.daisTop, 0], rotY: 0, mirror: false },
-  { type: 'tidewater_lazyriver', pos: [0, SQ, 0], rotY: 0, mirror: false },
-  { type: 'tidewater_bowlslide', pos: [-33, -1.6, -17], rotY: 0 },
-  { type: 'tidewater_mushroom', pos: [-6.2, SQ, -32.5] },
-  { type: 'tidewater_mushroom', pos: [14.6, SQ, -22] },
+  { type: 'tidewater_clocktower', pos: [0, TERR.daisTop, 0], rotY: 0, top: 12.5 - TERR.daisTop, mirror: false },
   // ---- Town Hall (Alpha's end) + Custom House (Bravo's end): same massing, own names; their ground storeys
   { type: 'tidewater_townhall', pos: [0, 0, -45.4], rotY: 0, variant: 0, mirror: false },
   { type: 'tidewater_townhall', pos: [0, 0, 45.4], rotY: P, variant: 1, mirror: false },

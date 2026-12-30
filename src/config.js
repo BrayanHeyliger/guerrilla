@@ -531,6 +531,7 @@ export const mapTheme = (map, time = 'day') => (map && map.times && map.times[ti
 export const MAPS = [
   { id: 'playa', name: 'Playa Caribe', blurb: 'Painted balcony houses, a giant sand castle and two piers over warm water: take the lifeguard deck and rule the beach.', theme: 'day', times: { day: 'day', dusk: 'sunset' }, noBoss: true },
   { id: 'tidewater', name: 'Tidewater Plaza', blurb: 'A Victorian seaside square: fight round the Jubilee clock tower, under the colonnade and along the promenade.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
+  { id: 'paraiso', name: 'Isla Paraíso', blurb: 'A Caribbean and Hawaiian water park: slides round the centre tower, gingerbread houses, tiki bars and a volcano out at sea.', theme: 'day', times: { day: 'day', dusk: 'sunset' }, noBoss: true },
   { id: 'kelpline', name: 'Kelpline Terminal', blurb: 'A container terminal at shift change: a gantry crane straddles the pier between two moored ships. Mind the water.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
   { id: 'halyard', name: 'Halyard Marina', blurb: 'Floating docks, a tug on blocks and a car ferry moored across the middle. Mind the water.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
   { id: 'saltpan', name: 'Saltpan Basin', blurb: 'An open salt works: sunken pans and boardwalks round a wind pump, with the shed roof and salt heap as high ground.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },

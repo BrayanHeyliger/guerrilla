@@ -29,6 +29,8 @@ import * as cargoLayout from './cargo/layout.js';
 import * as cargoProps from './cargo/props.js';
 import * as cargoSurfaces from './cargo/surfaces.js';
 import * as cargoMurals from './cargo/murals.js';
+import * as paraisoLayout from './paraiso/layout.js';
+import * as paraisoProps from './paraiso/props.js';
 import * as playaLayout from './playa/layout.js';
 import * as playaProps from './playa/props.js';
 import * as playaSurfaces from './playa/surfaces.js';
@@ -38,6 +40,7 @@ import * as playaMurals from './playa/murals.js';
 export const STAGES = {
   playa: { ...playaLayout, ...playaProps, ...playaSurfaces, ...playaMurals },
   tidewater: { ...tidewaterLayout, ...tidewaterProps, ...tidewaterSurfaces, ...tidewaterMurals },
+  paraiso: { ...paraisoLayout, ...paraisoProps, ...tidewaterSurfaces, ...tidewaterMurals },
   kelpline: { ...kelplineLayout, ...kelplineProps, ...kelplineSurfaces, ...kelplineMurals },
   saltpan: { ...saltpanLayout, ...saltpanProps, ...saltpanSurfaces, ...saltpanMurals },
   crossmarket: { ...crossmarketLayout, ...crossmarketProps, ...crossmarketSurfaces, ...crossmarketMurals },

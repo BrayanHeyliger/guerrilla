@@ -30,9 +30,12 @@ const _cc = new Map();
 function col(h) { let c = _cc.get(h); if (!c) { c = new THREE_.Color(h); _cc.set(h, c); } return c; }
 
 // level.js: recolour one face of a block
+// Isla Paraíso: stronger island colours and its own house / garden kit
+const ISLE = { sand: '#f8e2b0', deck: '#c98f55', ramp: '#b77f45', walls: ['#12c2b2', '#ff6f61', '#ffc53d', '#3fa9f5', '#ff77b7', '#fdf8ee', '#8fd14f'], wallPat: 23, deckPat: 17, roof: '#0f9d8f' };
+const isle = (id) => id === 'paraiso';
 export function themeFace(face, b, layoutId) {
   if (!beachOn(layoutId)) return;
-  const T = BEACH;
+  const T = isle(layoutId) ? ISLE : BEACH;
   const top = face.n.y > 0.7;
   const ramp = top && face.n.y < 0.995;
   const y = face.origin.y;
@@ -50,7 +53,7 @@ export function themeFace(face, b, layoutId) {
 
 // ------------------------------------------------------------------------------------------------ set dressing
 // stays exactly as it is (boats, structure you walk on, things that already belong on a beach)
-const KEEP = /(ship|boat|vessel|hull|tug|ferry|houseboat|dinghy|kayak|tarpboat|pier|quayedge|seaedge|revet|stair|gangway|bridge|gates|sluice|cliff|hillside|track|funicar|backdrop|farside|ponds|flamingos|crane|straddle|gantry|reachstacker|keelblocks|travellift|beacon|channelmarker|searail|rampbal|scaffrail|stopplanks|ladder|lighttower|mast|stagekit|wallcap|cheek|breakwater|pieredge|lifering|lifebuoy|deckchair|cooler|surfrack|bunting|stringlights|cafeset|picnic|buoy|ropecoil|barrel|cone|kayakrack|gull|sailboat|yacht|marina|dock|pontoon|catenary|wire|cable|kerb|drain|border|manhole|samphire|weeds)|_slidetower|_lazyriver|_bowlslide|_mushroom/;
+const KEEP = /(ship|boat|vessel|hull|tug|ferry|houseboat|dinghy|kayak|tarpboat|pier|quayedge|seaedge|revet|stair|gangway|bridge|gates|sluice|cliff|hillside|track|funicar|backdrop|farside|ponds|flamingos|crane|straddle|gantry|reachstacker|keelblocks|travellift|beacon|channelmarker|searail|rampbal|scaffrail|stopplanks|ladder|lighttower|mast|stagekit|wallcap|cheek|breakwater|pieredge|lifering|lifebuoy|deckchair|cooler|surfrack|bunting|stringlights|cafeset|picnic|buoy|ropecoil|barrel|cone|kayakrack|gull|sailboat|yacht|marina|dock|pontoon|catenary|wire|cable|kerb|drain|border|manhole|samphire|weeds)|_slidetower|_lazyriver|_bowlslide|_mushroom|^paraiso_/;
 // a beach prop on the same spot (the original's colliders stay, unseen: the beach prop covers them)
 const SUB = [
   [/(lamp|lamppost|tree|olive|fingerpost|lightpole|palm|bollardlight|milepost|telescope|tidegauge|gauge)$/, 'tall'],
@@ -72,7 +75,7 @@ export function themeDressing(list, layoutId) {
     if (TOWER.test(it.type)) { out.push({ ...it, ghost: true, stand: false }, { ...base, type: 'beach_tower', size: 3.4, top: 12.5 - it.pos[1], mirror: false }); continue; }
     if (BALUSTRADE.test(it.type) && (it.length ?? 0) > 0) { out.push({ ...it, ghost: true, stand: false }, { ...base, type: 'railing', length: it.length, height: 1.0, color: '#fbf5ea' }); continue; }
     const sub = SUB.find(([re]) => re.test(it.type));
-    if (sub) { out.push({ ...it, ghost: true, stand: false }, { ...base, type: 'beach_spot', kind: sub[1] }); continue; }
+    if (sub) { out.push({ ...it, ghost: true, stand: false }, { ...base, type: isle(layoutId) ? 'paraiso_spot' : 'beach_spot', kind: sub[1] }); continue; }
     out.push({ ...it, ghost: true });   // buildings, stalls, kiosks, crates …: drawn as beach pieces from their colliders
   }
   return out.concat(facadesFor(layoutId));
@@ -101,9 +104,9 @@ function facadesFor(layoutId) {
       if (sd.w < 1.6) continue;
       const px = sd.c[0] + sd.n[0] * 0.25, pz = sd.c[2] + sd.n[2] * 0.25, py = y0 + Math.min(1.2, Ht / 2);
       if (solids.some((o) => o !== d && inside(o, px, py, pz))) continue;
-      out.push({ type: 'beach_facade', pos: [sd.c[0] + sd.n[0] * 0.02, y0, sd.c[2] + sd.n[2] * 0.02], rotY: Math.atan2(sd.n[0], sd.n[2]), width: Math.min(sd.w - 0.1, 30), height: Ht, seed: seed + out.length, noCol: true, mirror: single ? false : undefined });
+      out.push({ type: isle(layoutId) ? 'paraiso_house' : 'beach_facade', pos: [sd.c[0] + sd.n[0] * 0.02, y0, sd.c[2] + sd.n[2] * 0.02], rotY: Math.atan2(sd.n[0], sd.n[2]), width: Math.min(sd.w - 0.1, 30), height: Ht, seed: seed + out.length, noCol: true, mirror: single ? false : undefined });
     }
-    if (d.roof && g.area > 10 && Ht >= 2.8) out.push({ type: 'beach_roof', pos: [g.cx, g.y1, g.cz], rotY: g.rot, width: g.w - 1, depth: g.d - 1, seed, noCol: true, mirror: single ? false : undefined });
+    if (d.roof && g.area > 10 && Ht >= 2.8) out.push({ type: isle(layoutId) ? 'paraiso_roof' : 'beach_roof', pos: [g.cx, g.y1, g.cz], rotY: g.rot, width: g.w - 1, depth: g.d - 1, seed, noCol: true, mirror: single ? false : undefined });
   }
   return out;
 }

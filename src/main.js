@@ -506,7 +506,7 @@ class Game {
           if (r && r.colliders) { colliders.push(...r.colliders); if (it.ghost && it.stand !== false) stand.push(...r.colliders); }
         }
         // beach remodel: every prop whose look was swapped keeps its colliders, drawn here as beach pieces
-        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true });
+        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true, isle: layoutId === 'paraiso' });
         this.props.build();
       } catch (e) { console.error('[inkwave] props failed', e); this.props = null; }
     }
