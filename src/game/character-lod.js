@@ -1,4 +1,4 @@
-// INKWAVE — squidkid LOD kit (used by character.js only).
+// WATER RUMBLE — squidkid LOD kit (used by character.js only).
 //   • tier policy: hero / game / far picked by the kid's projected screen height, per quality setting, with hysteresis
 //   • screen-door dither cross-fade: per-kid clones of the body materials that discard complementary pixel sets, so two
 //     tiers overlap for ~0.3 s with every pixel drawn exactly once (no pop, no double-blend, no sorting)

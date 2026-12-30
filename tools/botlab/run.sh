@@ -1,5 +1,5 @@
 #!/bin/bash
-# Botlab: run an INKWAVE harness offscreen and muted in its own Electron instance, under a slot lock (at most SLOTS at
+# Botlab: run an WATER RUMBLE harness offscreen and muted in its own Electron instance, under a slot lock (at most SLOTS at
 # once, default 8; each slot keeps its own isolated profile).
 #   tools/botlab/run.sh tools/botlab/match.cjs            (settings via env vars — see tools/botlab/README.md)
 # Scratch output (profiles, locks) goes to $BOTLAB_OUT (default <repo>/.botlab, git-ignored).

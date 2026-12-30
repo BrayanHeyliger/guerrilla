@@ -66,9 +66,9 @@ export async function createMuralTexture(stageId = 'halyard') {
     try {
       g.save(); g.beginPath(); g.rect(STAGE_R.x, STAGE_R.y, STAGE_R.w, STAGE_R.h); g.clip();
       list = (STAGE_MURALS[id] && STAGE_MURALS[id](g, { ...STAGE_R }, kit)) || [];
-    } catch (e) { console.error('[inkwave] stage murals failed', id, e); } finally { g.restore(); }
+    } catch (e) { console.error('[wr] stage murals failed', id, e); } finally { g.restore(); }
     for (const m of list) {
-      if (!(m.id >= 4 && m.id <= 11)) { console.warn('[inkwave] mural id out of range (4…11)', id, m.id); continue; }
+      if (!(m.id >= 4 && m.id <= 11)) { console.warn('[wr] mural id out of range (4…11)', id, m.id); continue; }
       murals[m.id] = { rect: rect(m), place: m.place || [0, m.m[0], 0, m.m[1]], fx: m.fx || [0.85, 1] };
     }
     tex.userData.murals = murals;
@@ -100,7 +100,7 @@ function squid(g, x, y, s, color, eye = CREAM) {
   g.restore();
 }
 
-// Row 0: big "INKWAVE" banner for the back walls
+// Row 0: big "WATER RUMBLE" banner for the back walls
 function drawBanner(g, y0, font) {
   g.save(); g.translate(0, y0);
   // stripe band

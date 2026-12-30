@@ -1,7 +1,7 @@
 @import url('hud.css');
 @import url('touch.css');
 /* =====================================================================================
-   INKWAVE — UI (menus + HUD). Everything is namespaced .iw-*.
+   WATER RUMBLE — UI (menus + HUD). Everything is namespaced .iw-*.
    Sizing unit --u = 1/100 of a 16:9 frame fitted to the viewport (16px at 1600x900).
    ===================================================================================== */
 @font-face { font-family: 'Titan One'; src: url('../assets/fonts/TitanOne-latin.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
@@ -1183,7 +1183,7 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 
 
 /* =====================================================================================
-   STAGE SELECT (setup) — Splatoon-style stage tickets, big hero render with a DAY / DUSK switch
+   STAGE SELECT (setup) — water-battle stage tickets, big hero render with a DAY / DUSK switch
    ===================================================================================== */
 .iw-ui { --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
 .iw-head { left: calc(var(--u) * 3.4 + var(--sal)); top: calc(var(--u) * 2.2 + var(--sat)); }
@@ -1705,7 +1705,7 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 
 
 /* =====================================================================================
-   ONLINE (hub + lobby) — Splatoon sticker kit. Nothing is a plain glass box: every surface is an opaque, slightly
+   ONLINE (hub + lobby) — sticker kit. Nothing is a plain glass box: every surface is an opaque, slightly
    rotated sticker (white die-cut ring → thick ink outline → hard offset shadow), with texture (stripes, halftone,
    squid school), torn black tape for labels, splats + drips for ink. Team inks dominate, black is structure, the
    high-vis lime (--hv) marks what you can act on (READY / START / JOIN / focus). Keeps the house type: Titan One

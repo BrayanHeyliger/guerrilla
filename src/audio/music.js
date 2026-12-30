@@ -1,4 +1,4 @@
-// INKWAVE — procedural music engine + shared Web Audio DSP core.
+// WATER RUMBLE — procedural music engine + shared Web Audio DSP core.
 //
 // Everything here is synthesized: no audio files. The DSP helpers (Voice builder `V`, envelopes, noise buffers,
 // impulse responses, instrument voices) are exported so src/audio/audio.js can build its SFX with the same parts.

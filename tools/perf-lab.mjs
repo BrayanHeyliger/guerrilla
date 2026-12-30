@@ -36,13 +36,13 @@ const errors = [];
 const badUrls = [];
 page.on('console', (m) => {
   if (m.type() !== 'error') return;
-  if (/__inkwave_error/.test(m.location()?.url || '')) return;   // the beacon's expected 404
+  if (/__wr_error/.test(m.location()?.url || '')) return;   // the beacon's expected 404
   errors.push(m.text());
 });
 page.on('pageerror', (e) => errors.push('[pageerror] ' + e.message));
 // The game's error beacon deliberately requests a path that cannot exist and relies on the dev server logging the
 // 404 — that one is expected, and it is how the GPU report below reaches the server log.
-const isBeacon = (u) => u.includes('/__inkwave_error/');
+const isBeacon = (u) => u.includes('/__wr_error/');
 page.on('response', (r) => { if (r.status() >= 400 && !isBeacon(r.url())) badUrls.push(r.status() + ' ' + r.url()); });
 page.on('requestfailed', (r) => { if (!isBeacon(r.url())) badUrls.push('[failed] ' + r.url() + ' ' + (r.failure()?.errorText || '')); });
 
@@ -52,11 +52,11 @@ await page.goto(`${BASE}/tools/perf-lab.html?manual`, { waitUntil: 'domcontentlo
 
 // The lab boots the game itself. Unbundled that is ~165 module requests plus a procedural world build, and this dev
 // server is single-threaded — on a cold start it has taken over 40 s here, so the wait is generous and the stage is
-// reported rather than hidden. `__inkwave` is only published after the world is built.
+// reported rather than hidden. `__wr` is only published after the world is built.
 const stage = async () => page.evaluate(() => {
   const w = document.getElementById('game').contentWindow;
   if (!w || !w.__G) return 'modules';
-  if (!w.__inkwave) return 'world build';
+  if (!w.__wr) return 'world build';
   if (!w.__G.match || w.__G.match.state === undefined) return 'match';
   return 'ready';
 }).catch(() => 'n/a');
@@ -64,7 +64,7 @@ let booted = false;
 for (let i = 0; i < 180 && !booted; i++) {
   booted = await page.evaluate(() => {
     const w = document.getElementById('game').contentWindow;
-    return !!(w && w.__inkwave && w.__G && w.__G.match);
+    return !!(w && w.__wr && w.__G && w.__G.match);
   }).catch(() => false);
   if (!booted) await sleep(1000);
 }
@@ -75,9 +75,9 @@ if (!booted) { await browser.close(); process.exit(1); }
 // throttled headless run is reported as such instead of being blamed on the lab.
 let advancing = 0;
 for (let i = 0; i < 20 && advancing <= 10; i++) {
-  const before = await page.evaluate(() => document.getElementById('game').contentWindow.__inkwave._frameN);
+  const before = await page.evaluate(() => document.getElementById('game').contentWindow.__wr._frameN);
   await sleep(1500);
-  advancing = await page.evaluate(() => document.getElementById('game').contentWindow.__inkwave._frameN) - before;
+  advancing = await page.evaluate(() => document.getElementById('game').contentWindow.__wr._frameN) - before;
 }
 check('frames are advancing (the page is live)', advancing > 10, `${advancing} frames in 1.5 s`);
 
@@ -115,13 +115,13 @@ await page.evaluate(() => {
   window.__dotObs = new MutationObserver(() => window.__dotLog.push(document.getElementById('dot').className));
   window.__dotObs.observe(document.getElementById('dot'), { attributes: true, attributeFilter: ['class'] });
 });
-await page.evaluate(() => document.getElementById('game').contentWindow.__inkwave.debug.freeze());
+await page.evaluate(() => document.getElementById('game').contentWindow.__wr.debug.freeze());
 await sleep(3000);
 const frozen = await page.evaluate(() => ({
   cls: document.getElementById('dot').className,
   verdict: document.getElementById('verdict').textContent.trim(),
 }));
-await page.evaluate(() => document.getElementById('game').contentWindow.__inkwave.debug.unfreeze());
+await page.evaluate(() => document.getElementById('game').contentWindow.__wr.debug.unfreeze());
 await sleep(2500);
 const dotLog = await page.evaluate(() => window.__dotLog);
 const recovered = await page.evaluate(() => document.getElementById('dot').className);
@@ -146,7 +146,7 @@ check('A/B characters hides the actors and restores them',
   `${abChar.n} actors`);
 
 const abMap = await page.evaluate(() => {
-  const w = document.getElementById('game').contentWindow, m = w.__inkwave.minimap;
+  const w = document.getElementById('game').contentWindow, m = w.__wr.minimap;
   document.querySelector('button[data-ab="minimap"]').click();
   const muted = m._compose.toString().includes('=>') || m._compose.length === 0;
   document.querySelector('button[data-ab="minimap"]').click();
@@ -160,12 +160,12 @@ const probe = await page.evaluate(async () => {
   const w = document.getElementById('game').contentWindow;
   const sleep = (t) => new Promise((r) => setTimeout(r, t));
   document.querySelector('button[data-ab="norender"]').click();
-  const skipped = w.__inkwave._skipRender === true;
+  const skipped = w.__wr._skipRender === true;
   await sleep(1200);
-  const calls = w.__inkwave.perf.calls;
+  const calls = w.__wr.perf.calls;
   document.querySelector('button[data-ab="norender"]').click();
   await sleep(1200);
-  return { skipped, calls, restored: w.__inkwave._skipRender === false, callsBack: w.__inkwave.perf.calls };
+  return { skipped, calls, restored: w.__wr._skipRender === false, callsBack: w.__wr.perf.calls };
 });
 // Visually the scene goes blank; the graph drops from ~100 draw calls to a residual that is not part of the frame
 // (something draws outside R.render()). What matters for attributing cost is that the drop is total, not that it is
@@ -185,7 +185,7 @@ const q = await page.evaluate(() => {
   const before = w.__G.settings.quality;
   document.querySelector('button[data-q="medium"]').click();
   const changed = w.__G.settings.quality === 'medium';
-  const rebuilt = !!w.__inkwave.R.composer;
+  const rebuilt = !!w.__wr.R.composer;
   document.querySelector(`button[data-q="${before}"]`).click();
   return { before, changed, rebuilt, restored: w.__G.settings.quality === before };
 });

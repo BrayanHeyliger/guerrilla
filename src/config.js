@@ -600,7 +600,7 @@ export const TOUCH = {
   // turns to noise) long before the WebGL context itself is lost.
 };
 
-// ---- Settings defaults (persisted in localStorage 'inkwave.settings') ----
+// ---- Settings defaults (persisted in localStorage 'wr.settings') ----
 export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,         // mouse multiplier 0.2..3
   padSensitivity: 1.0,

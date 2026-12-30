@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""INKWAVE dev/LAN server: static files from the repo root on 0.0.0.0 (reachable from other machines on the network).
+"""WATER RUMBLE dev/LAN server: static files from the repo root on 0.0.0.0 (reachable from other machines on the network).
 
 Every response carries `Cache-Control: no-cache`, so browsers revalidate each module on load (cheap 304s via
 Last-Modified) and can never mix a fresh main.js with a stale cached module — plain `python -m http.server` sends no
@@ -100,7 +100,7 @@ def lan_ips():
 
 if __name__ == '__main__':
     httpd = Server(('::', port), partial(Handler, directory=root))
-    print(f'INKWAVE serving {root}')
+    print(f'WATER RUMBLE serving {root}')
     print(f'  this machine : http://localhost:{port}')
     for ip in lan_ips():
         print(f'  your network : http://{ip}:{port}')

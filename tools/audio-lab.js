@@ -1,4 +1,4 @@
-// INKWAVE audio lab: every SFX, loops with live params, 3D panning radar, music tracks + intensity, bus volumes.
+// WATER RUMBLE audio lab: every SFX, loops with live params, 3D panning radar, music tracks + intensity, bus volumes.
 import { audio, SFX, SFX_GROUPS, LOOP_NAMES } from '../src/audio/audio.js';
 import { music, TRACKS } from '../src/audio/music.js';
 

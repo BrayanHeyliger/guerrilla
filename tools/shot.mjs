@@ -27,7 +27,7 @@ const logs = [];
 page.on('console', (m) => { const t = m.type(); if (t === 'error' || t === 'warning' || t === 'warn' || process.env.ALLLOGS) logs.push(`[${t}] ${m.text()}`); });
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`));
 await page.goto(url, { waitUntil: 'load', timeout: 180000 });
-const until = opt('until', url.includes('/tools/') ? null : 'window.__inkwave');
+const until = opt('until', url.includes('/tools/') ? null : 'window.__wr');
 if (until) { try { await page.waitForFunction(until, { timeout: 180000, polling: 200 }); } catch (e) { logs.push('[until timeout] ' + until); } }
 await new Promise((r) => setTimeout(r, wait));
 if (evalJs) {

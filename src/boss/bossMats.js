@@ -1,4 +1,4 @@
-// INKWAVE — HULLBREAKER materials.
+// WATER RUMBLE — HULLBREAKER materials.
 //
 // Five MeshPhysicalMaterials patched with onBeforeCompile, all reading the per-vertex aM = (class, param, ao, extra)
 // written by bossModelGeo.js and one shared uniform block U (so a single write drives every material):

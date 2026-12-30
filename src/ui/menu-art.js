@@ -1,4 +1,4 @@
-// INKWAVE UI — menu art + helpers.
+// WATER RUMBLE UI — menu art + helpers.
 //   computeAwards(players, { win, percents }) → { byPlayer: [[award…]…], match: [tag…] }
 //   computeBossAwards(players) → same shape for Boss Battle (damage, weak hits, crablets, survival)
 //   awardIcon(id) · medalMarkup(award) · awardBadge(award) · rankEmblem(tier) · RANK_TIERS

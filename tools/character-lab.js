@@ -1,4 +1,4 @@
-// INKWAVE character lab — preview + deterministic capture harness for src/game/character.js
+// WATER RUMBLE character lab — preview + deterministic capture harness for src/game/character.js
 import { PRESETS as LAB_PRESETS } from '../src/game/character-style.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

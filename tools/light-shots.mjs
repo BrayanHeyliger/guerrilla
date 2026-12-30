@@ -54,7 +54,7 @@ const stages = MAPS.filter((m) => (!only || only.includes(m.id)) && CAMS[m.id]);
 mkdirSync(OUT, { recursive: true });
 
 async function inPage(P) {
-  const g = window.__inkwave, G = window.__G;
+  const g = window.__wr, G = window.__G;
   const V = g.rig.camera.position.constructor;
   if (P.pre) await (0, eval)(P.pre);   // --pre: live tweak before the shots (e.g. a theme value, then G.env.setTheme)
   g.debug.freeze(); g.shotT = 1e9; g.attractT = -1e9; g.debug.freezeBots();
@@ -159,11 +159,11 @@ try {
     // deterministic boot: seeded Math.random (same kid styles / bot roster / attract state on every run)
     await page.evaluateOnNewDocument(() => { let a = 0x9e3779b9; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
     await page.evaluateOnNewDocument((q) => {
-      try { const k = 'inkwave.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; localStorage.setItem(k, JSON.stringify({ ...s, quality: q, fovMode: 'h', shadows: true, bloom: true })); } catch { /* */ }
+      try { const k = 'wr.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; localStorage.setItem(k, JSON.stringify({ ...s, quality: q, fovMode: 'h', shadows: true, bloom: true })); } catch { /* */ }
     }, QUAL);
     const t0 = Date.now();
     await page.goto(`${BASE}/?map=${m.id}&time=${time}&skipTitle&shadercheck${opt('qs', '') ? '&' + opt('qs', '') : ''}`, { waitUntil: 'load', timeout: 180000 });
-    await page.waitForFunction("window.__inkwave && __inkwave.menus && __inkwave.menus.current === 'main' && window.__G && __G.level && __G.env && __G.actors && __G.actors.length", { timeout: 180000, polling: 250 });
+    await page.waitForFunction("window.__wr && __wr.menus && __wr.menus.current === 'main' && window.__G && __G.level && __G.env && __G.actors && __G.actors.length", { timeout: 180000, polling: 250 });
     const C = { ...CAMS[m.id], ...EXTRA };
     C.kids = C.kids.map((k) => [...k]);
     const pin = C.shadeAt?.[time];

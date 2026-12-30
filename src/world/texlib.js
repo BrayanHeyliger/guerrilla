@@ -1,4 +1,4 @@
-// INKWAVE texture library — procedural, GPU-generated, tileable PBR surface layers.
+// WATER RUMBLE texture library — procedural, GPU-generated, tileable PBR surface layers.
 //
 //   import { createTextureLibrary, TEXLIB_GLSL, TEXLIB_MODE } from './texlib.js';
 //   const lib = await createTextureLibrary(renderer, { size: 512 });   // 256 for low quality
@@ -1171,7 +1171,7 @@ for (const s of STAGE_SURFACES) MATERIALS.push({ ...s.mat, name: s.name, group: 
 // ---------------------------------------------------------------------------------------------------------------
 
 export const TEXLIB_GLSL = /* glsl */`
-// ---- INKWAVE texlib (see src/world/texlib.js header for the API) ----
+// ---- WATER RUMBLE texlib (see src/world/texlib.js header for the API) ----
 #ifndef TEXLIB_INCLUDED
 #define TEXLIB_INCLUDED
 #define TEXLIB_PLAIN 0

@@ -736,6 +736,6 @@ ${INK_EMISSIVE}`)
     mat.side = THREE.DoubleSide;
     mat.defines = { ...(mat.defines || {}), GRATE: 1 };
   }
-  mat.customProgramCacheKey = () => 'inkwave-level-v6' + (opts.grate ? '-grate' : '');
+  mat.customProgramCacheKey = () => 'wr-level-v6' + (opts.grate ? '-grate' : '');
   return mat;
 }

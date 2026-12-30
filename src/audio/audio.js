@@ -1,4 +1,4 @@
-// INKWAVE — procedural SFX engine (Web Audio). No audio files: every sound is synthesized per play.
+// WATER RUMBLE — procedural SFX engine (Web Audio). No audio files: every sound is synthesized per play.
 //
 //   import { audio } from './audio.js';
 //   audio.init()                                   // idempotent; call from a user gesture (also inits music)

@@ -1,9 +1,9 @@
-# INKWAVE — module contracts
+# WATER RUMBLE — module contracts
 
-INKWAVE is an original, Splatoon-inspired 4v4 turf-war shooter built on three.js r186 (plain ES modules, no bundler).
+WATER RUMBLE is an original 4v4 turf-war shooter built on three.js r186 (plain ES modules, no bundler).
 Everything is procedural: no external models, textures or audio files. Fonts are vendored.
 
-- Serve: `python3 -m http.server 8490 --directory ~/inkwave` → http://localhost:8490/
+- Serve: `python3 -m http.server 8490 --directory ~/wr` → http://localhost:8490/
 - three is available through the import map in every page: `import * as THREE from 'three'` and
   `import { X } from 'three/addons/...'` (maps to `vendor/three/jsm/`).
 - Screenshot/audit: `node tools/shot.mjs <url> <out.png> [--w 1600 --h 900 --wait 2500 --eval "js"]`

@@ -4,11 +4,11 @@ import json, sys, subprocess, os
 from PIL import Image, ImageDraw
 spec = json.load(open(sys.argv[1])); out = sys.argv[2]
 url = sys.argv[3] if len(sys.argv) > 3 else 'http://localhost:8490/?autostart=120'
-tmp = f'/private/tmp/inkwave-film/run-{os.getpid()}'; os.makedirs(tmp, exist_ok=True)   # per-run temp dir: parallel runs never share frames
-steps = [{"until": "window.__inkwave && __inkwave.match && __inkwave.match.state==='playing' && __inkwave.match.local"},
-         {"eval": "__inkwave.debug.freeze(); {" + spec.get('setup', '') + "}; 1"}]
+tmp = f'/private/tmp/wr-film/run-{os.getpid()}'; os.makedirs(tmp, exist_ok=True)   # per-run temp dir: parallel runs never share frames
+steps = [{"until": "window.__wr && __wr.match && __wr.match.state==='playing' && __wr.match.local"},
+         {"eval": "__wr.debug.freeze(); {" + spec.get('setup', '') + "}; 1"}]
 for i, f in enumerate(spec['frames']):
-    steps.append({"eval": "{" + f.get('do', '') + "};" + f"__inkwave.debug.step({f.get('step', 100)}); 1"})
+    steps.append({"eval": "{" + f.get('do', '') + "};" + f"__wr.debug.step({f.get('step', 100)}); 1"})
     steps.append({"wait": 150})
     steps.append({"shot": f"{tmp}/f{i:02d}.png"})
 json.dump(steps, open(f'{tmp}/steps.json', 'w'))

@@ -1,4 +1,4 @@
-// INKWAVE — screen FX (stream 6). One full-screen composite pass inserted after the grade pass, before OutputPass
+// WATER RUMBLE — screen FX (stream 6). One full-screen composite pass inserted after the grade pass, before OutputPass
 // (linear HDR), plus a GPU "lens ink" field: glossy metaball ink blobs on the camera lens that splat, drip and slide.
 //
 //   const sfx = new ScreenFX(R, G)      // R = core/renderer.js wrapper; installs itself with R.setExtraPass()
@@ -529,7 +529,7 @@ export class ScreenFX {
     this.lens = new LensInk(this.renderer);
     this.taps = 0;
     this.mat = new THREE.ShaderMaterial({
-      name: 'InkwaveScreenFX',
+      name: 'WaterRumbleScreenFX',
       defines: { TAPS: 8 },
       uniforms: {
         tDiffuse: { value: null }, tLens: { value: this.lens.rt.texture },
@@ -1022,7 +1022,7 @@ export class ScreenFX {
   }
 
   // ---------------------------------------------------------------------------------------------- debug / audit
-  // __inkwave.screenfx.test('splat') etc. Works in a match; outside one it keeps effects alive for ~8 s.
+  // __wr.screenfx.test('splat') etc. Works in a match; outside one it keeps effects alive for ~8 s.
   test(name, o = {}) {
     const s = this.s, a = this._local || this.G.match?.local || null;
     this.debugHold = o.hold ?? 8;

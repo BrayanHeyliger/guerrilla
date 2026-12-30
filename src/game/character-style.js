@@ -181,7 +181,7 @@ export const PRESETS = [
   ...[['sandia', 'Sandía', 'Fresh as a summer slice.'], ['pina', 'Piña', 'Tough outside, sweet inside.'], ['coco', 'Coco', 'Always on holiday.'],
     ['helado', 'Helado', 'Keeps it cool.'], ['solecito', 'Solecito', 'Always sunny.'], ['nube', 'Nube', 'Never dry.'],
     ['paleta', 'Paleta', 'Full of surprises.'], ['limon', 'Limón', 'A little sour, very fresh.']]
-    // snack kids wear a costume hood over the Inkwave-grade body: each gets its own skin, outfit and eyes [skin, outfit, eyes]
+    // snack kids wear a costume hood over the WaterRumble-grade body: each gets its own skin, outfit and eyes [skin, outfit, eyes]
     .map(([id, name, blurb], i) => { const [skin, outfit, eyes] = [[0, 7, 3], [1, 3, 5], [5, 9, 1], [4, 4, 4], [0, 6, 0], [4, 8, 6], [1, 1, 2], [0, 2, 3]][i]; return { id, name, blurb, style: { toon: 28 + i, hair: [1, 2, 3, 4, 5, 6, 7, 0][i], hairCol: [2, 0, 1, 3, 2, 4, 1, 0][i], skin, outfit, eyes, hat: 0, brows: 0 } }; }),
 ];
 

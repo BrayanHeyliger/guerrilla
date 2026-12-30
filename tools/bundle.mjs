@@ -1,6 +1,6 @@
 // Bundle the 170-odd game modules into one file, for serving over a link with real latency.
 //
-// Why this exists: INKWAVE ships as unbundled ES modules, which is ideal on localhost (RTT ≈ 0) and terrible over
+// Why this exists: WATER RUMBLE ships as unbundled ES modules, which is ideal on localhost (RTT ≈ 0) and terrible over
 // anything with distance. The module graph is deep and mostly serial — each `import` hop costs a full round trip — so
 // over a tunnel (~1.2 s RTT) the 160-request load turns into minutes of waiting, while the same load is instant on
 // the LAN. Bundling collapses it to a handful of requests.

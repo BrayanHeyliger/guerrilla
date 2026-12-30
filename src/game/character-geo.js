@@ -1,4 +1,4 @@
-// INKWAVE — squidkid geometry: rig definition, procedural primitives and the shared (cached) meshes.
+// WATER RUMBLE — squidkid geometry: rig definition, procedural primitives and the shared (cached) meshes.
 // Everything is authored in "kid space" (feet at y=0, facing +Z, character's right = -X) in the rest pose.
 // Rest orientation of every bone is identity, so kid-space == bone-space up to a translation.
 // Budget: the whole visible character (kid + held weapon) stays under 40k triangles; kid form ≈ 8–10 draw calls.
@@ -608,7 +608,7 @@ function buildEyes(lod = 'hero') {
 // Kid: cloth — built by character-outfit.js (tee, shorts, socks, sneakers, tank + harness), one skinned mesh
 // ------------------------------------------------------------------------------------------------
 export const TANK = { center: new V3(0, 0.848, -0.176), tilt: -0.1, r: 0.066, h: 0.19, bone: 'tank' };
-// twin tanks side by side (Water Rumble): each one the single Inkwave tank at TWIN_S across (full height), its axis
+// twin tanks side by side (Water Rumble): each one the single WaterRumble tank at TWIN_S across (full height), its axis
 // TWIN_X either side of the back centre. +X = the kid's left: [0] = left tank (water to shoot), [1] = right tank (jet charge).
 export const TWIN_X = [0.062, -0.062], TWIN_S = 0.75;
 // body probes for accessories (the garments themselves live in character-outfit.js)

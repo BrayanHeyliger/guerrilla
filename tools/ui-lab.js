@@ -1,4 +1,4 @@
-// INKWAVE UI lab — mounts Menus + HUD with a mock api and an animated mock HudFrame.
+// WATER RUMBLE UI lab — mounts Menus + HUD with a mock api and an animated mock HudFrame.
 // URL params: ?screen=main|...|hud  &clean=1 (hide panel)  &pal=0..4  &cb=1 (colorblind)  &pad=1  &slow=0.25
 // Console / --eval: window.lab.go('setup'), lab.hud(), lab.set({time:8, ink:.2}), lab.judge(), lab.results({win:false}) ...
 import { Menus } from '../src/ui/menus.js';
@@ -343,7 +343,7 @@ function buildPanel() {
     panel.appendChild(d);
   };
   const t = document.createElement('div');
-  t.innerHTML = '<b>INKWAVE UI LAB</b> <span style="opacity:.6">(` to hide)</span>';
+  t.innerHTML = '<b>WATER RUMBLE UI LAB</b> <span style="opacity:.6">(` to hide)</span>';
   panel.appendChild(t);
   sec('Screens', ['loading', 'title', 'main', 'setup', 'loadout', 'locker', 'settings', 'howto', 'credits', 'pause'].map((s) => [s, () => lab.go(s)]).concat([['results', () => lab.results()], ['results (lose)', () => lab.results({ win: false, levelUp: false })], ['none', () => lab.go(null)]]));
   sec('Loading', [['0%', () => lab.loading(0, 'Mixing the ink…')], ['40%', () => lab.loading(0.4, 'Building the plaza…')], ['100%', () => lab.loading(1, 'Ready!')]]);

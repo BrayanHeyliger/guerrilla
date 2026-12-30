@@ -40,7 +40,7 @@ export function installMissions(Menus, { h, fmtInt }) {
     document.head.append(h('style', { id: 'wr-mis-css' }, CSS));
   };
   const profile = () => G.game?.profile || {};
-  const save = () => { if (G.game?.profile) saveJSON('inkwave.profile', G.game.profile); };
+  const save = () => { if (G.game?.profile) saveJSON('wr.profile', G.game.profile); };
 
   Object.assign(Menus.prototype, {
     // the main menu's way in: how many are done today, and a red count when there are coins to pick up

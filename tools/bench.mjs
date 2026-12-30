@@ -29,20 +29,20 @@ page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(`${BASE}/?autostart=600&autopilot&nofullscreen&quality=${QUALITY}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 for (let i = 0; i < 120; i++) {
   await sleep(1000);
-  if (await page.evaluate(() => window.__inkwave?.match?.state === 'playing').catch(() => false)) break;
+  if (await page.evaluate(() => window.__wr?.match?.state === 'playing').catch(() => false)) break;
 }
 await sleep(8000);                       // past the first frames, where every shader compiles
 
 // Pin the resolution and stop the adaptive controller, or it silently trades pixels for frame time and hides the very
 // thing being measured.
 await page.evaluate(() => {
-  const g = window.__inkwave;
+  const g = window.__wr;
   g._dynRes = () => {};
   g.R.setDynamicScale(1);
 });
 
 const r = await page.evaluate(async (secs) => {
-  const g = window.__inkwave;
+  const g = window.__wr;
   const ft = [];
   let arcFrames = 0, mapFrames = 0, last = performance.now(), lastN = g._frameN;
   const t0 = performance.now();

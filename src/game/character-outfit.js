@@ -1,4 +1,4 @@
-// INKWAVE — squidkid BODY + OUTFIT: anatomical limbs, layered garments with real thickness, hero sneakers, the ink
+// WATER RUMBLE — squidkid BODY + OUTFIT: anatomical limbs, layered garments with real thickness, hero sneakers, the ink
 // tank + harness and a contact-AO bake. Everything is authored in kid space at the rest pose (feet at y=0, facing +Z,
 // character's right = -X) and skinned against the rig in character-geo.js.
 //

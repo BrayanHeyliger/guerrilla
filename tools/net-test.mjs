@@ -51,11 +51,11 @@ async function open(i) {
     defaultViewport: { width: W, height: H, deviceScaleFactor: 1 },
   });
   const p = await b.newPage();
-  await p.evaluateOnNewDocument((q) => { try { localStorage.setItem('inkwave.settings', JSON.stringify({ ...(JSON.parse(localStorage.getItem('inkwave.settings')) || {}), quality: q })); } catch { /* */ } }, Q);
+  await p.evaluateOnNewDocument((q) => { try { localStorage.setItem('wr.settings', JSON.stringify({ ...(JSON.parse(localStorage.getItem('wr.settings')) || {}), quality: q })); } catch { /* */ } }, Q);
   p.on('console', (m) => { const t = m.type(); if (t === 'error' || t === 'warn' || t === 'warning' || process.env.ALLLOGS) logs.push(`c${i} [${t}] ${m.text()}`); });
   p.on('pageerror', (e) => logs.push(`c${i} [pageerror] ${e.message}\n${(e.stack || '').split('\n').slice(0, 4).join('\n')}`));
   await p.goto(`${BASE}?skipTitle&autopilot${NETQ ? '&' + NETQ : ''}`, { waitUntil: 'load', timeout: 180000 });
-  await p.waitForFunction('window.__inkwave && window.__G && __G.net && __G.mode === "menu"', { timeout: 180000, polling: 200 });
+  await p.waitForFunction('window.__wr && window.__G && __G.net && __G.mode === "menu"', { timeout: 180000, polling: 200 });
   await p.evaluate(() => {   // session diary (printed when something goes wrong)
     const L = (window.__netlog = []), t0 = performance.now(), T = () => ((performance.now() - t0) / 1000).toFixed(1);
     for (const k of ['state', 'error', 'leave', 'host', 'match']) __G.net.on(k, (e) => L.push(`${T()} ${k} ${JSON.stringify(e, (kk, v) => (kk === 'lobby' || kk === 'style' ? undefined : v))}`));
@@ -86,7 +86,7 @@ try {
   await ev(0, (d) => { __G.net.lobby.duration = d; }, FULL ? (MODE === 'boss' ? 75 : 40) : 600);   // test-only lengths (the UI offers 90 s / 3 min)
   const tStart = Date.now();
   await ev(0, () => __G.net.start());
-  await Promise.all(pages.map((_, i) => until(i, '__G.net.state === "match" && __inkwave.match && __inkwave.match.state === "playing"', 60000)));
+  await Promise.all(pages.map((_, i) => until(i, '__G.net.state === "match" && __wr.match && __wr.match.state === "playing"', 60000)));
   say(`all playing ${((Date.now() - tStart) / 1000).toFixed(1)} s after start`);
 
   // ---- record every rendered frame on every client
@@ -95,7 +95,7 @@ try {
     if (!window.__bossDmg) { window.__bossDmg = { taken: 0, n: 0 }; import('/src/core/ctx.js').then(({ on }) => on('damage', (e) => { if (e.source === 'boss' && !e.victim.remote) { __bossDmg.taken += e.amount; __bossDmg.n++; } })); }
     if (__G.netm) __G.netm.debug = true;
     const snap = (ts) => {
-      const m = __inkwave.match;
+      const m = __wr.match;
       if (m && !m.attract) {
         const row = [performance.timeOrigin + ts];   // the frame's vsync time (what the display shows)
         for (const a of m.actors) {
@@ -111,7 +111,7 @@ try {
     };
     requestAnimationFrame(snap);
   })));
-  const tagRes = (i) => pages[i] ? ev(i, () => JSON.stringify({ state: __inkwave.match?.state, t: +(__inkwave.match?.time ?? 0).toFixed(1), fps: __inkwave.fps, host: __G.net.isHost, actors: __G.actors.length, teams: [0, 1].map((t) => __G.actors.filter((a) => a.team === t).length), bots: __G.actors.filter((a) => a.isBot).length })) : Promise.resolve('(gone)');
+  const tagRes = (i) => pages[i] ? ev(i, () => JSON.stringify({ state: __wr.match?.state, t: +(__wr.match?.time ?? 0).toFixed(1), fps: __wr.fps, host: __G.net.isHost, actors: __G.actors.length, teams: [0, 1].map((t) => __G.actors.filter((a) => a.team === t).length), bots: __G.actors.filter((a) => a.isBot).length })) : Promise.resolve('(gone)');
   let leftRec = null, leftAt = 0, leftIdx = -1;
   for (let s = 0; s < SECS; s += 6) {
     await new Promise((r) => setTimeout(r, Math.min(6, SECS - s) * 1000));
@@ -141,7 +141,7 @@ try {
   // ---- does everyone see the same match?
   const live = pages.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
   const views = await Promise.all(live.map((i) => ev(i, () => {
-    const m = __inkwave.match, P = __G.paint;
+    const m = __wr.match, P = __G.paint;
     const cov = P.coverage ? P.coverage() : (P.getCoverage ? P.getCoverage() : null);
     return {
       t: m.time, cov, state: m.state,
@@ -174,9 +174,9 @@ try {
     const bpct = (arr, p) => { if (!arr.length) return 0; const q = [...arr].sort((x, y) => x - y); return q[Math.min(q.length - 1, Math.floor(p * q.length))]; };
     const bdist = (arr, unit = 100, u = 'cm') => `p50 ${(bpct(arr, 0.5) * unit).toFixed(1)} · p90 ${(bpct(arr, 0.9) * unit).toFixed(1)} · p99 ${(bpct(arr, 0.99) * unit).toFixed(1)} · max ${(Math.max(0, ...arr) * unit).toFixed(1)} ${u}`;
     const bv = await Promise.all(live.map((i) => ev(i, () => {
-      const b = __inkwave.match.boss;
+      const b = __wr.match.boss;
       return b && { bt: b.bt, hp: b.hp, max: b.maxHp, phase: b.phase, sim: b.sim, dead: b.dead, x: b.pos.x, z: b.pos.z, moves: b.log.moves.map((m) => m[0] + ':' + m[1]), sent: b.log.sent, sentDmg: Math.round(b.log.sentDmg), recv: b.log.recv, recvDmg: Math.round(b.log.recvDmg),
-        dmgBy: __inkwave.match.actors.map((a) => [a.nid, a.remote ? 'R' : 'L', a.isBot ? 'bot' : 'human', Math.round(a.stats.bossDmg || 0)]), taken: window.__bossDmg && Math.round(__bossDmg.taken), takenN: window.__bossDmg && __bossDmg.n };
+        dmgBy: __wr.match.actors.map((a) => [a.nid, a.remote ? 'R' : 'L', a.isBot ? 'bot' : 'human', Math.round(a.stats.bossDmg || 0)]), taken: window.__bossDmg && Math.round(__bossDmg.taken), takenN: window.__bossDmg && __bossDmg.n };
     })));
     bv.forEach((b, k) => say(`c${live[k]} ${b.sim ? 'SIM ' : 'view'} bt ${b.bt.toFixed(2)} hp ${b.hp.toFixed(0)}/${b.max} phase ${b.phase}${b.dead ? ' DEAD' : ''} at (${b.x.toFixed(1)}, ${b.z.toFixed(1)}) moves ${b.moves.length} · hits sent ${b.sent} (${b.sentDmg}) recv ${b.recv} (${b.recvDmg}) · boss damage on own squidkids ${b.taken} in ${b.takenN} hits`));
     const sim = bv.find((b) => b.sim) || bv[0];
@@ -335,8 +335,8 @@ try {
   // ---- full flow: results, then everyone back in the lobby
   if (FULL) {
     say('--- waiting for the end of the match');
-    await Promise.all(live.map((i) => until(i, '__inkwave.match && __inkwave.match.state === "results"', 120000)));
-    const res = await Promise.all(live.map((i) => ev(i, () => JSON.stringify(__inkwave.match.result && { w: __inkwave.match.result.winner, c: __inkwave.match.result.coverage.map((v) => +(v * 100).toFixed(1)), boss: __inkwave.match.result.boss && { win: __inkwave.match.result.boss.win, time: __inkwave.match.result.boss.time, hp: __inkwave.match.result.boss.hp }, dmg: __inkwave.match.actors.map((a) => Math.round(a.stats.bossDmg || 0)).join('/') }))));
+    await Promise.all(live.map((i) => until(i, '__wr.match && __wr.match.state === "results"', 120000)));
+    const res = await Promise.all(live.map((i) => ev(i, () => JSON.stringify(__wr.match.result && { w: __wr.match.result.winner, c: __wr.match.result.coverage.map((v) => +(v * 100).toFixed(1)), boss: __wr.match.result.boss && { win: __wr.match.result.boss.win, time: __wr.match.result.boss.time, hp: __wr.match.result.boss.hp }, dmg: __wr.match.actors.map((a) => Math.round(a.stats.bossDmg || 0)).join('/') }))));
     say('results', res.join('  '), new Set(res).size === 1 ? '(agree)' : '!! DIFFER');
     await Promise.all(live.map((i) => until(i, '__G.net.state === "lobby" && __G.mode === "menu"', 40000)));
     say('everyone back in the lobby:', (await Promise.all(live.map((i) => ev(i, () => __G.net.lobby.players.length)))).join(','));

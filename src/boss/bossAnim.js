@@ -1,4 +1,4 @@
-// INKWAVE — HULLBREAKER animation.
+// WATER RUMBLE — HULLBREAKER animation.
 //
 // Everything is driven from the sim state `st` (+ the root transform the sim writes), so every client animates the
 // same way. Per frame:

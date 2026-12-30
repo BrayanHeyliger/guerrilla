@@ -1,5 +1,5 @@
 /* =====================================================================================
-   INKWAVE — in-match HUD (src/ui/hud.js). Imported by styles/ui.css; tokens (--u, --k, --spring…) are shared.
+   WATER RUMBLE — in-match HUD (src/ui/hud.js). Imported by styles/ui.css; tokens (--u, --k, --spring…) are shared.
    Per-frame motion is transform/opacity/CSS-var only; everything else is class toggles with spring keyframes.
    ===================================================================================== */
 .iw-hud { --hud-ol: 0 0 0 2px var(--k); }

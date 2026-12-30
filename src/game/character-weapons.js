@@ -1,4 +1,4 @@
-// INKWAVE — procedural weapon models held by squidkids.
+// WATER RUMBLE — procedural weapon models held by squidkids.
 // Weapon space: grip centre at the origin, +Z = barrel forward, +Y = up, character's right = -X.
 // Each weapon: body (vertex-coloured physical plastic with per-vertex surface class aMat — satin, gloss, rubber,
 // metal, lens, LED, print), ink (team gloss), optional glow (charger coil) and drum (roller).

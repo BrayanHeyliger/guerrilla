@@ -15,6 +15,10 @@
 <link rel="preload" href="assets/fonts/TitanOne-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
+  /* saved progress from earlier builds moves to the current key names, once */
+  try { var old = atob('aW5rd2F2ZS4='); Object.keys(localStorage).forEach(function (k) { if (k.indexOf(old) !== 0) return; var n = 'wr.' + k.slice(old.length); if (localStorage.getItem(n) === null) localStorage.setItem(n, localStorage.getItem(k)); localStorage.removeItem(k); }); } catch (e) {}
+</script>
+<script>
   /* Light graphics, decided before the game loads so every module can read it: asked for (?lite), set after the
      graphics chip gave up once on this device (wr.lite), or an older Android, whose drivers are the ones that crash.
      wr.lite = "0" (the settings switch) turns it off again. */
@@ -96,7 +100,7 @@
     if (!BEACON_ON) return;
     // Truncate BEFORE encoding: percent-encoding inflates a stack trace roughly threefold, so slicing the encoded
     // form (as this first did) cut it to a third of the intended length.
-    try { fetch('/__inkwave_error/' + encodeURIComponent((kind + ': ' + String(msg)).slice(0, 1800))).catch(() => {}); } catch (e) { /* give up quietly */ }
+    try { fetch('/__wr_error/' + encodeURIComponent((kind + ': ' + String(msg)).slice(0, 1800))).catch(() => {}); } catch (e) { /* give up quietly */ }
   };
   window.addEventListener('error', (e) => { if (e && e.message) window.__beacon('error', e.message + ' @ ' + (e.filename || '?') + ':' + (e.lineno || 0)); });
   window.addEventListener('unhandledrejection', (e) => window.__beacon('rejection', (e && e.reason && e.reason.message) || String(e && e.reason)));

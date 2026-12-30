@@ -12,9 +12,9 @@ for (let i = 0; i < 30; i++) {
   await new Promise((r) => setTimeout(r, 2000));
   const s = await p.evaluate(() => {
     const w = window;
-    return { state: w.__inkwave?.match?.state, fps: w.__inkwave?.fps, sent: !!w.__inkwave?._pbSent,
-             perf: w.__inkwave?.perf ? { sim: +w.__inkwave.perf.sim.toFixed(2), render: +w.__inkwave.perf.render.toFixed(2),
-               tail: +w.__inkwave.perf.tail.toFixed(2), minimap: +w.__inkwave.perf.minimap.toFixed(2), maxFt: Math.round(w.__inkwave.perf.maxFt) } : null };
+    return { state: w.__wr?.match?.state, fps: w.__wr?.fps, sent: !!w.__wr?._pbSent,
+             perf: w.__wr?.perf ? { sim: +w.__wr.perf.sim.toFixed(2), render: +w.__wr.perf.render.toFixed(2),
+               tail: +w.__wr.perf.tail.toFixed(2), minimap: +w.__wr.perf.minimap.toFixed(2), maxFt: Math.round(w.__wr.perf.maxFt) } : null };
   }).catch(() => null);
   if (s?.sent) { console.log('beacon sent. sample:', JSON.stringify(s)); break; }
   if (i % 5 === 0) console.log(`t=${i * 2}s`, JSON.stringify(s));

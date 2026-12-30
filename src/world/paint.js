@@ -44,11 +44,11 @@ export function blobWobble(ang, seed) {
   return 1 + 0.1 * Math.sin(2 * ang + seed * 6.2831) + 0.09 * Math.sin(3 * ang + seed * 17.0) + 0.035 * Math.sin(5 * ang + seed * 41.0);
 }
 const WOB_MAX = 1.5;   // upper bound of blobWobble (reach of the CPU cell loop)
-// ground water dries twice as fast as Inkwave's (80 steps of 1/255 a second); ?dry=slow brings back the old 40 to compare
+// ground water dries twice as fast as WaterRumble's (80 steps of 1/255 a second); ?dry=slow brings back the old 40 to compare
 const DRY_RATE = (typeof location !== 'undefined' && /[?&]dry=slow/.test(location.search)) ? 40 : 80;
 // evaporation (Water Rumble): ground water lasts EVAP_LIFE s from its last top-up, the last EVAP_FADE s of it thinning
 // away in EVAP_STEPS steps until the cell is dry again (turf, swim and climb follow the grid). Zone floods never dry.
-// ?evap=off keeps the water for good (Inkwave); ?evap=<seconds> sets the life.
+// ?evap=off keeps the water for good (WaterRumble); ?evap=<seconds> sets the life.
 const EVAP_Q = (() => { try { return new URLSearchParams(location.search).get('evap'); } catch (e) { return null; } })();
 const EVAP_ON = EVAP_Q !== 'off' && EVAP_Q !== '0';
 const EVAP_LIFE = EVAP_Q && +EVAP_Q > 2 ? +EVAP_Q : 30, EVAP_FADE = Math.min(4, EVAP_LIFE * 0.4), EVAP_STEPS = 4;
@@ -728,7 +728,7 @@ export class PaintSystem {
       }
       this._emitGrowth(g, Math.min(tn, 3), dT, bodyDone);
     }
-    // drying: 1/255 of wetness every 1/80 s (≈ 3.2 s from landing to dry — twice as fast as Inkwave's 6.4 s), applied
+    // drying: 1/255 of wetness every 1/80 s (≈ 3.2 s from landing to dry — twice as fast as WaterRumble's 6.4 s), applied
     // in steps of ≥ 2
     this._dryAcc += dt;
     const n = Math.floor(this._dryAcc * DRY_RATE);

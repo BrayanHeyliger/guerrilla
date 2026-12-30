@@ -1,4 +1,4 @@
-// INKWAVE UI — inline SVG icon set, input glyphs, logo and illustrations.
+// WATER RUMBLE UI — inline SVG icon set, input glyphs, logo and illustrations.
 // Everything is a markup string (cheap to clone via innerHTML) using currentColor / CSS classes for team ink:
 //   .iw-fa = accent/team A ink, .iw-fb = accent/team B ink (see ui.css).
 import { esc, splatShape, blobPath } from './ui-util.js';

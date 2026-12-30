@@ -1,4 +1,4 @@
-// INKWAVE — Environment: everything outside the playable deck.
+// WATER RUMBLE — Environment: everything outside the playable deck.
 // Sky dome (gradient + stylized clouds + sun), sun/hemisphere lights, PMREM env map from the sky, stylized animated sea,
 // pier pilings + dock details hugging the deck, and far scenery (skyline, port cranes, lighthouse, islands, bridge,
 // ferris wheel, sailboats, buoys, gulls). All far scenery fades into the sky with a sky-matched aerial haze.
@@ -1190,7 +1190,7 @@ function patchScenery(mat, U, flags = {}) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + HZ_FRAG_EMISSIVE)
       .replace('#include <opaque_fragment>', HZ_FRAG_HAZE);
   };
-  mat.customProgramCacheKey = () => 'inkwave-env:' + defs.join(',');
+  mat.customProgramCacheKey = () => 'wr-env:' + defs.join(',');
   return mat;
 }
 

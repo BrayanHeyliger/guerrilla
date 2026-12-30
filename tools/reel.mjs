@@ -15,7 +15,7 @@ const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i
 const W = +opt('w', 1600), H = +opt('h', 900), FPS = +opt('fps', 30);
 const only = opt('only', null) ? opt('only').split(',').map(Number) : null;
 const mode = opt('mode', 'canvas');
-const until = opt('until', url.includes('/tools/') ? 'window.lab && window.lab.hero' : 'window.__inkwave');
+const until = opt('until', url.includes('/tools/') ? 'window.lab && window.lab.hero' : 'window.__wr');
 const preWait = +opt('preWait', 0);
 const every = +opt('every', 1);          // test mode: keep only every Nth frame (all frames are still simulated)
 

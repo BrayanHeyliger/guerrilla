@@ -1,4 +1,4 @@
-// INKWAVE — squidkid character: skinned procedural model + fully procedural, layered animation.
+// WATER RUMBLE — squidkid character: skinned procedural model + fully procedural, layered animation.
 // API: docs/CONTRACTS.md §1 (constructor, root, setColor, setWeapon, update(dt, AnimState), trigger, setDance, setHurt,
 // setVisible, getMuzzle, getHeadPosition, dispose). The engine owns root.position / root.rotation.y; everything here
 // animates children. update() is allocation-free (8 characters every frame).
@@ -16,9 +16,9 @@
 //                   → face → hair spring chains → tank slosh → weapon extras
 import { makeSharkFin } from './shark-fin.js';
 import { buildToon } from './toonkid.js';
-// Every surfer is an Inkwave-grade kid now (snacks wear a costume hood); ?doodle brings back the doodle bodies for comparison
+// Every surfer is an WaterRumble-grade kid now (snacks wear a costume hood); ?doodle brings back the doodle bodies for comparison
 const INK_ON = (() => { try { const q = new URLSearchParams(location.search); return !q.has('doodle') && !q.has('snackdoodle'); } catch (e) { return true; } })();
-const NO_TOON = (() => { try { return new URLSearchParams(location.search).has('notoon'); } catch (e) { return false; } })();   // proposal / lab: the Inkwave-grade kid body
+const NO_TOON = (() => { try { return new URLSearchParams(location.search).has('notoon'); } catch (e) { return false; } })();   // proposal / lab: the WaterRumble-grade kid body
 import * as THREE from 'three';
 import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
@@ -612,7 +612,7 @@ export class Character {
     this.rng = mulberry(seed);
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
-    // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
+    // beach snacks (toon 28-35): an WaterRumble-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
     this.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;

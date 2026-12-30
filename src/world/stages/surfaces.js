@@ -20,7 +20,7 @@ export const FIRST_STAGE_SLOT = 28, LAST_STAGE_SLOT = 49;
 export const STAGE_SURFACES = [];
 Object.keys(STAGE_SLOTS).forEach((stage, k) => {
   for (const s of PACKS[stage].SURFACES || []) {
-    if (!STAGE_SLOTS[stage].includes(s.slot)) { console.warn(`[inkwave] ${stage} surface '${s.name}' is not on one of its slots`, STAGE_SLOTS[stage]); continue; }
+    if (!STAGE_SLOTS[stage].includes(s.slot)) { console.warn(`[wr] ${stage} surface '${s.name}' is not on one of its slots`, STAGE_SLOTS[stage]); continue; }
     STAGE_SURFACES.push({ stage, slot: s.slot, name: `${stage}:${s.name}`, group: 3 + k, mat: s.mat, onWall: s.onWall, onTop: s.onTop });
   }
 });

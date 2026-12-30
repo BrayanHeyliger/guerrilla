@@ -6,10 +6,10 @@ const b = await puppeteer.launch({ executablePath: chromePath(), headless: 'new'
   args: gpuArgs(['--window-size=915,412']), defaultViewport: { width: 915, height: 412, deviceScaleFactor: 2, isMobile: true, hasTouch: true } });
 const p = await b.newPage();
 await p.goto('http://localhost:8492/?autostart=600&autopilot&quality=low&nofullscreen', { waitUntil: 'domcontentloaded', timeout: 60000 });
-for (let i = 0; i < 90; i++) { await sleep(2000); if (await p.evaluate(() => window.__inkwave?.match?.state === 'playing').catch(() => false)) break; }
+for (let i = 0; i < 90; i++) { await sleep(2000); if (await p.evaluate(() => window.__wr?.match?.state === 'playing').catch(() => false)) break; }
 await sleep(8000);
 const rows = await p.evaluate(() => {
-  const g = window.__inkwave, G = window.__G;
+  const g = window.__wr, G = window.__G;
   g.debug.freeze();
   const scene = (g.R && g.R.scene) || G.scene;
   if (!scene) return { err: 'no scene handle' };

@@ -209,7 +209,7 @@ export class NetMatch {
       case 'hit': this._hit(d); break;
       case 'dh': {   // a hit on one of our devices, made on another player's screen
         const K = d.kind === 'subs' ? G.subs : SUB_KITS[d.kind] || MAIN_KITS[d.kind] || KIT_GHOSTS[d.kind];
-        try { K?.netHurt?.(d.id, d.d); } catch (err) { console.warn('[inkwave] device hit', d.kind, err); }
+        try { K?.netHurt?.(d.id, d.d); } catch (err) { console.warn('[wr] device hit', d.kind, err); }
         break;
       }
       case 'bhit': if (this.isHost) this.match?.boss?.remoteHit(d); break;
@@ -489,7 +489,7 @@ export class NetMatch {
         const K = MAIN_KITS[e[3]] || SUB_KITS[e[3]] || KIT_GHOSTS[e[3]];
         if (!a || !a.remote || !K || !K.ghost) break;
         this.mute++;
-        try { K.ghost(a, e[4]); } catch (err) { console.warn('[inkwave] kit ghost', e[3], err); } finally { this.mute--; }
+        try { K.ghost(a, e[4]); } catch (err) { console.warn('[wr] kit ghost', e[3], err); } finally { this.mute--; }
         break;
       }
       case 'bm': this.match?.boss?.onMove(e[2]); break;

@@ -2,7 +2,7 @@
 // A scripted run from the spawn deck: run + fire, drop off the deck, swim through fresh ink, dolphin-jump out,
 // strafe-fire, aim and throw a splat bomb, then run on with the camera swinging round. Bots play normally.
 (() => {
-  const g = window.__inkwave, d = g.debug;
+  const g = window.__wr, d = g.debug;
   const segs = [{ order: 90, title: 'In a match', sub: 'The same animation driving live gameplay: run, fire, swim, jump, strafe, throw', dur: 10.0 }];
   const script = [
     [0.0, () => { d.key('KeyW', true); d.fire(true); }],

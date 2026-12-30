@@ -35,6 +35,6 @@ MAP=testbox PAGE=path/to/test-page.js tools/botlab/run.sh tools/botlab/page.cjs
   - a final `RESULT_JSON {…}` line for scripts
 - **Scratch files** (profiles, locks) go to `.botlab/` (git-ignored); set `BOTLAB_OUT` to move them.
 - **Useful page-script globals:**
-  - `window.__inkwave` (the game): `.match`, `.match.local`, `.debug.freeze()` / `.step(ms)` / `.freezeBots()`
+  - `window.__wr` (the game): `.match`, `.match.local`, `.debug.freeze()` / `.step(ms)` / `.freezeBots()`
   - `window.__G` (shared systems)
   - Equip players with `actor.setWeapon(id)` / `setSub(id)` / `setSpecial(id)`

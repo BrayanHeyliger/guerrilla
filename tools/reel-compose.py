@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 ap = argparse.ArgumentParser()
 ap.add_argument('out'); ap.add_argument('dirs', nargs='+')
-ap.add_argument('--title', default='INKWAVE'); ap.add_argument('--subtitle', default='Animation system')
+ap.add_argument('--title', default='WATER RUMBLE'); ap.add_argument('--subtitle', default='Animation system')
 ap.add_argument('--tagline', default='Work in progress · every frame captured from the live engine')
 ap.add_argument('--end', default='All animation is procedural and runs in real time')
 ap.add_argument('--backend', default='ffmpeg'); ap.add_argument('--fps', type=int, default=30)
@@ -58,7 +58,7 @@ def caption_overlay(idx, title, sub, top=False):
     d.text((x0 + 30, y0 + 31), title, font=ft, fill=(255, 255, 255, 255))
     d.text((x0 + 31, y0 + 74), sub, font=fs, fill=(214, 222, 244, 255))
     # watermark
-    wm = 'INKWAVE  ·  animation system  ·  work in progress'
+    wm = 'WATER RUMBLE  ·  animation system  ·  work in progress'
     d.text((W - d.textlength(wm, font=fn) - 28, H - 30 if top else 22), wm, font=fn, fill=(255, 255, 255, 150))
     return pil_to_bgra(img)
 

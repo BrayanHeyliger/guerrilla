@@ -1,4 +1,4 @@
-// INKWAVE — HULLBREAKER geometry + rig.
+// WATER RUMBLE — HULLBREAKER geometry + rig.
 //
 // The whole boss is ONE skeleton and a handful of SkinnedMeshes (one per material): every rigid part (container
 // panels, claw segments, leg segments, hatches, junk) is rigidly skinned to its bone (weight 1), soft parts (eye
