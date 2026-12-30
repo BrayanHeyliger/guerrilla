@@ -2,6 +2,7 @@
 // scene (no match, no physics engine): flat ground, circle colliders, a follow camera and a few locals strolling.
 // main.js hands it the frame while it is open; closing it frees every geometry, texture and kid it made.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, clamp, damp } from '../core/ctx.js';
 import { isTouchDevice } from '../core/touch.js';
@@ -9,7 +10,6 @@ import { isTouchDevice } from '../core/touch.js';
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
 const TAU = Math.PI * 2;
-const R_WALK = 25;                       // how far from the fountain the player may go (m)
 const C = { wood: '#d59a5b', woodD: '#8d5f38', sand: '#f2d190', white: '#fbf8f0', red: '#e8474a', yellow: '#ffc83d', blue: '#2b86d8', teal: '#17a794',
   coral: '#ff7a6b', purple: '#7b5cd6', navy: '#173a5e', water: '#35c4ee', pink: '#ff5c9d', green: '#46b86a', stone: '#f3ead8' };
 const PARTY = [C.red, C.yellow, C.blue, C.teal, C.pink, C.purple];
@@ -41,12 +41,6 @@ class Batch {
   }
 }
 
-// a striped cone roof (tents, stalls, carousel)
-function stripedRoof(B, r, h, x, y, z, a, b, seg = 16) {
-  for (let i = 0; i < seg; i++) B.add(new THREE.ConeGeometry(r, h, 2, 1, true, (i / seg) * TAU, TAU / seg), i % 2 ? a : b, x, y + h / 2, z);
-  for (let i = 0; i < seg; i++) { const t = ((i + 0.5) / seg) * TAU; B.ball(r * 0.075, i % 2 ? b : a, x + Math.sin(t) * r * 0.98, y, z + Math.cos(t) * r * 0.98); }
-}
-
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -67,7 +61,7 @@ export class Plaza {
     this.owned = [];                      // textures and materials to free
     this.mat = this._keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }));
     this._sky();
-    this._ground();
+    this._sea();
     this._fair();
     this._lights();
     this._bulbs();
@@ -84,84 +78,50 @@ export class Plaza {
   _keep(o) { this.owned.push(o); return o; }
 
   _sky() {
-    this.scene.background = this._keep(canvasTexture(4, 256, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, '#2f6fd6'); gr.addColorStop(0.3, '#6fb4f0'); gr.addColorStop(0.5, '#ffd9b0'); gr.addColorStop(1, '#ffc79a');
-      g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+    // late afternoon: the horizon sits about a third of the way down the screen with this camera
+    this.scene.background = this._keep(canvasTexture(4, 512, (g) => {
+      const gr = g.createLinearGradient(0, 0, 0, 512);
+      gr.addColorStop(0, '#3b5fc4'); gr.addColorStop(0.14, '#6f8fe0'); gr.addColorStop(0.24, '#f2a9b4'); gr.addColorStop(0.31, '#ffd49a'); gr.addColorStop(1, '#ffd49a');
+      g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
     }));
-    this.scene.fog = new THREE.Fog('#bfe2f6', 70, 190);
-    this.scene.add(new THREE.HemisphereLight('#dff1ff', '#c99a62', 1.5));
-    const sun = new THREE.DirectionalLight('#fff0d4', 2.0); sun.position.set(12, 22, 14); this.scene.add(sun);
+    this.scene.fog = new THREE.Fog('#f4c3ae', 60, 230);
+    this.scene.add(new THREE.HemisphereLight('#eef2ff', '#d6a579', 2.5));
+    const sun = new THREE.DirectionalLight('#ffe2b0', 2.2); sun.position.set(-11, 12, 9); this.scene.add(sun);   // same side as the baked shadows
   }
 
-  _horizon(B) {
-    for (const [a, d, r] of [[0.5, 120, 16], [2.3, 135, 22], [3.9, 110, 12], [5.3, 140, 18]]) {
-      const x = Math.sin(a) * d, z = Math.cos(a) * d;
-      B.add(new THREE.SphereGeometry(r, 18, 8, 0, TAU, 0, Math.PI * 0.22), '#3f9a63', x, -r * 0.78, z);
-      B.add(new THREE.CylinderGeometry(r * 0.66, r * 0.72, 0.8, 18), C.sand, x, 0, z);
-    }
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU + 0.35, x = Math.sin(a) * 150, z = Math.cos(a) * 150, y = 16 + (i % 3) * 7;
-      for (const [dx, dy, r] of [[-6, 0, 4.5], [0, 1.6, 6.5], [6.5, 0, 5]]) B.add(new THREE.SphereGeometry(r, 12, 8), '#fff6ee', x + Math.cos(a) * dx, y + dy, z - Math.sin(a) * dx);
-    }
-  }
-
-  // tiled ring around the fountain, painted paths to each stand and bunting: the deck stops reading as one empty floor
-  _deck(B) {
-    const flat = (geo, color, y, x = 0, z = 0, ry = 0) => B.add(geo.rotateX(-Math.PI / 2), color, x, y, z, 0, ry);
-    for (let i = 0; i < 32; i++) flat(new THREE.RingGeometry(3.3, 6.9, 3, 1, (i / 32) * TAU, TAU / 32), i % 2 ? '#2b86d8' : '#f6efe0', 0.012);
-    flat(new THREE.RingGeometry(6.9, 7.25, 64), C.yellow, 0.014);
-    for (const [x, z] of [[0, -20], [-12, 3], [12, 3], [10.1, 13], [-11, 14], [0, 17]]) {
-      const d = Math.hypot(x, z), len = d - 7.2, a = Math.atan2(x, z), m = 7.2 + len / 2;
-      flat(new THREE.PlaneGeometry(2.5, len), '#f2d190', 0.008, Math.sin(a) * m, Math.cos(a) * m, a);
-      for (const s of [-1.33, 1.33]) flat(new THREE.PlaneGeometry(0.16, len), C.white, 0.01, Math.sin(a) * m + Math.cos(a) * s, Math.cos(a) * m - Math.sin(a) * s, a);
-    }
-    for (const [x, z, r, a] of [[-3.6, 9, 0.32, C.red], [6.2, 9.4, 0.26, C.blue], [-9, -1.5, 0.3, C.teal], [8.4, -5, 0.34, C.pink]]) {
-      for (let i = 0; i < 6; i++) B.add(new THREE.SphereGeometry(r, 6, 10, (i / 6) * TAU, TAU / 6), i % 2 ? a : C.white, x, r, z);
-      this._solid(x, z, r);
-    }
-  }
-
-  _ground() {
-    const planks = this._keep(canvasTexture(512, 512, (g) => {
-      const tones = ['#d59a5b', '#c98c4e', '#dea76a', '#d09455'];
-      for (let row = 0; row < 16; row++) {
-        let x = -((row * 137) % 200);
-        let k = row;
-        while (x < 512) {
-          const len = 140 + ((k * 89) % 120);
-          g.fillStyle = tones[k % 4]; g.fillRect(x, row * 32, len, 32);
-          g.fillStyle = 'rgba(70,40,15,.38)'; g.fillRect(x, row * 32, 2, 32); g.fillRect(x, row * 32 + 30, len, 2);
-          x += len; k++;
-        }
-      }
+  // the ocean under the pier (all in the shader: rolling swell, foam flecks, a warm glitter) and hills across the bay
+  _sea() {
+    const mat = this._keep(new THREE.ShaderMaterial({
+      uniforms: { uT: { value: 0 }, uFog: { value: new THREE.Color('#f4c3ae') } },
+      vertexShader: 'varying vec3 w; void main(){ w=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }',
+      fragmentShader: `uniform float uT; uniform vec3 uFog; varying vec3 w;
+        void main(){
+          vec2 p=w.xz;
+          float a=sin(p.x*.35+p.y*.22+uT*1.1), b=sin(p.x*-.19+p.y*.47+uT*.8), c=sin(p.x*.9+p.y*.75-uT*1.7+a*1.5);
+          float h=a*.4+b*.4+c*.2;
+          vec3 col=mix(vec3(.004,.10,.22), vec3(.02,.33,.45), smoothstep(-.8,.8,h));
+          col+=vec3(1.,.62,.3)*smoothstep(.72,.95,c*.6+b*.4)*.55;
+          float foam=smoothstep(.86,.99,sin(p.y*1.3+sin(p.x*.25+uT)*2.-uT*1.4))*smoothstep(8.,0.,abs(p.y-24.));
+          col=mix(col, vec3(.85,.92,.95), foam);
+          float d=distance(cameraPosition.xz,p);
+          col=mix(col,uFog,smoothstep(55.,230.,d));
+          gl_FragColor=vec4(col,1.);
+          #include <colorspace_fragment>
+        }`,
     }));
-    planks.wrapS = planks.wrapT = THREE.RepeatWrapping; planks.repeat.set(7, 7);
-    const flat = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; this.scene.add(m); return m; };
-    const std = (o) => this._keep(new THREE.MeshStandardMaterial(o));
-    flat(new THREE.CircleGeometry(27, 72), std({ map: planks, roughness: 0.75 }), 0);
-    flat(new THREE.RingGeometry(27, 33, 72), std({ color: C.sand, roughness: 0.95 }), -0.04);
-    flat(new THREE.RingGeometry(33, 33.6, 72), std({ color: C.white, roughness: 0.5 }), -0.06);
-    flat(new THREE.PlaneGeometry(900, 900), std({ color: '#1f9fd0', roughness: 0.2 }), -0.35);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), mat);
+    sea.position.y = -3.6; this.scene.add(sea);
+    this.spinners.push((dt, t) => { mat.uniforms.uT.value = t; });
+    const H = new Batch();
+    for (let i = 0; i < 34; i++) {
+      const a = Math.PI * 0.45 + (i / 34) * Math.PI * 1.55, d = 190 + (i % 3) * 14, h = 9 + ((i * 7) % 11);
+      H.add(new THREE.ConeGeometry(24 + (i % 4) * 6, h, 7), i % 2 ? '#8b6f9e' : '#a5809f', Math.sin(a) * d, h / 2 - 4, Math.cos(a) * d, 0, i);
+    }
+    this.scene.add(H.mesh(this._keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }))));
   }
 
   _solid(x, z, r) { this.colliders.push({ x, z, r }); }
   _zone(x, z, r, label, go) { this.zones.push({ x, z, r, label, go }); }
-
-  // a market stall with a counter, striped roof and a painted sign
-  _stall(B, x, z, color, sign) {
-    const ry = Math.atan2(-x, -z);
-    const at = (lx, lz) => [x + Math.cos(ry) * lx + Math.sin(ry) * lz, z - Math.sin(ry) * lx + Math.cos(ry) * lz];
-    let p = at(0, 0.7); B.box(3.2, 1.0, 0.6, color, p[0], 0.5, p[1], ry);
-    p = at(0, 0.75); B.box(3.4, 0.12, 0.85, C.white, p[0], 1.06, p[1], ry);
-    p = at(0, -0.8); B.box(3.2, 2.4, 0.15, C.navy, p[0], 1.2, p[1], ry);
-    for (const [lx, lz] of [[-1.55, 0.9], [1.55, 0.9], [-1.55, -0.8], [1.55, -0.8]]) { p = at(lx, lz); B.cyl(0.07, 0.07, 2.8, C.white, p[0], 1.4, p[1], 8); }
-    stripedRoof(B, 2.5, 1.1, x, 2.75, z, color, C.white);
-    B.cyl(0.04, 0.04, 0.8, C.woodD, x, 4.1, z, 6); B.box(0.6, 0.32, 0.03, C.yellow, x + 0.3, 4.34, z);
-    for (let i = 0; i < 9; i++) { p = at(-1.25 + (i % 5) * 0.62, -0.62); B.ball(0.2, PARTY[i % PARTY.length], p[0], 1.45 + Math.floor(i / 5) * 0.55, p[1]); }
-    if (sign) this._sign(sign, x, 4.9, z, 2.8);
-    this._solid(x, z, 1.9);
-  }
 
   _sign(text, x, y, z, w) {
     const tex = this._keep(canvasTexture(512, 128, (g) => {
@@ -175,139 +135,75 @@ export class Plaza {
     s.position.set(x, y, z); s.scale.set(w, w / 4, 1); this.scene.add(s); this.signs.push(s);
   }
 
+  // what you can bump into and walk up to; the things themselves are in assets/plaza/pier.glb (tools/plaza_model.py)
   _fair() {
-    const B = new Batch();
-    // fountain: the story's water meter
-    B.cyl(3.0, 3.1, 0.5, C.stone, 0, 0.25, 0, 40); B.cyl(2.7, 2.7, 0.52, C.water, 0, 0.27, 0, 40);
-    B.cyl(0.35, 0.45, 1.8, C.stone, 0, 1.2, 0); B.cyl(1.3, 0.5, 0.35, C.stone, 0, 2.1, 0, 28); B.cyl(1.18, 1.18, 0.37, C.water, 0, 2.11, 0, 28);
-    B.cyl(0.13, 0.13, 0.9, C.stone, 0, 2.7, 0, 10); B.ball(0.45, C.water, 0, 3.35, 0); B.add(new THREE.ConeGeometry(0.37, 0.75, 14), C.water, 0, 3.92, 0);
-    this._solid(0, 0, 3.3);
-    this._zone(0, 0, 4.6, T('Fountain', 'La fuente'), { note: T('The fountain fills as you win back the water.', 'La fuente se llena al recuperar el agua.') });
-
-    // lighthouse: the door to the story
-    for (let k = 0; k < 6; k++) B.cyl(1.7 - 0.14 * (k + 1), 1.7 - 0.14 * k, 1.35, k % 2 ? C.red : C.white, 0, 0.68 + k * 1.35, -23, 24);
-    B.cyl(1.35, 1.35, 0.22, C.navy, 0, 8.2, -23, 24); B.cyl(0.7, 0.7, 1.0, '#ffe98a', 0, 8.8, -23, 16); B.add(new THREE.ConeGeometry(1.05, 1.0, 24), C.red, 0, 9.8, -23);
-    B.box(1.1, 1.8, 0.2, C.woodD, 0, 0.9, -21.33);
-    this._solid(0, -23, 1.9);
-    this._sign(T('LIGHTHOUSE', 'FARO'), 0, 11.2, -23, 6);
-    this._zone(0, -20.5, 3.2, T('Lighthouse', 'Faro'), { note: T('The light of the water fair.', 'La luz de la feria del agua.') });
-
-    // fair entrance arch
-    for (const x of [-4.6, 4.6]) { B.cyl(0.28, 0.34, 4.6, C.blue, x, 2.3, -9, 14); B.ball(0.45, C.yellow, x, 4.85, -9); this._solid(x, -9, 0.45); }
-    for (let i = 0; i <= 20; i++) { const a = Math.PI * (i / 20); B.ball(0.3, PARTY[i % PARTY.length], -4.6 * Math.cos(a), 4.6 + Math.sin(a) * 1.5, -9); }
-    this._sign(T('WATER FAIR', 'FERIA DEL AGUA'), 0, 5.2, -8.7, 6);
-
-    // stalls
-    this._stall(B, -12, 3, C.red, T('BLASTERS', 'ARMAS'));
-    this._zone(-12, 3, 3.6, T('Blasters', 'Armas'), { screen: 'loadout' });
-    this._stall(B, 12, 3, C.teal, T('LOCKER', 'VESTIDOR'));
-    this._zone(12, 3, 3.6, T('Locker', 'Vestidor'), { screen: 'locker' });
-    this._stall(B, -8, -16.5, C.yellow, T('LEMONADE', 'LIMONADA'));
-    this._stall(B, 18, 12, C.pink, T('ICE CREAM', 'HELADOS'));
-
-    // shooting gallery
-    for (let i = 0; i < 4; i++) {
-      const x = 7.6 + i * 1.7, z = 11.4 - i * 0.2;
-      B.cyl(0.07, 0.07, 1.3, C.woodD, x, 0.65, z, 8);
-      [[0.62, C.red], [0.42, C.white], [0.2, C.red]].forEach(([r, c], k) => B.add(new THREE.CylinderGeometry(r, r, 0.08 + k * 0.03, 24), c, x, 1.75, z, Math.PI / 2));
-      this._solid(x, z, 0.5);
-    }
+    this._solid(0, 0, 3.4);
+    this._zone(0, 0, 4.8, T('Fountain', 'La fuente'), { note: T('The fountain fills as you win back the water.', 'La fuente se llena al recuperar el agua.') });
+    this._solid(0, -23, 2.4);
+    this._sign(T('LIGHTHOUSE', 'FARO'), 0, 11.8, -23, 6);
+    this._zone(0, -20, 3.4, T('Lighthouse', 'Faro'), { note: T('The light of the water fair.', 'La luz de la feria del agua.') });
+    for (const x of [-4.6, 4.6]) this._solid(x, -9, 0.6);
+    this._sign(T('WATER FAIR', 'FERIA DEL AGUA'), 0, 6.75, -8.5, 5.6);
+    for (const [x, z] of [[-12, 3], [12, 3], [-8, -16.5], [18, 12]]) this._solid(x, z, 1.9);
+    this._sign(T('BLASTERS', 'ARMAS'), -12, 4.7, 3, 2.8); this._zone(-12, 3, 3.6, T('Blasters', 'Armas'), { screen: 'loadout' });
+    this._sign(T('LOCKER', 'VESTIDOR'), 12, 4.7, 3, 2.8); this._zone(12, 3, 3.6, T('Locker', 'Vestidor'), { screen: 'locker' });
+    this._sign(T('LEMONADE', 'LIMONADA'), -8, 4.7, -16.5, 2.8);
+    this._sign(T('ICE CREAM', 'HELADOS'), 18, 4.7, 12, 2.8);
+    for (let i = 0; i < 4; i++) this._solid(7.6 + i * 1.7, 11.4 - i * 0.2, 0.5);
     this._sign(T('PRACTICE', 'PRÁCTICA'), 10.1, 3.4, 11, 3.2);
     this._zone(10.1, 13.4, 3.4, T('Practice', 'Práctica'), { practice: true });
-
-    // the way into the battles
-    for (const x of [-13.4, -8.6]) { B.cyl(0.34, 0.4, 4.8, C.purple, x, 2.4, 14, 14); this._solid(x, 14, 0.5); }
-    B.box(5.6, 0.6, 0.6, C.yellow, -11, 5.0, 14);
-    B.cyl(2.2, 2.2, 0.06, C.water, -11, 0.035, 14, 32);
-    this._sign(T('PLAY', 'JUGAR'), -11, 6.1, 14, 3);
+    for (const x of [-13.4, -8.6]) this._solid(x, 14, 0.5);
+    this._sign(T('PLAY', 'JUGAR'), -11, 6.3, 14, 3);
     this._zone(-11, 14, 2.8, T('Play', 'Jugar'), { screen: 'mode' });
-
-    // circus tents, palms and the string-light poles
-    for (const [x, z, a, r] of [[-22, 9, C.purple, 3], [21, -15, C.red, 3.4], [-6, -20, C.blue, 2.4], [8, -20, C.pink, 2.6]]) {
-      B.cyl(r * 0.92, r * 0.92, 2.2, C.white, x, 1.1, z, 18);
-      for (let i = 0; i < 9; i++) { const t = (i / 9) * TAU; B.box(0.45, 2.22, 0.1, a, x + Math.sin(t) * r * 0.91, 1.1, z + Math.cos(t) * r * 0.91, t); }
-      stripedRoof(B, r * 1.15, r * 0.8, x, 2.2, z, a, C.white);
-      this._solid(x, z, r);
-    }
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TAU + 0.2, x = Math.sin(a) * 29.5, z = Math.cos(a) * 29.5, lean = i % 2 ? 0.12 : -0.12;
-      for (let k = 0; k < 8; k++) B.cyl(0.2 - k * 0.012, 0.23 - k * 0.012, 0.6, k % 2 ? '#8d6238' : '#7a532f', x + lean * k * k * 0.1, 0.3 + k * 0.56, z, 8);
-      const tx = x + lean * 4.9;
-      for (let k = 0; k < 8; k++) B.add(new THREE.ConeGeometry(0.42, 2.9, 4), k % 2 ? '#2f9a4a' : '#3fb35a', tx + Math.sin((k / 8) * TAU) * 1.25, 4.55, z + Math.cos((k / 8) * TAU) * 1.25, Math.cos((k / 8) * TAU) * 1.75, 0, -Math.sin((k / 8) * TAU) * 1.75);
-    }
-    for (const [x, z] of [[-7, -6], [7, -6], [-7, 8], [7, 8]]) { B.cyl(0.09, 0.11, 5.8, C.woodD, x, 2.9, z, 8); B.ball(0.18, C.yellow, x, 5.85, z); this._solid(x, z, 0.25); }
-    // benches by the fountain
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + i * Math.PI / 2, x = Math.sin(a) * 5.4, z = Math.cos(a) * 5.4;
-      B.box(1.8, 0.12, 0.5, C.woodD, x, 0.5, z, a); B.box(1.8, 0.5, 0.1, C.woodD, x + Math.sin(a) * 0.3, 0.85, z + Math.cos(a) * 0.3, a);
-      for (const s of [-0.7, 0.7]) B.box(0.12, 0.5, 0.4, C.navy, x + Math.cos(a) * s, 0.25, z - Math.sin(a) * s, a);
-      this._solid(x, z, 0.95);
-    }
-    this._carousel(B, 14.5, -8);
-    this._wheel(B, -15, -13);
-    this._deck(B);
-    this._horizon(B);
-    this.scene.add(B.mesh(this.mat));
+    // shops along the sides, the open carousel house, poles, benches and planters
+    for (const [x, z, r] of [[-23.5, 6, 2.6], [-23.5, 10, 2.6], [-23.5, -4.2, 2.6], [-23.5, 0.2, 2.6], [23.5, 4, 2.6], [23.5, 8, 2.6], [21.5, -19.5, 3], [-6.5, -25, 3], [14.5, -8, 5.5]]) this._solid(x, z, r);
+    for (const [x, z] of [[-7, -6], [7, -6], [-7, 8], [7, 8]]) this._solid(x, z, 0.25);
+    for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; this._solid(Math.sin(a) * 5.4, Math.cos(a) * 5.4, 0.95); }
+    for (const [x, z] of [[-20, 17], [20, 20], [-4.6, 19], [4.6, 19], [-19, -24], [10, -24], [-17, 4], [17, 3], [-6.2, -9.6], [6.2, -9.6], [-14.5, 9]]) this._solid(x, z, 0.7);
+    for (const [x, z, r] of [[-3.6, 9, 0.32], [6.2, 9.4, 0.26], [-9, -1.5, 0.3], [8.4, -5, 0.34]]) this._solid(x, z, r);
+    for (const d of [-3, 0, 3]) { const f = Math.atan2(15, 13); this._solid(-15 + Math.cos(f) * d, -13 - Math.sin(f) * d, 1.8); }
+    this._sign(T('CAROUSEL', 'CARRUSEL'), 14.5, 10.4, -8, 3.6);
 
     // falling water around the fountain
     const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 6, 4), this._keep(new THREE.MeshBasicMaterial({ color: '#d6f4ff' })), 144);
     this.scene.add(drops); this.drops = drops;
+    this._pier();
   }
 
-  _carousel(B, x, z) {
-    B.cyl(4.2, 4.4, 0.4, C.navy, x, 0.2, z, 36); B.cyl(4.0, 4.0, 0.42, C.yellow, x, 0.22, z, 36);
-    this._solid(x, z, 4.5);
-    const R = new Batch();
-    R.cyl(0.55, 0.55, 3.8, C.white, 0, 2.3, 0, 16);
-    for (let i = 0; i < 6; i++) R.ball(0.14, C.yellow, Math.sin((i / 6) * TAU) * 0.57, 2.3, Math.cos((i / 6) * TAU) * 0.57);
-    stripedRoof(R, 4.6, 1.8, 0, 4.0, 0, C.red, C.white, 20);
-    R.cyl(0.05, 0.05, 0.9, C.woodD, 0, 6.2, 0, 6); R.box(0.8, 0.4, 0.03, C.blue, 0.4, 6.45, 0);
-    const spin = new THREE.Group(); spin.position.set(x, 0, z); this.scene.add(spin);
-    spin.add(R.mesh(this.mat));
+  async _pier() {
+    let gltf;
+    try { gltf = await new GLTFLoader().loadAsync('assets/plaza/pier.glb'); } catch (e) { console.error('[plaza] pier', e); return; }
+    const part = {};
+    gltf.scene.traverse((o) => { if (o.isMesh) part[o.name] = o; });
+    if (this.dead) { for (const m of Object.values(part)) m.geometry.dispose(); return; }
+    const solid = this._keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const glow = this._keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }));
+    for (const [name, m] of Object.entries(part)) { m.material.dispose(); m.material = /glow/.test(name) ? glow : solid; m.position.set(0, 0, 0); }
+    this.scene.add(part.static, part.glow);
+
+    const spin = new THREE.Group(); spin.position.set(14.5, 0, -8); spin.add(part.spin); this.scene.add(spin);
     const rides = [];
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU, col = PARTY[i], D = new Batch();
-      // a rubber duck to ride
-      D.cyl(0.035, 0.035, 3.4, C.yellow, 0, 2.3, 0, 8);
-      D.ball(0.55, col, 0, 1.2, 0); D.ball(0.36, col, 0.42, 1.75, 0); D.add(new THREE.ConeGeometry(0.15, 0.36, 8), '#ff9a2e', 0.85, 1.7, 0, 0, 0, -Math.PI / 2);
-      D.ball(0.06, C.navy, 0.66, 1.86, 0.22); D.ball(0.06, C.navy, 0.66, 1.86, -0.22); D.add(new THREE.ConeGeometry(0.3, 0.5, 8), col, -0.55, 1.45, 0, 0, 0, 0.9);
-      const m = D.mesh(this.mat); m.position.set(Math.sin(a) * 3, 0, Math.cos(a) * 3); m.rotation.y = a; spin.add(m); rides.push(m);
+      const a = (i / 6) * TAU, m = i ? part.ride.clone() : part.ride;
+      m.position.set(Math.sin(a) * 3, 0, Math.cos(a) * 3); m.rotation.y = a; spin.add(m); rides.push(m);
     }
-    this.spinners.push((dt, t) => { spin.rotation.y += dt * 0.45; rides.forEach((m, i) => { m.position.y = Math.sin(t * 2.2 + i * 1.7) * 0.22; }); });
-    this._sign(T('CAROUSEL', 'CARRUSEL'), x, 7.4, z, 3.4);
-  }
-
-  _wheel(B, x, z) {
-    const cy = 8.2, rad = 6.4, face = Math.atan2(-x, -z);
-    const root = new THREE.Group(); root.position.set(x, 0, z); root.rotation.y = face; this.scene.add(root);
-    const legs = new Batch();
-    for (const s of [-1.1, 1.1]) for (const d of [-1, 1]) legs.add(new THREE.CylinderGeometry(0.16, 0.22, 8.9, 10), C.white, d * 1.75, cy / 2, s, 0, 0, d * 0.4);
-    legs.add(new THREE.CylinderGeometry(0.35, 0.35, 2.6, 16), C.navy, 0, cy, 0, Math.PI / 2);
-    legs.box(8.6, 0.3, 3.4, C.purple, 0, 0.15, 0);
-    root.add(legs.mesh(this.mat));
-    const W = new Batch();
-    for (const s of [-0.75, 0.75]) {
-      W.add(new THREE.TorusGeometry(rad, 0.13, 8, 64), C.red, 0, 0, s); W.add(new THREE.TorusGeometry(rad * 0.62, 0.07, 6, 48), C.yellow, 0, 0, s);
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; W.add(new THREE.BoxGeometry(0.09, rad, 0.09), C.white, -Math.sin(a) * rad / 2, Math.cos(a) * rad / 2, s, 0, 0, a); }
-    }
-    for (let i = 0; i < 36; i++) { const a = (i / 36) * TAU; W.ball(0.14, i % 2 ? '#fff6a8' : C.white, Math.cos(a) * rad, Math.sin(a) * rad, 0.9); }
-    const wheel = W.mesh(this.mat); wheel.position.y = cy; root.add(wheel);
+    const cy = 8.8, rad = 6.6;
+    const root = new THREE.Group(); root.position.set(-15, 0, -13); root.rotation.y = Math.atan2(15, 13); this.scene.add(root);
+    const wheel = new THREE.Group(); wheel.position.y = cy; wheel.add(part.wheel, part.wheelglow); root.add(wheel);
     const cars = [];
-    for (let i = 0; i < 12; i++) {
-      const col = PARTY[i % PARTY.length], D = new Batch();
-      D.cyl(0.05, 0.05, 1.25, C.navy, 0, -0.6, 0, 6); D.cyl(0.7, 0.55, 0.7, col, 0, -1.45, 0, 14); D.add(new THREE.ConeGeometry(0.82, 0.42, 14), C.white, 0, -0.55, 0);
-      const m = D.mesh(this.mat); root.add(m); cars.push(m);
-    }
+    for (let i = 0; i < 12; i++) { const m = i ? part.car.clone() : part.car; root.add(m); cars.push(m); }
     const place = () => cars.forEach((m, i) => { const a = wheel.rotation.z + (i / 12) * TAU; m.position.set(Math.cos(a) * rad, cy + Math.sin(a) * rad, 0); });
     place();
-    this.spinners.push((dt) => { wheel.rotation.z += dt * 0.14; place(); });
-    for (const d of [-3, 0, 3]) this._solid(x + Math.cos(face) * d, z - Math.sin(face) * d, 1.8);
-    B.cyl(1.0, 1.0, 0.04, C.water, x + Math.sin(face) * 3.6, 0.03, z + Math.cos(face) * 3.6, 24);
+    this.spinners.push((dt, t) => {
+      spin.rotation.y += dt * 0.45;
+      rides.forEach((m, i) => { m.position.y = Math.sin(t * 2.2 + i * 1.7) * 0.22; });
+      wheel.rotation.z += dt * 0.14; place();
+    });
   }
 
   // strings of fair bulbs between the poles, the arch and the stalls
   _lights() {
-    const runs = [[[-7, 5.7, -6], [7, 5.7, -6]], [[-7, 5.7, -6], [-7, 5.7, 8]], [[7, 5.7, -6], [7, 5.7, 8]], [[-7, 5.7, 8], [7, 5.7, 8]],
+    const runs = [[[-7, 5.7, -6], [-7, 5.7, 8]], [[7, 5.7, -6], [7, 5.7, 8]], [[-7, 5.7, 8], [7, 5.7, 8]],
       [[-7, 5.7, 8], [-18, 4.6, 8]], [[7, 5.7, 8], [18, 4.6, 8]], [[-7, 5.7, -6], [-4.6, 5.4, -9]], [[7, 5.7, -6], [4.6, 5.4, -9]]];
     const pts = [];
     for (const [a, b] of runs) {
@@ -330,7 +226,7 @@ export class Plaza {
     // chasing lights round the carousel roof
     const n = 30, im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), this._keep(new THREE.MeshBasicMaterial({ toneMapped: false })), n);
     const on = new THREE.Color('#fff6b0'), off = new THREE.Color('#b9752a');
-    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; im.setMatrixAt(i, _m.makeTranslation(14.5 + Math.sin(a) * 4.62, 3.92, -8 + Math.cos(a) * 4.62)); im.setColorAt(i, off); }
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU; im.setMatrixAt(i, _m.makeTranslation(14.5 + Math.sin(a) * 6.22, 4.74, -8 + Math.cos(a) * 6.22)); im.setColorAt(i, off); }
     this.scene.add(im);
     let step = -1;
     this.spinners.push((dt, t) => {
@@ -386,8 +282,8 @@ export class Plaza {
       const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz), min = k.r + 0.4;
       if (d < min && d > 1e-4) { p.x = k.x + (dx / d) * min; p.z = k.z + (dz / d) * min; }
     }
-    const r = Math.hypot(p.x, p.z);
-    if (r > R_WALK) { p.x *= R_WALK / r; p.z *= R_WALK / r; }
+    p.x = clamp(p.x, -26.2, 26.2);
+    p.z = clamp(p.z, -28.2, 24.4);
   }
 
   _step(p, dt, vx, vz) {
@@ -549,6 +445,7 @@ html.wr-in-plaza .iw-cursor{display:none!important}
   }
 
   dispose() {
+    this.dead = true;
     this._unbind?.();
     this.el.root.remove();
     document.documentElement.classList.remove('wr-in-plaza');

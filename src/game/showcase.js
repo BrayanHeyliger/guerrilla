@@ -34,6 +34,7 @@ import { getWeaponDef } from './character-weapons.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { GUN_SKINS } from './character-style.js';
 import { Beach, sceneFrame } from './beach.js';
+import { createMenuWater } from '../fx/menuWater.js';
 
 // ================================================================================================ helpers
 const TAU = Math.PI * 2;
@@ -1153,9 +1154,13 @@ export class Showcase {
     for (const m of parts) m.visible = false;   // the old drum: the loadout now stands on the barrel
     const stands = { loadout: woodStand(PED.R), home: woodStand(PED.R), locker: sandCastle(PED.R) };
     group.add(...stands.loadout, ...stands.home, ...stands.locker);
+    const water = createMenuWater();
+    water.group.position.y = PED.ink;
+    water.group.visible = false;
+    group.add(water.group);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts, stands };
+    return { group, parts, stands, water };
   }
 
   _buildResultsStage() {
@@ -1279,6 +1284,7 @@ export class Showcase {
   _showStands() {
     const mode = this._lastMode, beach = !!this.beach?.ready(mode);
     if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && (mode === 'locker' || mode === 'home'));   // those pictures paint their own stand
+    if (this.stageL?.water) this.stageL.water.group.visible = mode === 'home';
     if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
@@ -1418,6 +1424,7 @@ export class Showcase {
     // pedestal rises in
     const stageY = -0.95 * (1 - backOut(t / 0.6, 1.25));
     st.group.position.y = stageY;
+    if (st.water?.group.visible) st.water.update(this.t);
     const deckY = stageY + PED.ink;
     // turntable: user drag + momentum; otherwise a slow sway that drifts home
     const rx = PEDESTAL.has(this.mode) && G.input?.padAxis ? G.input.padAxis(2) : 0;
@@ -1571,7 +1578,7 @@ export class Showcase {
 
     // idle life: a few ink bubbles drifting up off the pedestal, glints around the kid
     if (t > 1.2) {
-      this.emit.bubble += dt * 0.85;
+      this.emit.bubble += this.mode === 'home' ? 0 : dt * 0.85;
       while (this.emit.bubble >= 1) {
         this.emit.bubble -= 1;
         const ang = rnd() * TAU, rr = 0.36 + rnd() * 0.34;
