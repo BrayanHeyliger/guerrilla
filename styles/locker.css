@@ -53,3 +53,10 @@
 .iw-locker .iw-ltile--head.is-locked .wr-price { top: auto; bottom: 2px; }
 .iw-locker .iw-ltile--head.is-locked .iw-ltile__name { visibility: hidden; }
 .iw-locker .iw-ltile--head.has-pic .iw-ltile__art canvas { transform: translateY(6%); }
+
+/* tall screens (iPad): the panel fills the height, so more items show at once */
+@media (min-width: 900px) and (min-height: 650px) and (orientation: landscape) {
+  .iw-ui .iw-screen.iw-locker .iw-locker__body { top: 110px; bottom: 28px; height: auto; max-height: none; }
+  .iw-ui .iw-screen.iw-locker .iw-lpanel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .iw-ui .iw-screen.iw-locker .iw-lgrids { flex: 1 1 0; height: auto; min-height: 0; max-height: none; }
+}
