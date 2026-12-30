@@ -160,6 +160,11 @@ class Game {
     this._died = null;
     if (this.touchMode) {
       try { this._died = localStorage.getItem('wr.run'); localStorage.removeItem('wr.run'); } catch (e) { /* private mode */ }
+      // build 20 lowered the picture after a crash, and any later settings change stored that: undo it once
+      if ('noHd' in this.settings) {
+        if (this.settings.noHd && !this.lite) { this.settings.quality = DEFAULT_SETTINGS.quality; this.settings.shadows = true; }
+        delete this.settings.noHd; saveJSON('inkwave.settings', this.settings);
+      }
       // closing the app from the background is not a crash. Our own reload after a lost 3D context also "hides" the
       // page on its way out: keep the mark then, so the next start says what happened.
       document.addEventListener('visibilitychange', () => {
@@ -461,8 +466,10 @@ class Game {
     this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
     if (this._died) {
       const [id, secs, gpu] = this._died.split('|'), name = MAPS.find((x) => x.id === id)?.name || id;
-      const when = secs ? ` a los ${secs} s` : ' al cargar';
-      this.menus?.toast(`El juego se cerró en ${name}${when}${gpu ? ' (gráficos)' : ''}.`, { ms: 12000 });
+      const es = /^es/i.test(navigator.language || '');
+      const when = secs ? (es ? ` a los ${secs} s` : ` after ${secs} s`) : (es ? ' al cargar' : ' while loading');
+      const what = gpu ? (es ? ' (gráficos)' : ' (graphics)') : '';
+      this.menus?.toast(`${es ? 'El juego se cerró en' : 'The game closed on'} ${name}${when}${what}.`, { ms: 12000 });
     }
     // the online hub / lobby set loads in the background once the menus are idle (no arena flash on the first visit)
     if (!params.has('autostart') && !isTouchDevice()) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);

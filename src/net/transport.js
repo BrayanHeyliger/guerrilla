@@ -6,7 +6,8 @@ export const PROTO = 1;
 
 // Where the relay lives: ?relay=… wins; a page served from this machine or the LAN talks to a local `wrangler dev`
 // relay on :8787; the public site talks to the deployed Worker.
-export const PROD_RELAY = 'wss://inkwave-net.inkwave.workers.dev';
+// no public relay is deployed for this game yet: the public site reports that it cannot connect
+export const PROD_RELAY = '';
 export function relayURL() {
   const q = new URLSearchParams(location.search).get('relay');
   if (q) return q.replace(/\/$/, '');
@@ -41,6 +42,7 @@ export class Transport {
     return new Promise((resolve, reject) => {
       let settled = false;
       const done = (fn, v) => { if (!settled) { settled = true; clearTimeout(timer); fn(v); } };
+      if (!relayURL()) { reject(new Error('Could not connect')); return; }
       const url = `${relayURL()}/room/${encodeURIComponent(code)}?name=${encodeURIComponent(name)}&v=${PROTO}${create ? '&create=1' : ''}`;
       let ws;
       try { ws = new WebSocket(url); } catch { reject(new Error('Could not connect')); return; }
