@@ -90,3 +90,5 @@
 .hm-me__who > span { font-size: max(12px, calc(17 * var(--s))); }
 .hm-me__bar { height: max(5px, calc(8 * var(--s))); }
 .iw-main.hm .hm-me__coins { min-height: max(44px, calc(58 * var(--s))); padding: 0 max(12px, calc(20 * var(--s))); font-size: max(17px, calc(28 * var(--s))); }
+/* iPad: La Plaza sits at the bottom left of the beach, beside the stand, so it never covers your surfer's feet */
+@media (min-width: 900px) and (min-height: 700px) and (max-aspect-ratio: 8/5) { .iw-main.hm .hm-plaza { right: auto; left: 47vw; bottom: max(8px, calc(28 * var(--y))); } }

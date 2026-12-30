@@ -11,6 +11,8 @@ const GUN = '<svg viewBox="0 0 64 64"><path fill="currentColor" d="M6 24h34v-6h1
 export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
   Menus.prototype._scr_main = function () {
     const app = isAppLayout();
+    // an iPad gets the same places as the iPhone (Online, Ranking, and the privacy policy Apple wants inside the app)
+    const full = app || (document.documentElement.classList.contains('is-touchui') && innerWidth > innerHeight);
     const prof = this._profile();
     const lo = this._loadout();
     const W = this._weapons()[lo.weapon];
@@ -32,15 +34,15 @@ export function installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon }) {
 
     const play = btn('play', 'hm-play', 'mode', h('i', { class: 'hm-play__tri' }),
       h('span', null, h('b', null, T('PLAY', 'JUGAR')), h('small', null, T('Soak War · Zone · Tide · Boss', 'Guerra de agua · Zona · Marea · Jefe final'))));
-    const tiles = h('div', { class: 'hm-tiles' + (app ? '' : ' is-five') },
+    const tiles = h('div', { class: 'hm-tiles' + (full ? '' : ' is-five') },
       tile('loadout', T('Loadout', 'Armas'), GUN, 'loadout', 'sky'),
       tile('locker', T('Locker', 'Vestidor'), GLYPHS.hanger, 'locker', 'coral'),
-      app ? tile('rooms', T('Online', 'Online'), GLYPHS.users, 'rooms', 'sky') : null,
-      app ? tile('ranking', 'Ranking', GLYPHS.crown, 'ranking', 'gold') : null,
+      full ? tile('rooms', T('Online', 'Online'), GLYPHS.users, 'rooms', 'sky') : null,
+      full ? tile('ranking', 'Ranking', GLYPHS.crown, 'ranking', 'gold') : null,
       guideTile(),
       tile('settings', T('Settings', 'Ajustes'), GLYPHS.gear, 'settings', 'sky'),
       tile('credits', T('Credits', 'Créditos'), GLYPHS.star, 'credits', 'sky'),
-      app ? tile('privacy', T('Privacy', 'Privacidad'), GLYPHS.check, 'privacy', 'sky') : null);
+      full ? tile('privacy', T('Privacy', 'Privacidad'), GLYPHS.check, 'privacy', 'sky') : null);
     const panel = h('nav', { class: 'hm-panel' },
       h('i', { class: 'hm-panel__rings' }), h('i', { class: 'hm-panel__wave' }),
       h('img', { class: 'hm-logo', src: LOGO_URL, alt: 'Water Rumble', draggable: 'false' }), play, tiles);
