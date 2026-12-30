@@ -6,6 +6,7 @@ installSpanish();   // Spanish phones: every UI text, including the loading scre
 import { initEvents } from './game/events.js';
 import { recordScore } from './ui/app.js';
 import { initShop, initSurfers, earn, owns, buy } from './game/shop.js';
+import { record as recordMission } from './game/missions.js';
 import { resolveStyle, NO_HOOD, AFRO } from './game/character-style.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
@@ -867,7 +868,7 @@ class Game {
       if (!this.match || this.match.attract) return;
       if (actor.isLocal) {
         this.hud?.hideSplatted(); this.rig.follow(actor, true); this.rig.yaw = actor.yaw; this.rig.pitch = -0.12;
-        // a Super Jump planned on the TAB map while splatted launches now (normal charge + flight)
+        // a Wave Jump planned on the TAB map while splatted launches now (normal charge + flight)
         this.match.controller?.launchQueuedJump?.();
       }
     });
@@ -1330,6 +1331,7 @@ class Game {
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
     this.menus?.toast(`+${earn(p, won)} coins`);
+    recordMission(p, { won, splats: local.stats.splats, turf, mode: 'boss' });
     saveJSON('inkwave.profile', p);
     const data = {
       mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1386,6 +1388,7 @@ class Game {
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     recordScore(p, gained).catch(() => {});
     this.menus?.toast(`+${earn(p, won)} coins`);
+    recordMission(p, { won, splats: local.stats.splats, turf, mode: m.mode });
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
@@ -1513,7 +1516,7 @@ class Game {
     if (!m || !m.paused) this.fxHooks?.update?.(dt);
     if (m && !m.paused && !m.attract) this._ageDeathMarks(dt);
     this.screenfx?.update?.(dt, this);
-    // the TAB map (also while splatted, planning a Super Jump): lift the splatted desaturation + ink flood off the stage
+    // the TAB map (also while splatted, planning a Wave Jump): lift the splatted desaturation + ink flood off the stage
     // so the ink and the pins read
     // (fully gone well before the map is fully open: the flood's drips draw at any alpha above zero)
     const fxU = this.screenfx?.U, mk = this.rig.mapK || 0;
@@ -1865,7 +1868,7 @@ class Game {
       markers,
       cheers,
       deaths,
-      // a Super Jump planned on the TAB map while splatted ({ kind, target, name } | null): shown on the splat screen
+      // a Wave Jump planned on the TAB map while splatted ({ kind, target, name } | null): shown on the splat screen
       jumpQueue: !a.alive ? m.controller?.jumpQueue || null : null,
       prompt,
       fps: this.settings.showFps && this.fps ? this.fps : undefined,   // 0 while the page is hidden: show nothing rather than a stale or zero reading

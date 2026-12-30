@@ -19,7 +19,7 @@
 //   victim's ink where anyone was soaked: world view + minimap; frame.deaths = main.js's pooled records) ·
 //   ally tags with weapon icons · minimap frame with super-jump beacons (1-4 keys, virtual cursor, click to jump) ·
 //   intro team lineup · banners · final countdown · splatted card (what did it: main weapon / sub / special / the sea,
-//   splatCause; + the Super Jump planned for the respawn, frame.jumpQueue; hud.jumpNote(text) for a cancelled one) ·
+//   splatCause; + the Wave Jump planned for the respawn, frame.jumpQueue; hud.jumpNote(text) for a cancelled one) ·
 //   judge reveal · feed · sub badge on the special orb (frame.subKind / subCost / ink) · "Can't use" callout (sub:cantuse).
 //
 // Conventions for frame fields the contract leaves open:
@@ -66,7 +66,7 @@ const ZONE_NEUTRAL = '#dcd7e6';
 // any ink or deck. Shared with the TAB map diorama.
 const DM_HEAD = 'M32 5 C36 15 52 27 52 38 C52 48 43 54 32 54 C21 54 12 48 12 38 C12 27 28 15 32 5 Z';
 export const DEATH_MARK_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true"><path d="${DM_HEAD}" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/><path d="${DM_HEAD}" fill="currentColor" stroke="${K}" stroke-width="4.6" stroke-linejoin="round"/><path d="M20 30 Q23 23 29 17" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3.4" stroke-linecap="round"/><path d="M21.3 34.5 L28.3 41.5 M28.3 34.5 L21.3 41.5 M35.7 34.5 L42.7 41.5 M42.7 34.5 L35.7 41.5" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/></svg>`;
-// Super Jump glyph (splat-screen plan chip): an arc onto a landing ring
+// Wave Jump glyph (splat-screen plan chip): an arc onto a landing ring
 const SJ_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="${K}" stroke-width="7"/><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // splat-screen cause for the sea (fell / knocked off the stage): a curling wave over a swell line
 const SEA_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 45 C12 45 13 32 22 24 C31 16 46 16 52 27 C45 23 37 26 36 33 C35 40 42 44 48 42 C53 40.5 56 43 59 45 L59 51 L5 51 Z" fill="currentColor" stroke="${K}" stroke-width="4.2" stroke-linejoin="round"/><path d="M24 30 Q28 24 35 22.5" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="${K}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="16" r="4.2" fill="currentColor" stroke="${K}" stroke-width="3"/><circle cx="45" cy="9" r="2.8" fill="currentColor" stroke="${K}" stroke-width="2.6"/></svg>`;
@@ -263,7 +263,7 @@ export class HUD {
         h('span', { class: 'iw-bcn__pulse' }),
         h('span', { class: 'iw-bcn__disc' }, h('span', { class: 'iw-bcn__icon', html: i === 3 ? SPAWN_ICON : i > 3 ? SUB_ICONS.beacon || '' : '' })),
         h('span', { class: 'iw-bcn__key' }, slotKey(i)),
-        h('span', { class: 'iw-bcn__label' }, h('small', null, 'SUPER JUMP'), h('b', null, i === 3 ? 'Base' : '')));
+        h('span', { class: 'iw-bcn__label' }, h('small', null, 'WAVE JUMP'), h('b', null, i === 3 ? 'Base' : '')));
       b.addEventListener('pointerenter', () => { if (this._map.open) this._map.hover = i; });
       b.addEventListener('pointerleave', () => { if (this._map.hover === i) this._map.hover = -1; });
       b.addEventListener('click', (e) => { e.stopPropagation(); this._jumpTo(i); });
@@ -283,7 +283,7 @@ export class HUD {
       return row;
     });
     this.mapLegend = h('div', { class: 'iw-map__legend' },
-      h('div', { class: 'iw-lg__title iw-display' }, 'SUPER JUMP'),
+      h('div', { class: 'iw-lg__title iw-display' }, 'WAVE JUMP'),
       h('div', { class: 'iw-lg__sub' }, 'Pick a landing spot'),
       h('div', { class: 'iw-lg__rows' }, this.legendRows),
       h('div', { class: 'iw-lg__foot', html: richText('Press [1] – [4] or click · release [TAB] to cancel') }));
@@ -294,7 +294,7 @@ export class HUD {
     this.markers = Array.from({ length: 8 }, () => h('div', { class: 'iw-mk' }, h('span', { class: 'iw-mk__tag' }, h('i', { class: 'iw-mk__w' }), h('b')), h('i', { class: 'iw-mk__arrow' })));
     this.markerLayer = h('div', { class: 'iw-mks' }, this.markers);
     // "Yeah!" cheers: speech bubbles over whoever signalled
-    this.cheerEls = Array.from({ length: 8 }, () => h('div', { class: 'iw-cheer' }, 'YEAH!'));
+    this.cheerEls = Array.from({ length: 8 }, () => h('div', { class: 'iw-cheer' }, 'GO!'));
     this.cheerLayer = h('div', { class: 'iw-cheers' }, this.cheerEls);
     // death markers in the world view: a fixed pool, one per record of frame.deaths
     this.dms = Array.from({ length: 12 }, () => {
@@ -497,7 +497,7 @@ export class HUD {
           by ? h('div', { class: 'iw-spl__name iw-display' }, String(by)) : null,
           why && why.name ? h('div', { class: `iw-spl__wn iw-spl__wn--${why.kind}` }, why.tag ? h('i', { class: 'iw-spl__wk' }, why.tag) : null, why.name) : null),
         ring),
-      (hint = h('div', { class: 'iw-spl__hint', html: richText('Hold [TAB] to plan a Super Jump') })));
+      (hint = h('div', { class: 'iw-spl__hint', html: richText('Hold [TAB] to plan a Wave Jump') })));
     colorVars(el, 'by', toHex(byColor, '#2f5bff'));
     this.splatLayer.appendChild(el);
     const st = { el, tint, hint, qkey: '', end: this._fxTime + Math.max(0, respawn), num, last: Math.ceil(respawn) };
@@ -890,9 +890,9 @@ export class HUD {
   }
   _teamHex(t) { return toHex(G.teamHex?.[t], t ? (this._L.cb || '#2f5bff') : (this._L.ca || '#ff8a14')); }
 
-  // ---------------------------------------------------------------- Super Jump planned while splatted
-  // The splat screen's line under the card: "Hold TAB to plan a Super Jump" until a target is picked on the TAB map,
-  // then "SUPER JUMP → Name — on respawn" (frame.jumpQueue = the player controller's plan, main.js).
+  // ---------------------------------------------------------------- Wave Jump planned while splatted
+  // The splat screen's line under the card: "Hold TAB to plan a Wave Jump" until a target is picked on the TAB map,
+  // then "WAVE JUMP → Name — on respawn" (frame.jumpQueue = the player controller's plan, main.js).
   _updSplatJump(q) {
     const st = this._splatted;
     if (!st || !st.hint) return;
@@ -902,18 +902,18 @@ export class HUD {
     st.qkey = key;
     const hint = st.hint;
     hint.classList.toggle('is-queued', !!q);
-    if (!q) { hint.innerHTML = richText('Hold [TAB] to plan a Super Jump'); return; }
+    if (!q) { hint.innerHTML = richText('Hold [TAB] to plan a Wave Jump'); return; }
     hint.textContent = '';
     hint.append(
       h('i', { class: 'iw-spl__sj', html: SJ_ICON }),
-      h('b', { class: 'iw-spl__sjk' }, 'SUPER JUMP'),
+      h('b', { class: 'iw-spl__sjk' }, 'WAVE JUMP'),
       h('span', { class: 'iw-spl__sja' }, '\u2192'),
       h('strong', { class: 'iw-spl__sjn iw-display' }, q.name),
       h('em', { class: 'iw-spl__sjw' }, '\u2014 on respawn'));
     hint.animate([{ scale: had ? '1.08' : '1.2' }, { scale: '1' }], BUMP);
   }
 
-  /** A short note over the lower screen — e.g. a Super Jump planned while splatted that had to be called off. */
+  /** A short note over the lower screen — e.g. a Wave Jump planned while splatted that had to be called off. */
   jumpNote(text) {
     const el = this.jnote;
     el.textContent = '';
@@ -1713,7 +1713,7 @@ export class HUD {
     if (strike !== L.mapStrike) {
       L.mapStrike = strike;
       this.map.classList.toggle('is-strike', strike);
-      this.mapLegend.querySelector('.iw-lg__title').textContent = strike ? 'VORTEX STRIKE' : 'SUPER JUMP';
+      this.mapLegend.querySelector('.iw-lg__title').textContent = strike ? 'VORTEX STRIKE' : 'WAVE JUMP';
       this.mapLegend.querySelector('.iw-lg__sub').textContent = strike ? 'Move the mouse to aim · click to launch' : 'Pick a landing spot';
     }
     // the big map only opens during live play (the controller's TAB state can stay latched through time's up)

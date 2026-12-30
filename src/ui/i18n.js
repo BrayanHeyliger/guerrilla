@@ -235,7 +235,11 @@ DUSK|Atardecer
 Bright sun, crisp shadows.|Sol fuerte y sombras marcadas.
 Low sun, long shadows, harbour lights.|Sol bajo, sombras largas y luces del puerto.
 Chill|Fácil
-Fresh|Normal
+Normal|Normal
+SPLASH!|¡AL AGUA!
+SEE YOU IN THE WAVES!|¡NOS VEMOS EN EL AGUA!
+Beach Rookie|Novato de playa
+SKY HOPS|SALTOS AL CIELO
 Fierce|Difícil
 Relaxed bots with shaky aim. Great for learning the ropes.|Bots tranquilos y con mala puntería. Ideal para aprender.
 Balanced bots that push ground and fight back.|Bots equilibrados que avanzan y se defienden.
@@ -333,7 +337,7 @@ Fire|Disparar
 Surf / dive|Surf / bucear
 Jump|Saltar
 Aim bomb · release to throw|Apunta la bomba · suelta para lanzar
-"Yeah!" cheer|Animar
+Team cheer|Animar
 Map|Mapa
 Pause|Pausa
 Left thumb, anywhere|Pulgar izquierdo, donde sea
@@ -549,17 +553,17 @@ POISONED|Envenenado
 LOW WATER|Poca agua
 CAN’T USE|No disponible
 MAP|Mapa
-SUPER JUMP|Súper salto
+WAVE JUMP|Salto de ola
 Base|Base
 Pick a landing spot|Elige dónde caer
-YEAH!|¡Vamos!
+GO!|¡Vamos!
 1 minute left!|¡Queda 1 minuto!
 TIME'S UP!|¡Tiempo!
 SPECIAL!|¡Especial!
 KNOCKOUT!|¡Nocaut!
 KNOCKOUT|Nocaut
 RESPAWN|Vuelves en
-Hold [TAB] to plan a Super Jump|Mantén [TAB] para el súper salto
+Hold [TAB] to plan a Wave Jump|Mantén [TAB] para el salto de ola
 IT'S A TIE!|¡Empate!
 JUDGING|Contando
 WIPEOUT!|¡Revolcón!
@@ -647,16 +651,16 @@ None|Ninguno
 Keep pushing!|¡Sigue empujando!
 Shoot the wave!|¡Dispara a la ola!
 Shoot the wave to push it back!|¡Dispara a la ola para devolverla!
-Hold the MAP button to plan a Super Jump|Mantén el botón del mapa para el súper salto
+Hold the MAP button to plan a Wave Jump|Mantén el botón del mapa para el salto de ola
 Special ready! Press the WAVE button|¡Especial listo! Toca el botón de la ola
 Low water! Hold the SURF button in your water to refill|¡Poca agua! Mantén SURF en tu agua para recargar
 Hold the SURF button to swim in your water and refill|Mantén SURF para bucear en tu agua y recargar
 A teammate is charging a Cheer Orb — press the HORN button to cheer it on!|Un compañero carga una esfera: ¡anímalo!
 Practice · L to change loadout · ESC for the practice menu|Práctica
-Tap a teammate to Super Jump · tap the map button to close|Toca a un compañero para saltar · cierra con el mapa
-PLAN YOUR SUPER JUMP|Elige tu súper salto
+Tap a teammate to Wave Jump · tap the map button to close|Toca a un compañero para saltar · cierra con el mapa
+PLAN YOUR WAVE JUMP|Elige tu salto de ola
 Plan a jump to a teammate|Planear salto a un compañero
-Super Jump to a teammate|Saltar hacia un compañero
+Wave Jump to a teammate|Saltar hacia un compañero
 STAGE MAP|Mapa
 BASE|Base
 BEACON|Baliza
@@ -895,7 +899,7 @@ Become an unstoppable giant wave. Race through any water (even the enemy's) and 
 Blow up to three giant bubbles that wall off an area. Shoot them (you or your team) to set off a huge water blast.|Sopla hasta tres burbujas gigantes. Dispárales para que exploten.
 Hover over the stage firing powerful blasts — jump for a boost. When it runs out you super jump back to where you took off (marked for everyone to see).|Vuela disparando. Al terminar vuelves al punto de salida, que todos ven.
 Charge forward smashing with a giant stamp: each swing deflects attacks from the front and smashes bombs before they go off, but it turns slowly and is open from the sides and back. Swing mid-air for a flip that reaches further and hits behind you too. Throw it (sub) as a long-range blast — that ends the special.|Avanza golpeando con un sello gigante que frena ataques de frente. Lánzalo para terminar con una explosión.
-Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates' "Yeah!" cheers (C) charge it faster and top up their own special.|Carga una bola de agua y lánzala. Los ánimos de tu equipo la cargan antes.
+Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates' cheers (C) charge it faster and top up their own special.|Carga una bola de agua y lánzala. Los ánimos de tu equipo la cargan antes.
 Cloaked in a mysterious aura, your sub becomes a grapple: latch onto walls from afar and zip over, main weapon in hand. You super jump back when it ends (marked for everyone to see).|Tu bomba se vuelve un gancho para volar entre paredes. Al terminar vuelves al inicio.
 Ride a crab tank: gatling on fire, mortar on sub, roll into an armoured ball with swim. The tank can be shot down, and you're exposed from above and behind.|Monta un tanque cangrejo. Pueden tumbarlo y te ven por arriba y por detrás.
 Bounces, arms when it lands, then bursts. Soaks anyone close.|Rebota, cae y explota. Moja a quien esté cerca.
@@ -906,7 +910,7 @@ Bursts into a sensing cloud. Foes it touches are tracked for your whole team. No
 Drops a wall of falling water that stops enemy players and shots. It fades over time, faster when shot.|Pared de agua que frena rivales y disparos.
 Sticks to any surface and sprays water around it in pulses, until it is shot or you get soaked.|Se pega y riega a su alrededor hasta que lo rompan.
 Planted at your feet and hidden in your water. Foes who come close are hit and tracked. Two at a time.|Mina oculta en tu agua. Golpea y marca al que se acerque.
-A super-jump point for your team. Place up to three; each takes two jumps.|Punto de súper salto para tu equipo. Hasta tres.
+A super-jump point for your team. Place up to three; each takes two jumps.|Punto de salto de ola para tu equipo. Hasta tres.
 Releases a poison mist that slows foes and drains their water. A direct hit keeps them poisoned until the mist fades.|Niebla que frena rivales y les quita agua.
 Hold to shake it up (mash jump, keep moving): up to three blasts that hop it forward.|Agítala antes de lanzar: hasta tres explosiones.
 Waddles after foes it senses near where it lands, noisily. Blows up where it lands if nobody is near.|Camina hacia los rivales cercanos y explota.
@@ -955,7 +959,7 @@ const PATTERNS = [
   [/^Soaked (\d+)×$/i, 'Mojado $1×'],
   [/^(\d[\d,.]*)p · 0 soaks$/i, '$1 p · 0 mojados'],
   [/^(.+) WINS!$/i, (m, a) => `¡Gana ${es(a) ?? a}!`],
-  [/^SUPER JUMP → (.+)$/i, 'Súper salto → $1'],
+  [/^WAVE JUMP → (.+)$/i, 'Salto de ola → $1'],
   [/^(\d+) bots? join (the squad|in)$/i, 'Entran $1 bots'],
   [/^(\d+) of (\d+) ready$/i, '$1 de $2 listos'],
   [/^(.+) joined the room$/i, '$1 entró a la sala'],

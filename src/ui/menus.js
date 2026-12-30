@@ -31,6 +31,7 @@ import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
 import { installHome } from './home.js';
+import { installMissions } from './missions-screen.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
 import { GARMENTS } from './garment.js';
@@ -40,24 +41,24 @@ import { installResults } from './results.js';
 import { installPlay } from './play.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'missions'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
+const LIGHT = new Set(['missions', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
 const CODE_ABC = 'BCEFGHJKLMNPQRTUVXYZ23456789';   // as session.js: no O/0, I/1, and no W/A/S/D (menu keys)
 const TEAM_LABEL = ['ALPHA', 'BRAVO'];
 const EMOTES = [
-  { id: 'booyah', label: 'BOOYAH!', icon: 'booyah', key: '1', dir: 'up' },
+  { id: 'booyah', label: 'SPLASH!', icon: 'booyah', key: '1', dir: 'up' },
   { id: 'wave', label: 'HEY!', icon: 'hand', key: '2', dir: 'right' },
   { id: 'dance', label: 'DANCE', icon: 'note', key: '3', dir: 'down' },
   { id: 'flex', label: 'FLEX', icon: 'flex', key: '4', dir: 'left' },
 ];
 // splashtag title line ("Fresh Squidkid"): adjective + subject, picked from the player's name so everyone sees the same
-const TITLE_ADJ = ['Fresh', 'Coco', 'Wave', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
+const TITLE_ADJ = ['Breezy', 'Coco', 'Wave', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
 const TITLE_NOUN = ['Grom', 'Wave Rider', 'Surfer', 'Barrel Boss', 'Shortboard', 'Longboard', 'Kook', 'Tube Rider', 'Rookie', 'Legend', 'Beach Boy', 'Sea Pickle', 'Foam Fan', 'Spray King', 'Tide Rider', 'Harbor Kid'];
 const JOIN_ERR = {
   'Room not found': { title: 'ROOM NOT FOUND', text: 'No room uses that code. Double-check it with your friend — rooms close when everyone leaves.', icon: 'question' },
@@ -1914,7 +1915,7 @@ export class Menus {
       ['Jump', null, K('SPACE'), padGlyph('A')],
       ['Aim bomb · release to throw', 'hold', K('RMB', 'or', 'E'), padGlyph('RB')],
       ['Special', null, K('F', 'or', 'Q'), padGlyph('Y')],
-      ['"Yeah!" cheer', null, K('C'), padGlyph('LS').replace(/>[^<]*</, '>↑<')],
+      ['Team cheer', null, K('C'), padGlyph('LS').replace(/>[^<]*</, '>↑<')],
       ['Map', 'hold', K('TAB'), padGlyph('View')],
       ['Pause', null, K('ESC'), padGlyph('Start')],
     ];
@@ -2022,7 +2023,7 @@ export class Menus {
       sec('Typography', 'Baloo 2 — Ek Type', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
       sec('Starring the kids', cast),
       sec('Special thanks', 'Everyone who ever made a splash', 'Every bot that got soaked in testing', 'And you, for playing'),
-      h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
+      h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'SEE YOU IN THE WAVES!')));
     const viewport = h('div', { class: 'iw-cred__view' }, roll);
     const el = h('div', { class: 'iw-screen iw-credits' },
       h('div', { class: 'iw-scrim-full' }),
@@ -3599,6 +3600,7 @@ export class Menus {
 
 installApp(Menus, { h, GLYPHS, fmtInt });
 installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon });
+installMissions(Menus, { h, fmtInt });
 installBuy(Menus, { h });
 installResults(Menus, { MODE_INFO, ZONE_REASON });
 installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS });

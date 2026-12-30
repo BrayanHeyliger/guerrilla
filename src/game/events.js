@@ -13,7 +13,7 @@ const RING = { first: 12, every: 22, max: 2, radius: 1.3 };
 const KINDS = [
   { id: 'triple', label: 'TRIPLE SPLASH', color: '#27b6ff', time: 8 },
   { id: 'shield', label: 'BUBBLE SHIELD', color: '#2fd9b4', time: 6 },
-  { id: 'jump', label: 'SUPER JUMP', color: '#ffb020', time: 10 },
+  { id: 'jump', label: 'SKY HOPS', color: '#ffb020', time: 10 },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 const FOAM = new THREE.Color('#eafcff');
