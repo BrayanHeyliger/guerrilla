@@ -144,7 +144,7 @@ export function registerBeach(D, H) {
             }
           }
         }
-        // Isla Paraíso: big high buildings get a hip roof instead of a flat cap
+        // Volcán Splash: big high buildings get a hip roof instead of a flat cap
         if (o.isle && cy + h / 2 >= 4.4 && w > 2.6 && d > 2.6) D.paraiso_roof.build(B, { pos: [0, cy + h / 2 + 0.14, 0], y: h / 2 + 0.14, width: w - 0.8, depth: d - 0.8, seed: Math.floor(r * 97) });
         B.pop();
       }

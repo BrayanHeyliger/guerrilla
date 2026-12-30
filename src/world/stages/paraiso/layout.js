@@ -1,4 +1,4 @@
-// Isla Paraíso — extra water-park map. Tidewater's lanes plus two raised pool decks over fighting tunnels (one per side
+// Volcán Splash — extra water-park map. Tidewater's lanes plus two raised pool decks over fighting tunnels (one per side
 // of the terrace): covered passages at square level with side doors, ramps up to the pool deck on top.
 import { LAYOUT as BASE, SQ } from '../tidewater/layout.js';
 import { PATTERN, B, R } from '../../mapkit.js';

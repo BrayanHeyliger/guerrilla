@@ -1,4 +1,4 @@
-// Isla Paraíso — prop pack ('paraiso_*') and set dressing: Caribbean gingerbread houses, Hawaiian gardens, tiki bars.
+// Volcán Splash — prop pack ('paraiso_*') and set dressing: Caribbean gingerbread houses, Hawaiian gardens, tiki bars.
 // Everything here is look only (no colliders of its own); cover comes from Tidewater's placements, listed below.
 import * as THREE from 'three';
 import { PLACEMENTS as BASE } from '../tidewater/props.js';
@@ -156,6 +156,7 @@ export function register(D, H) {
     build(B, o) {
       B.aoBase = null; const s = o.seed ?? 1; B.rng = mulberry32(411 + s * 13);
       B.cyl('wood', '#c9a066', 1.35, 0.14, 0, 0.07, 0, { seg: 18 });
+      B.col(-0.6, 0, -0.45, 0.65, 2.2, 0.15);
       for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; B.sph('paint', i % 2 ? '#8d8079' : '#a89c92', 0.2, Math.cos(a) * 1.35, 0.14, Math.sin(a) * 1.35, { ws: 7, hs: 5, sy: 0.7 }); }
       B.push(-0.35, 0, -0.2, s); D.tree.build(B, { variant: 1, height: 5.6 }); B.pop();
       B.push(0.4, 0, -0.1, s + 2.4); D.tree.build(B, { variant: 1, height: 4.1 }); B.pop();
@@ -166,6 +167,8 @@ export function register(D, H) {
     build(B) {
       B.aoBase = null;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.cyl('wood', C.bambooDk, 0.11, 2.7, sx * 1.45, 1.35, sz * 1.05, { seg: 8 });
+      B.col(-1.6, 0, 0.85, 1.6, 1.15, 1.35);
+      for (const sx of [-1, 1]) B.col(sx * 1.45 - 0.12, 0, -1.17, sx * 1.45 + 0.12, 2.7, -0.93);
       for (let i = 0; i < 18; i++) B.cyl('wood', i % 2 ? C.bamboo : C.bambooDk, 0.085, 1.0, -1.4 + i * 0.165, 0.55, 1.05, { seg: 7 });
       B.box('wood', C.woodDk, 3.2, 0.11, 0.5, 0, 1.12, 1.1, { r: 0.03 });
       thatch(B, 0, 2.65, 0, 2.5, 1.5);
@@ -181,6 +184,7 @@ export function register(D, H) {
     build(B, o) {
       B.aoBase = null; const s = o.seed ?? 0;
       B.cyl('wood', '#8d8079', 0.62, 0.22, 0, 0.11, 0, { seg: 12 });
+      B.col(-0.45, 0, -0.45, 0.45, 2.9, 0.45);
       let y = 0.22;
       for (let i = 0; i < 3; i++) {
         const h = 0.9, r = 0.44 - i * 0.03, eye = FLOWER[(s + i) % 3];

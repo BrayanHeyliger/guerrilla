@@ -89,5 +89,15 @@
       "sm": "assets/stages/cargo-dusk-sm.webp"
     }
   },
-  "generated": "2026-09-27T20:11:01.803Z"
+  "generated": "2026-09-27T20:11:01.803Z",
+  "paraiso": {
+    "day": {
+      "src": "assets/stages/paraiso-day.webp",
+      "sm": "assets/stages/paraiso-day-sm.webp"
+    },
+    "dusk": {
+      "src": "assets/stages/paraiso-dusk.webp",
+      "sm": "assets/stages/paraiso-dusk-sm.webp"
+    }
+  }
 }

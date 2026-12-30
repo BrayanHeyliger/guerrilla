@@ -607,6 +607,7 @@ export function register(D, H) {
       B.aoBase = null;
       const H3 = [3.7, 7.6, 11.6], half = 3.1;
       for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) post(B, sx * (half - 0.15), sz * (half - 0.15), 0, 12.9, 0.19, WP.red);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B.col(sx * (half - 0.15) - 0.2, 0, sz * (half - 0.15) - 0.2, sx * (half - 0.15) + 0.2, 3.6, sz * (half - 0.15) + 0.2);
       let y0 = 0.4;
       for (const y of H3) {
         for (let s = 0; s < 4; s++) { B.push(0, 0, 0, s * HP); const a = half - 0.15; beam(B, [-a, y0, a], [a, y - 0.3, a], 0.05, WP.red); beam(B, [a, y0, a], [-a, y - 0.3, a], 0.05, WP.red); B.pop(); }
@@ -691,6 +692,7 @@ export function register(D, H) {
       B.aoBase = null;
       pool(B, 0, 0, 0, 2.2);
       B.cyl('paint', WP.steel, 0.24, 3.0, 0, 1.5, 0, { r2: 0.34, seg: 14 });
+      B.col(-0.32, 0, -0.32, 0.32, 2.9, 0.32);
       for (const y of [0.5, 1.3, 2.1]) B.tor(NS('paint'), WP.aqua, 0.3, 0.06, 0, y, 0, { rx: HP, ts: 16 });
       B.lathe('gloss', WP.red, [[0, 4.0], [0.9, 3.85], [1.6, 3.45], [2.0, 2.95], [1.85, 2.85], [0.5, 3.0], [0, 3.0]], 0, 0, 0, { seg: 28 });
       B.tor(NS('paint'), WP.steel, 1.95, 0.09, 0, 2.93, 0, { rx: HP, ts: 32 });

@@ -30,7 +30,7 @@ const _cc = new Map();
 function col(h) { let c = _cc.get(h); if (!c) { c = new THREE_.Color(h); _cc.set(h, c); } return c; }
 
 // level.js: recolour one face of a block
-// Isla Paraíso: stronger island colours and its own house / garden kit
+// Volcán Splash: stronger island colours and its own house / garden kit
 const ISLE = { sand: '#f8e2b0', deck: '#c98f55', ramp: '#b77f45', walls: ['#12c2b2', '#ff6f61', '#ffc53d', '#3fa9f5', '#ff77b7', '#fdf8ee', '#8fd14f'], wallPat: 23, deckPat: 17, roof: '#0f9d8f' };
 const isle = (id) => id === 'paraiso';
 export function themeFace(face, b, layoutId) {
