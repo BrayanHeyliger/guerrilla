@@ -655,3 +655,5 @@ html.is-touchui .wr-guide:not(.is-modal) .wr-guide__skip { top: 148px; }   /* un
 
 /* the player pill is light glass: its text stays dark on phones too */
 .wr-app .wr-pill.wr-glass { color: #12264a; }
+/* iPad: the minimap is taller, so the skip button goes under it */
+@media (min-width: 900px) and (min-height: 650px) { html.is-touchui .wr-guide:not(.is-modal) .wr-guide__skip { top: 34.5vh; } }
