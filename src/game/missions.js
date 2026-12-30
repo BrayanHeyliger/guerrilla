@@ -11,7 +11,7 @@ const POOL = {
   ],
   skill: [
     { id: 'soak8', goal: 8, coins: 100, en: 'Soak 8 rivals', es: 'Empapa a 8 rivales', count: (m) => m.splats },
-    { id: 'ground', goal: 1500, coins: 100, en: 'Wet 1,500 points of ground', es: 'Moja 1.500 puntos de suelo', count: (m) => m.turf },
+    { id: 'ground', goal: 1500, coins: 100, en: 'Wet 1,500 points of ground', es: 'Moja 1,500 puntos de suelo', count: (m) => m.turf },
     { id: 'soak5', goal: 5, coins: 80, en: 'Soak 5 rivals', es: 'Empapa a 5 rivales', count: (m) => m.splats },
   ],
   goal: [
