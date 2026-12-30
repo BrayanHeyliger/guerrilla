@@ -386,7 +386,8 @@ HOLD.blade = {
 const LEG_W = 0.66, TOE_W = 0.3;
 // Walk and run feel. A run keeps the feet close to the ground with almost no flight, so the body glides instead of
 // hopping: duty/half are the run's stance share and half stride, the rest are how much the body rises, squashes and kicks.
-const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.38 };
+const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.38,
+  halfWalk: 0.25, armWalk: 0.55, elbowWalk: 0.38, yawWalk: 0.15, rollWalk: 0.07, swayWalk: 0.028, liftWalk: 0.065 };
 const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
@@ -1683,9 +1684,9 @@ export class Character {
     const rw = this.runW = sstep(1.7, 4.3, v);
     const g = this.gait = globalThis.__GAIT || GAIT;
     this.duty = lerp(0.62, g.dutyRun, rw) + 0.06 * this.wGoo;
-    const half = lerp(0.19, g.halfRun, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
+    const half = lerp(g.halfWalk, g.halfRun, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
     this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, g.cadMax) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, g.lift, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
+    this.liftH = lerp(g.liftWalk, g.lift, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -2055,9 +2056,10 @@ export class Character {
     if (gw > 0.001) {
       const bk = sstep(0.1, -0.7, this.mdz), rn = this.runW;
       const FL = globalThis.__FLOW === true ? 1 : 0;   // "fluid" gait: longer hip/shoulder waves, softer bounce, more drive
-      const yawOsc = -lerp(0.11, 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
-      const rollOsc = lerp(0.06, 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
-      const swayX = lerp(0.022, 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
+      const gk = this.gait || GAIT;
+      const yawOsc = -lerp(gk.yawWalk, 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
+      const rollOsc = lerp(gk.rollWalk, 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
+      const swayX = lerp(gk.swayWalk, 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
       // vertical: a run compresses through each stance (lowest ~45 % into it) and floats through the flight; a walk
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
@@ -2122,13 +2124,14 @@ export class Character {
     // pumping forward-in to chin height and back-out past the hip; a walk just swings loose.
     {
       const two = this.wTwo, rn = this.runW;
-      const armA = gw * lerp(0.32, 1.15, rn) * (1 - 0.35 * this.wGoo);
+      const gk = this.gait || GAIT;
+      const armA = gw * lerp(gk.armWalk, 1.15, rn) * (1 - 0.35 * this.wGoo);
       const tgt = armA * Math.cos(TAU * (pL - 0.03));
       const aL = spr(sp, S_ARML, tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const aR = spr(sp, S_ARMR, -tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const fw = 1 - two;
       P[UARML] += aL * fw; P[UARMR] += aR;
-      P[FARML] -= (gw * lerp(0.3, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
+      P[FARML] -= (gw * lerp(gk.elbowWalk, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
       P[UARML + 2] += (0.01 + 0.08 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
       P[UARML + 1] += 0.18 * Math.max(0, -aL) * rn * fw;                 // the forward swing crosses in a little
       P[CLAVL + 1] += 0.09 * aL * fw; P[CLAVR + 1] -= 0.07 * aR;
