@@ -804,6 +804,26 @@ Shades on, always sunny.|Con gafas, siempre soleado.
 Soft, puffy, never dry.|Suave y esponjoso, nunca seco.
 Three flavours, one bite missing.|Tres sabores y un mordisco.
 A little sour, very fresh.|Un poco ácido, muy fresco.
+Curly puff, eyes on the waves.|Rizos arriba y ojos en las olas.
+First in the water.|Siempre al agua antes que nadie.
+Always shining.|Siempre brillando.
+Side-steps every shot.|Esquiva cada disparo.
+Big smile.|Gran sonrisa.
+Slow and sure.|Sin prisa y sin fallar.
+Full of sunshine.|Pura luz.
+Fuzzy and fast.|Peludo y veloz.
+Sharp aim.|Puntería fina.
+Calm under fire.|Nada de nervios.
+Hears every wave.|Oye cada ola.
+Sweet but sneaky.|Dulce, pero con maña.
+Calm aim.|Apunta con calma.
+Fresh as a summer slice.|Frescura de verano.
+Tough outside, sweet inside.|Dura por fuera, dulce por dentro.
+Always on holiday.|Siempre de vacaciones.
+Keeps it cool.|No pierde la calma.
+Always sunny.|Siempre con sol.
+Never dry.|Nunca se seca.
+Full of surprises.|Llena de sorpresas.
 The leader.|La líder.
 Strong and kind.|Fuerte y bonachón.
 Always curious.|Siempre curiosa.

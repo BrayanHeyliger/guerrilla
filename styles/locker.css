@@ -25,6 +25,8 @@
 .iw-ui .iw-screen.iw-locker .iw-ltile.is-on, .iw-ui .iw-screen.iw-locker .iw-ltile.is-focus { border: 2px solid #5fe3ff; box-shadow: 0 0 10px rgba(95, 227, 255, .75); }
 .iw-ui .iw-screen.iw-locker .iw-ltile__name { color: #fff; text-shadow: 0 1px 2px #000; }
 .iw-ui .iw-screen.iw-locker .iw-ltile.is-on .iw-ltile__eq { background: #fff; color: #12203a; border-radius: 50%; }
+/* on a phone only the worn card is outlined (a locked one being tried on keeps its outline) */
+html.is-touchui .iw-ui .iw-screen.iw-locker .iw-ltile.is-focus:not(.is-on):not(.is-locked) { border-color: transparent; box-shadow: none; transform: none; }
 .iw-ui .iw-screen.iw-locker .wr-price { background: #ffc93c; color: #3a2600; border-radius: 99px; }
 .iw-ui .iw-screen.iw-locker .iw-linfo { background: rgba(32, 56, 90, .96); border: 1.5px solid rgba(160, 195, 230, .35); border-radius: 10px; color: #fff; }
 .iw-ui .iw-screen.iw-locker .iw-linfo__names small { color: #5fd6f0; font-weight: 800; }

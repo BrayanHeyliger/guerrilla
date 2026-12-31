@@ -659,7 +659,10 @@ export class Menus {
     if (opts.id) el.dataset.id = opts.id;
     if (el.tagName === 'BUTTON') { el.type = 'button'; el.tabIndex = -1; el.addEventListener('mousedown', (e) => e.preventDefault()); }
     this._binds.set(el, opts);
-    el.addEventListener('pointerenter', () => {
+    el.addEventListener('pointerenter', (e) => {
+      // a finger has no hover: focusing on touch-down redrew the card info, iPhone then swallowed the click and a
+      // second tile stayed outlined beside the worn one. A tap focuses in the click handler below.
+      if (e.pointerType === 'touch') return;
       if (performance.now() - this._lastMove < 150 && !(this._modal && !this._modal.contains(el))) this._setFocus(el, { sound: true });
     });
     if (opts.accept && opts.click !== false) {
@@ -690,7 +693,7 @@ export class Menus {
         st.setProperty('--py', (y - 0.5).toFixed(3));
       }
     };
-    el.addEventListener('pointerenter', (e) => { r = el.getBoundingClientRect(); el.classList.add('is-hover'); move(e); }, { passive: true });
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; r = el.getBoundingClientRect(); el.classList.add('is-hover'); move(e); }, { passive: true });
     el.addEventListener('pointermove', move, { passive: true });
     el.addEventListener('pointerleave', () => {
       r = null;
