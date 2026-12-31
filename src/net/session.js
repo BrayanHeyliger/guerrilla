@@ -187,6 +187,7 @@ export class NetSession {
       for (const p of this.lobby.players) p.host = p.id === this.hostId;
       this.match?.onLeave(o.id, hostChanged);
       if (hostChanged) this._emit('host', { hostId: this.hostId });
+      if (hostChanged && this.state === 'starting') this._startHandover();
       if (this.isHost) { this._fixTeams(); this._broadcastLobby(); }
       this._emit('leave', { player: gone, reason: 'left' });
       this._pushLobby();
@@ -328,6 +329,7 @@ export class NetSession {
   async _begin(cfg) {
     this._startCfg = cfg;
     this._ready = new Set();
+    this._loaded = false;
     for (const p of this.lobby.players) p.ready = false;
     this._setState('starting');
     this._emit('match', { phase: 'start' });
@@ -342,8 +344,19 @@ export class NetSession {
       this._fail(new Error('Could not start the match'));
       return;
     }
+    this._loaded = true;
     if (this.isHost) this._markReady(this.myId);
     else this.tr?.sendTo(this.hostId, { k: 'ready', id: cfg.id });
+  }
+
+  // the host left while everyone was loading: whoever had reported ready reported it to them, and nobody else would
+  // ever say "go" — the new host starts a fresh count with a time limit, the others report to the new host
+  _startHandover() {
+    if (!this._startCfg) return;
+    if (!this.isHost) { if (this._loaded) this.tr?.sendTo(this.hostId, { k: 'ready', id: this._startCfg.id }); return; }
+    clearTimeout(this._goT);
+    this._goT = setTimeout(() => this._go(), 12000);
+    if (this._loaded) this._markReady(this.myId);
   }
 
   _markReady(id) {

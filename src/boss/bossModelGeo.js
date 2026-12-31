@@ -11,7 +11,7 @@
 // Vertex contract (all buckets): position/normal/uv, skinIndex/skinWeight, aM = vec4(class, param, ao, extra).
 // Material classes per bucket are listed in bossMats.js.
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PI = Math.PI, TAU = PI * 2;
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -836,40 +836,56 @@ export function buildParts(rig, quality = 'high') {
 }
 
 // ------------------------------------------------------------------------------------------------ crablet
-/** Crablet minion (~0.6 m): container-lid shell, two claws, six legs, glowing eyes. One skinned mesh. */
+/** Crablet minion: a round coral shell, two big claws, six legs, big eyes. One skinned mesh, vertex colours. */
 export function buildCrablet(quality = 'high') {
-  const q = QUALITY_K[quality] ?? 1, S = (n, m = 3) => Math.max(m, Math.round(n * q));
+  const q = QUALITY_K[quality] ?? 1, S = (n, m = 6) => Math.max(m, Math.round(n * q));
   const bones = [], by = {}, rest = {};
   const add = (name, pos, parent) => { const b = new THREE.Bone(); b.name = name; b.position.copy(pos).sub(parent ? rest[parent] : V3()); if (parent) by[parent].add(b); by[name] = b; rest[name] = pos.clone(); b.userData.i = bones.length; bones.push(b); };
-  add('base', V3(), null); add('body', V3(0, 0.26, 0), 'base'); add('lid', V3(0, 0.4, -0.05), 'body');
-  add('eyeL', V3(0.07, 0.36, 0.14), 'body'); add('eyeR', V3(-0.07, 0.36, 0.14), 'body');
-  add('clawL', V3(0.12, 0.22, 0.16), 'body'); add('clawR', V3(-0.12, 0.22, 0.16), 'body');
+  add('base', V3(), null); add('body', V3(0, 0.26, 0), 'base'); add('lid', V3(0, 0.34, -0.03), 'body');
+  add('eyeL', V3(0.08, 0.36, 0.14), 'body'); add('eyeR', V3(-0.08, 0.36, 0.14), 'body');
+  add('clawL', V3(0.16, 0.24, 0.14), 'body'); add('clawR', V3(-0.16, 0.24, 0.14), 'body');
   const LG = [];
-  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const z = 0.08 - i * 0.1; const n = 'leg' + (s > 0 ? 'L' : 'R') + i; add(n, V3(s * 0.12, 0.24, z), 'body'); LG.push({ name: n, side: s, hip: V3(s * 0.12, 0.24, z), foot: V3(s * 0.3, 0, z * 1.4 + 0.01) }); }
-  const bk = new Bucket('crablet'), bi = (n) => by[n].userData.i;
-  // body
-  bk.add(blob({ r: [0.14, 0.09, 0.13], e: 0.85, n: S(6, 3) }), TRS(0, 0.26, 0.02), bi('body'), [1, 0.3, 1, 0]);
-  bk.add(blob({ r: [0.1, 0.07, 0.09], e: 0.9, n: S(4, 3) }), TRS(0, 0.2, 0.06), bi('body'), [2, 0, 0.9, 0]);
-  // lid shell: a bent corrugated container-door fragment with a hinge block + stencil (class 0)
-  const lid = corrPanel({ w: 0.46, h: 0.4, P: 0.08, depth: 0.018, nY: S(4, 2) });
-  lid.translate(-0.23, -0.2, 0); const lp = lid.attributes.position; for (let i = 0; i < lp.count; i++) { const x = lp.getX(i), y = lp.getY(i); lp.setZ(i, lp.getZ(i) - (x * x + y * y) * 0.9); } lid.computeVertexNormals();
-  bk.add(lid, TRS(0, 0.4, -0.05, -PI / 2 + 0.25, 0, 0), bi('lid'), [0, 0, 1, 0]);
-  bk.add(box(0.06, 0.05, 0.08, 0.3, 2), TRS(0.17, 0.43, -0.2), bi('lid'), [3, 0, 1, 0]);
-  // eyes on stalks (class 4 = glow eye)
+  for (const s of [1, -1]) for (let i = 0; i < 3; i++) { const z = 0.08 - i * 0.11; const n = 'leg' + (s > 0 ? 'L' : 'R') + i; add(n, V3(s * 0.17, 0.22, z), 'body'); LG.push({ name: n, side: s, hip: V3(s * 0.17, 0.22, z), foot: V3(s * 0.4, 0.02, z * 1.5) }); }
+  const parts = [], col = new THREE.Color(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion(), eul = new THREE.Euler();
+  const put = (geo, bone, hex, pos = V3(), scale = V3(1, 1, 1), rot = V3()) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    g.applyMatrix4(m4.compose(pos, quat.setFromEuler(eul.set(rot.x, rot.y, rot.z)), scale));
+    const n = g.attributes.position.count, c = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    col.set(hex); for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; si[i * 4] = by[bone].userData.i; sw[i * 4] = 1; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    g.deleteAttribute('uv'); parts.push(g);
+  };
+  const ball = (r, w = 16, h = 12) => new THREE.SphereGeometry(r, S(w), S(h, 5));
+  const limb = (bone, hex, from, to, r0, r1) => {
+    const d = to.clone().sub(from), g = new THREE.CylinderGeometry(r1, r0, d.length(), S(8, 5), 1);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()));
+    put(g, bone, hex, from.clone().add(to).multiplyScalar(0.5));
+    put(ball(r1, 8, 6), bone, hex, to);
+  };
+  const SHELL = '#ff4a2e', RIM = '#ffb02e', BELLY = '#ffd9a0', CLAW = '#ff6a2a', LEG = '#e8321f';
+  // body + domed shell with a gold rim and cream spots
+  put(ball(0.19, 20, 12), 'body', BELLY, V3(0, 0.23, 0), V3(1.1, 0.62, 0.95));
+  put(new THREE.SphereGeometry(0.25, S(24), S(12, 6), 0, TAU, 0, PI / 2), 'lid', SHELL, V3(0, 0.27, -0.03), V3(1.12, 0.82, 0.98), V3(-0.14, 0, 0));
+  put(new THREE.TorusGeometry(0.25, 0.028, S(8, 5), S(28, 14)), 'lid', RIM, V3(0, 0.27, -0.03), V3(1.12, 0.98, 1), V3(PI / 2 - 0.14, 0, 0));
+  for (const [x, y, z, r] of [[0, 0.475, -0.04, 0.045], [0.14, 0.425, -0.09, 0.034], [-0.13, 0.43, 0.0, 0.03], [-0.07, 0.42, -0.17, 0.028]]) put(ball(r, 10, 8), 'lid', BELLY, V3(x, y, z), V3(1, 0.45, 1));
   for (const s of [1, -1]) {
-    const e = s > 0 ? 'eyeL' : 'eyeR';
-    bk.add(loft([V3(s * 0.05, 0.3, 0.12), V3(s * 0.075, 0.4, 0.15)], { segs: 2, radial: 5, sec: () => ({ n: 0.018, b: 0.018 }) }), null, bi(e), [1, 0.4, 1, 0]);
-    bk.add(new THREE.SphereGeometry(0.042, S(10, 6), S(8, 5)), TRS(s * 0.078, 0.42, 0.155), bi(e), [4, s, 1, 0]);
-    // claws (the left one is a little crusher too)
-    const c = s > 0 ? 'clawL' : 'clawR', k = s > 0 ? 1.25 : 0.9;
-    bk.add(loft([V3(s * 0.1, 0.22, 0.13), V3(s * 0.16, 0.2, 0.22)], { segs: 2, radial: 6, sec: () => ({ n: 0.03 * k, b: 0.03 * k }) }), null, bi(c), [1, 0.3, 1, 0]);
-    bk.add(blob({ r: [0.05 * k, 0.045 * k, 0.07 * k], e: 0.85, n: 3 }), TRS(s * 0.17, 0.2, 0.28), bi(c), [1, 0.4, 1, 0]);
-    bk.add(new THREE.ConeGeometry(0.025 * k, 0.1 * k, 5), TRS(s * 0.17, 0.215, 0.36, PI / 2, 0, 0), bi(c), [1, 0.8, 1, 0]);
-    bk.add(new THREE.ConeGeometry(0.02 * k, 0.09 * k, 5), TRS(s * 0.17, 0.185, 0.355, PI / 2, 0, 0), bi(c), [1, 0.8, 1, 0]);
+    const e = s > 0 ? 'eyeL' : 'eyeR', c = s > 0 ? 'clawL' : 'clawR';
+    // eyes: white balls on short stalks, dark pupils with a glint, angry brows
+    limb(e, SHELL, V3(s * 0.07, 0.32, 0.14), V3(s * 0.095, 0.45, 0.19), 0.03, 0.028);
+    put(ball(0.072), e, '#ffffff', V3(s * 0.1, 0.5, 0.2));
+    put(ball(0.038, 10, 8), e, '#101018', V3(s * 0.095, 0.5, 0.262));
+    put(ball(0.012, 6, 5), e, '#ffffff', V3(s * 0.082, 0.518, 0.295));
+    put(new THREE.BoxGeometry(0.1, 0.022, 0.03), e, '#5a1208', V3(s * 0.1, 0.556, 0.252), V3(1, 1, 1), V3(0.3, 0, s * 0.4));
+    // claws: a fat palm with two pincer tips, held high in front
+    limb(c, LEG, V3(s * 0.17, 0.23, 0.12), V3(s * 0.34, 0.24, 0.24), 0.05, 0.045);
+    put(ball(0.115), c, CLAW, V3(s * 0.36, 0.28, 0.33), V3(0.95, 0.9, 1.15));
+    for (const [dx, dy, ry, len] of [[0.05, 0.07, -0.1, 0.19], [-0.05, -0.02, 0.1, 0.15]]) put(new THREE.ConeGeometry(0.05, len, S(10, 6)), c, RIM, V3(s * (0.36 + dx), 0.28 + dy, 0.49), V3(1, 1, 1), V3(PI / 2, s * ry, 0));
   }
   for (const L of LG) {
-    const knee = L.hip.clone().lerp(L.foot, 0.45).add(V3(0, 0.12, 0));
-    bk.add(loft([L.hip, knee, L.foot], { segs: 6, radial: 5, sec: (t) => ({ n: 0.022 * (1 - t) + 0.004, b: 0.02 * (1 - t) + 0.004 }) }), null, bi(L.name), (p, n, i, t) => { MA[0] = 1; MA[1] = 0.3 + t * 0.7; MA[2] = 1; MA[3] = 12 + t; });
+    const knee = L.hip.clone().lerp(L.foot, 0.55).add(V3(0, 0.13, 0));
+    limb(L.name, LEG, L.hip, knee, 0.038, 0.032);
+    limb(L.name, LEG, knee, L.foot, 0.032, 0.016);
   }
-  return { bones, by, rest, legs: LG, geo: bk.geometry(), tris: bk.tris };
+  const geo = mergeGeometries(parts, false); parts.forEach((g) => g.dispose());
+  return { bones, by, rest, legs: LG, geo, tris: geo.attributes.position.count / 3 };
 }

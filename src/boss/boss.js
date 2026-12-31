@@ -372,6 +372,7 @@ export class Boss {
   // ---------------------------------------------------------------------------------------------- crablets
   _hitCrab(attacker, c, dmg, fromNet = false) {
     if (c.dead) return;
+    c.model?.hit?.();   // flashes on every hit, so you see it is taking them now that it lasts longer
     if (G.netm && !G.netm.isHost && !fromNet) {
       G.netm.sendBossHit(attacker, dmg, false, 'crab', c.id);
       emit('boss:hit', { damage: dmg, weak: false, attacker, local: !!attacker.isLocal, crab: true, predicted: true, pos: new THREE.Vector3(c.x, c.y + 0.4, c.z) });
@@ -402,6 +403,16 @@ export class Boss {
       if (g > -5 && !this.nav.inPad(x, z, 0.3)) G.paint?.splat(_v.set(x, g + 0.1, z), killed ? 1.3 : 1.7, killed ? 0 : 1, { seed: Math.random() });
     }
   }
+  _nip(c, dt) {
+    if (!this.live()) return;
+    const a = G.actors.find((o) => o.alive && !o.remote && o.team === 0 && Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < 1.15 && Math.abs(o.pos.y - c.y) < 1.3 && !this.nav.inPad(o.pos.x, o.pos.z, 0.5));
+    if (!a) { c.nipT = HZ.biteWindup; return; }
+    if ((c.nipT = (c.nipT ?? HZ.biteWindup) - dt) > 0) return;
+    c.nipT = HZ.biteEvery; c.hop = 0.25;
+    _v.set(a.pos.x, a.pos.y + 0.5, a.pos.z);
+    G.fx?.burst(_v, undefined, G.teamColors[1], { count: 6, speed: 2.5, size: 0.09 });
+    this.hz._damage(a, HZ.bite * this.dmgMul);
+  }
   _crabPopFx(c, killed) {
     if (c.model && !c.popped) { c.popped = true; c.model.pop?.(); c.popT = 0; }
   }
@@ -413,7 +424,10 @@ export class Boss {
         try { c.model = BossModel.makeCrablet({ ink: G.teamColors[1], weak: G.teamColors[0], quality: G.settings?.quality }); G.scene.add(c.model.root); } catch (e) { console.warn('[boss] crablet', e); c.model = { root: new THREE.Group(), update() {}, pop() {}, dispose() {} }; }
       }
       const r = c.model.root;
-      r.position.set(c.x, c.y, c.z); r.rotation.y = c.yaw;
+      // the nip: a short hop at whoever is in reach (each device bites its own players, so it works online too)
+      if (!c.dead) this._nip(c, dt);
+      const hop = c.hop > 0 ? Math.sin(Math.PI * (c.hop -= dt) / 0.25) * 0.22 : 0;
+      r.position.set(c.x, c.y + Math.max(0, hop), c.z); r.rotation.y = c.yaw;
       c.model.update(dt, { speed: c.speed || 0, turn: 0, dead: c.dead });
       if (c.dead) { c.popT = (c.popT || 0) + dt; if (c.popT > 1.2) { c.model.dispose?.(); r.removeFromParent(); this.crabs.delete(id); } }
     }

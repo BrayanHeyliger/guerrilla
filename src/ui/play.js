@@ -36,7 +36,7 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
       cur = m.id;
       rows.forEach((x) => { x.classList.toggle('is-sel', x._mode === m.id); x.setAttribute('aria-pressed', String(x._mode === m.id)); });
       kicker.textContent = m.kicker; name.textContent = m.name; blurb.textContent = m.blurb;
-      const src = stageArt(m.map, 'day');
+      const src = `assets/menu/panel-${m.id}.webp`;   // action art: what each mode is, not where it's played
       if (art._src === src) return;
       art._src = src;
       const img = h('img', { src, alt: '', draggable: 'false' });
