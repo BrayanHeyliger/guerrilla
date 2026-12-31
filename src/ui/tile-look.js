@@ -10,8 +10,9 @@ export function cardLook(key, i, style) {
   const s = { ...style, [key]: i };
   if (CLOTHES.has(key)) { s.suit = 0; s.helm = 0; }
   if (key === 'outfit') { s.top = 0; s.pants = 0; }
-  if (key === 'suit') { s.helm = 0; s.hood = 0; s.gorro = 0; }
+  if (key === 'suit') { s.helm = 0; s.hood = 0; s.gorro = 0; s.mask = 0; }
   if (key === 'helm') s.gorro = 0;
+  if (key === 'mask') { s.helm = 0; s.gorro = 0; s.hood = 0; }   // the mask sits on the face: nothing over it
   if (HEAD.has(key)) s.helm = 0;
   if (key === 'hair' || key === 'hat' || key === 'brows') s.hood = 0;
   return s;
@@ -23,7 +24,8 @@ export function pickLook(key, i, style) {
   if (CLOTHES.has(key)) s.suit = 0;
   if (key === 'outfit') { s.top = 0; s.pants = 0; }
   if (key === 'hood' || (key === 'suit' && i) || CLOTHES.has(key)) s.helm = 0;
-  if (key === 'gorro' && i) { s.helm = 0; if (SUIT_HATS(s.suit)) s.suit = 0; }   // the hat shows: off with a hooded costume
+  if ((key === 'gorro' || key === 'mask') && i) { s.helm = 0; s.hood = 0; }   // the hat or mask shows: off with the helmet
+  if (key === 'suit' && SUIT_HATS(i)) { s.gorro = 0; s.mask = 0; }
   if (key === 'helm' && i) s.gorro = 0;
   if (key === 'suit' && i) s.hood = 0;   // the costume comes with its own hat, as on its card
   return s;

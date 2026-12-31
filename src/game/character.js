@@ -42,6 +42,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, dit
 import * as STYLE from './character-style.js';
 import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } from './newkid.js';
 import { CAST } from './cast.js';
+import { SURFER_LOOKS } from './surfer-looks.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS } from './shop.js';
@@ -617,9 +618,14 @@ export class Character {
     // a helmet from the shop (style.helm) goes on instead of the hood
     this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
     const cast = INK_ON ? CAST[this.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
-    if (cast?.suit && !(this.style.suit | 0)) this.style = { ...this.style, suit: cast.suit };
+    // the clothes you pick win over their own
+    if (cast?.suit && !(this.style.suit | 0) && !(this.style.top | 0) && !(this.style.pants | 0) && !(this.style.shoe | 0) && this.style.outfit === cast.look.outfit) this.style = { ...this.style, suit: cast.suit };
+    // ...and everyone else starts in their own top, so the squad is not one colour
+    const mine = INK_ON && !cast ? SURFER_LOOKS[this.style.char] : null;
+    if (mine?.top && !(this.style.suit | 0) && !(this.style.top | 0)) this.style = { ...this.style, top: mine.top };
     // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
-    const hat = !this.shopHelmet && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
+    // (a chosen hat or mask wins over the costume's own hat, which would hide it)
+    const hat = !this.shopHelmet && !(this.style.gorro | 0) && !(this.style.mask | 0) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
     this.costumeHat = !!hat;
     if (hat) this.shopHelmet = { id: hat };
     if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
@@ -801,7 +807,7 @@ export class Character {
       if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
-    if (this.beachHat) { const hm = buildHelmet(this.beachHat.id); hm.scale.setScalar(0.54); hm.position.set(0, 1.16, 0.026).sub(rest.head); this.bones.head.add(hm); this.hatMesh = hm; }   // fitted to the new, smaller head
+    if (this.beachHat) { const hm = buildHelmet(this.beachHat.id); hm.scale.setScalar(0.54); hm.position.set(0, 1.128, 0.022).sub(rest.head); this.bones.head.add(hm); this.hatMesh = hm; }   // fitted to the new, smaller head
     const mask = !this.helmetKind && SHOP_MASKS[(this.style.mask | 0) - 1];
     if (mask) { const m = buildMask(mask.id); m.position.sub(rest.head); this.bones.head.add(m); this.maskMesh = m; }
     if (this.crabSuit) addCrabGear(this.bones);
@@ -1059,6 +1065,7 @@ export class Character {
     // under a hood or helmet every kid keeps the plain head shape, so the face fits the opening
     const cast = INK_ON ? CAST[this.style.char] : null;
     const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char) : null;
+    const cut = INK_ON ? SURFER_LOOKS[this.style.char] : null;   // a surfer's own haircut replaces the old hair
     if (NK && !this.mats.nkFace) {
       this.nkBlink = { value: 0 };
       const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char);
@@ -1069,12 +1076,12 @@ export class Character {
     const parts = [
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
-      ...(this.helmetKind || this.beachHat || (NK && (this.style.hair === STYLE.AFRO || cast?.bald)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
+      ...(this.helmetKind || this.beachHat || (NK && (cut || this.style.hair === STYLE.AFRO)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
       ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
-        ...(this.helmetKind || this.beachHat || this.style.hair !== STYLE.AFRO || cast?.bald ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
+        ...(this.helmetKind || !(cut || (this.style.hair === STYLE.AFRO && !this.beachHat)) || !(this.beachHat ? NK.hatHair : NK.hair) ? [] : [{ key: 'afro', geo: this.beachHat ? NK.hatHair : NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
-    for (const x of [...(K.extra || []), ...(this.helmetKind || this.beachHat ? [] : H.extra || [])]) {
+    for (const x of [...(K.extra || []), ...(this.helmetKind || this.beachHat || cut ? [] : H.extra || [])]) {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }

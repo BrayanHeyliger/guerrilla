@@ -57,7 +57,38 @@ function strap(g, mat, x0, y, z0, r = 0.0055) {
   g.add(tube([...side(-1), new THREE.Vector3(0, y + 0.028, -0.103), ...side(1).reverse()], r, mat));
 }
 
+// everyday glasses: a rim round each lens (or one wide one) and two arms back to the ears
+function arms(g, mat, x0, y, r = 0.0042) {
+  for (const s of [-1, 1]) g.add(tube([V(s * x0, y, 0.141), new THREE.Vector3(s * 0.108, y + 0.006, 0.072), new THREE.Vector3(s * 0.112, y + 0.008, 0.02), new THREE.Vector3(s * 0.108, y - 0.018, -0.006)], r, mat));
+}
+const shape = (pts, n = 6) => pts.flatMap(([x, y], i) => { const [u, v] = pts[(i + 1) % pts.length]; return Array.from({ length: n }, (_, k) => [x + (u - x) * (k / n), y + (v - y) * (k / n)]); });
+function specs(g, outline, { frame, lens, lens2, r = 0.0042, x = 0.045, mirror = false }) {
+  const f = std(frame);
+  for (const s of [-1, 1]) glass(g, mirror && s < 0 ? outline.map(([a, b]) => [-a, b]).reverse() : outline, s * x, EY, 0.142, { frame: f, lens: s > 0 && lens2 ? lens2 : lens, r });
+  g.add(tube([V(-0.014, EY + 0.006, 0.143), V(0, EY + 0.012, 0.145), V(0.014, EY + 0.006, 0.143)], r * 0.8, f));
+  arms(g, f, x + 0.034, EY + 0.008);
+}
+const heart = Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * Math.PI * 2; return [0.033 * Math.sin(t) ** 3, 0.0022 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; });
+const drop = [[-0.032, 0.017], [0.004, 0.021], [0.033, 0.014], [0.034, -0.004], [0.02, -0.025], [-0.004, -0.03], [-0.024, -0.02], [-0.033, -0.002]];
+const cat = [[-0.031, 0.01], [-0.008, 0.017], [0.022, 0.022], [0.044, 0.033], [0.036, -0.002], [0.018, -0.019], [-0.012, -0.02], [-0.029, -0.008]];
+
 const MAKE = {
+  m_redondos(g) { specs(g, squircle(0.031, 0.031, 2), { frame: 0xc99a2e, lens: lensMat(0xcfefff, 0.14), r: 0.0034 }); },
+  m_sol(g) { specs(g, squircle(0.035, 0.027, 3), { frame: 0x17171d, lens: lensMat(0x10101a, 0.88), r: 0.0055 }); },
+  m_cuadrados(g) { specs(g, squircle(0.035, 0.024, 6), { frame: 0x1f5fd6, lens: lensMat(0xcfefff, 0.14), r: 0.005 }); },
+  m_aviador(g) { specs(g, shape(drop), { frame: 0xd9b24a, lens: lensMat(0x2f7a5a, 0.62), r: 0.0032, mirror: true }); g.add(tube([V(-0.02, EY + 0.02, 0.144), V(0, EY + 0.023, 0.146), V(0.02, EY + 0.02, 0.144)], 0.003, std(0xd9b24a))); },
+  m_gato(g) { specs(g, shape(cat), { frame: 0xd4206c, lens: lensMat(0x7b3fc4, 0.38), r: 0.0052, mirror: true }); },
+  m_corazon(g) { specs(g, heart, { frame: 0xe5252a, lens: lensMat(0xff5f8a, 0.55), r: 0.005 }); },
+  m_3d(g) { specs(g, squircle(0.036, 0.024, 5), { frame: 0xf4f4f6, lens: lensMat(0x1fd6e8, 0.7), lens2: lensMat(0xe5252a, 0.7), r: 0.006 }); },
+  m_persiana(g) {
+    const f = std(0xffb020);
+    for (const s of [-1, 1]) {
+      g.add(tube(squircle(0.037, 0.028, 4).map(([x, y]) => V(s * 0.045 + x, EY + y, 0.143)), 0.0052, f, true));
+      for (const y of [-0.014, 0, 0.014]) g.add(tube([V(s * 0.045 - 0.036, EY + y, 0.144), V(s * 0.045, EY + y, 0.145), V(s * 0.045 + 0.036, EY + y, 0.144)], 0.0028, f));
+    }
+    g.add(tube([V(-0.01, EY + 0.016, 0.144), V(0, EY + 0.018, 0.145), V(0.01, EY + 0.016, 0.144)], 0.004, f));
+    arms(g, f, 0.081, EY + 0.01, 0.0048);
+  },
   m_buceo(g, c = 0x19c8e6, c2 = 0xff6f61) {
     const frame = std(c), sil = std(0x10263f, { roughness: 0.6, side: THREE.DoubleSide });
     glass(g, squircle(0.084, 0.043, 3.2, 0.02), 0, EY - 0.008, 0.143, { frame, lens: lensMat(0x7fdcff, 0.1), skirt: sil, r: 0.0072 });

@@ -185,6 +185,8 @@ export const PRESETS = [
     .map(([id, name, blurb], i) => { const [skin, outfit, eyes] = [[0, 7, 3], [1, 3, 5], [5, 9, 1], [4, 4, 4], [0, 6, 0], [4, 8, 6], [1, 1, 2], [0, 2, 3]][i]; return { id, name, blurb, style: { toon: 28 + i, hair: [1, 2, 3, 4, 5, 6, 7, 0][i], hairCol: [2, 0, 1, 3, 2, 4, 1, 0][i], skin, outfit, eyes, hat: 0, brows: 0 } }; }),
 ];
 
+for (const p of PRESETS) p.style.char = p.id;   // each has their own face, head and hair (surfer-looks.js)
+
 /** a surfer's own look (the locker preset for that roster index), for bots and anyone who never opened the locker */
 export const presetStyle = (toon) => { const p = PRESETS.find((x) => x.style.toon === toon); return p ? { ...p.style } : null; };
 export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length

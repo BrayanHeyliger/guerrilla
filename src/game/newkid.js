@@ -6,6 +6,8 @@ import { isTouchDevice } from '../core/touch.js';
 import { NK_MESH, NK_FACE, NK_SHUT, NK_FADE } from './newkid-data.js';
 import { CAST, CAST_IDS } from './cast.js';
 import { CAST_FACES } from './cast-data.js';
+import { SURFER_LOOKS } from './surfer-looks.js';
+import { haircut } from './surfer-hair.js';
 
 const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
@@ -64,6 +66,35 @@ function shortAfro() {
   return g;
 }
 
+// a surfer's haircut, skinned to the head and sized with it
+function cutHair(name, hat = false) {
+  if (name === 'crop' && !hat) return shortAfro();
+  const src = haircut(hat && (name === 'crop' || name === 'bald') ? 'buzz' : name);
+  if (!src) return null;
+  const P = src.attributes.position, n = P.count, pos = new Float32Array(P.array);
+  if (hat) for (let i = 0; i < n; i++) {   // everything above the brim lies flat on the skull, under the hat
+    const x = pos[i * 3], y = pos[i * 3 + 1] - 1.262, z = pos[i * 3 + 2] - 0.004;
+    if (y < 0.004) continue;
+    const k = Math.min(1, 1.02 / Math.hypot(x / 0.124, y / 0.128, z / 0.128));
+    pos.set([x * k, 1.262 + y * k, 0.004 + z * k], i * 3);
+  }
+  for (let i = 0; i < n; i++) pos[i * 3 + 1] -= NECK_DROP;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), head = BONE('head');
+  for (let i = 0; i < n; i++) { si[i * 4] = head; sw[i * 4] = 1; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', src.attributes.normal);
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex([...Array(n).keys()]);
+  headScale(g);
+  g.computeBoundingSphere();
+  return g;
+}
+
 function build(name, { shade = null } = {}) {
   const M = NK_MESH[name], P = new Int16Array(bytes(M.p)), N = new Int8Array(bytes(M.n)), I = new Uint16Array(bytes(M.i));
   const n = P.length / 3, U = M.u ? new Uint16Array(bytes(M.u)) : null;
@@ -101,11 +132,12 @@ function build(name, { shade = null } = {}) {
 }
 
 /** A cast kid's own head shape: gentle widths and lengths, so the painted face moves with it and never stretches. */
-function shaped(geo, C, hair) {
-  const g = headScale(geo.clone(), 1 / HEAD_K), p = g.attributes.position, H = C.shape || {}, F = C.puff || {};
+function shaped(geo, C) {
+  const g = headScale(geo.clone(), 1 / HEAD_K), p = g.attributes.position, H = {};
+  // half the difference the look asks for: faces differ, the approved head proportions stay
+  for (const [k, v] of Object.entries(C.shape || {})) H[k] = k === 'chin' ? v * 0.5 : 1 + (v - 1) * 0.5;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), y = p.getY(i) + NECK_DROP, z = p.getZ(i);
-    if (hair) { x *= F.sx ?? 1; z = (z + 0.01) * (F.sz ?? 1) - 0.01; y = 1.31 + (y - 1.31) * (F.sy ?? 1); if (F.flat && y > F.flat) y = F.flat + (y - F.flat) * 0.08; }
     const low = 1 - sstep(1.11, 1.19, y), head = sstep(1.03, 1.07, y);
     x *= (1 + ((H.jaw ?? 1) - 1) * low * head) * (1 + ((H.cheek ?? 1) - 1) * Math.exp(-(((y - 1.13) / 0.035) ** 2))) * (1 + ((H.w ?? 1) - 1) * head);
     if (y < 1.12 && y > 1.04 && z > 0.02) y -= (H.chin ?? 0) * (1 - sstep(1.08, 1.12, y)) * sstep(0.02, 0.08, z);
@@ -120,10 +152,19 @@ let _geo = null, _own = null;
 const _cast = new Map();
 /** Shared meshes of the new head (`char` = a cast kid's own shape). */
 export function newKidGeometry(char) {
-  const C = CAST[char];
-  if (!C) return _own || (_own = { ...baseGeometry(), hair: shortAfro() });   // the cast keeps its own puffs
+  const L = SURFER_LOOKS[char];
+  if (!L) return _own || (_own = { ...baseGeometry(), hair: shortAfro() });
   let g = _cast.get(char);
-  if (!g) { const b = baseGeometry(); g = {}; for (const k in b) g[k] = shaped(b[k], C, k === 'hair'); _cast.set(char, g); }
+  if (!g) {
+    const C = CAST[char] || L, b = baseGeometry();
+    g = {};
+    for (const k in b) if (k !== 'hair') g[k] = shaped(b[k], C);
+    const cut = cutHair(L.hair);
+    g.hair = cut && shaped(cut, C);                  // null = shaved
+    const under = cutHair(L.hair, true);
+    g.hatHair = under && shaped(under, C);
+    _cast.set(char, g);
+  }
   return g;
 }
 function baseGeometry() {
@@ -203,13 +244,56 @@ function texOf(canvas) {
 }
 // decoded with the game, like the main face: a portrait taken on the first frame must not come out blank
 const _castImg = Object.fromEntries(CAST_IDS.map((id) => [id, { open: load(CAST_FACES[id].open), shut: load(CAST_FACES[id].shut) }]));
-const castImages = (char) => _castImg[char];
+// ---- a surfer's own face: eyes, brows, nose and mouth picked from the painted faces (all on the same skin) --------
+const PARTS = {                                         // [centre x, centre y, half width, half height] on 768 x 384
+  brows: [[323, 168, 62, 24], [445, 168, 62, 24]],
+  eyes: [[331, 210, 46, 26], [437, 210, 46, 26]],
+  nose: [[384, 242, 42, 18]],
+  mouth: [[384, 274, 52, 22]],
+};
+const PLAIN = 'dani';                                   // no marks on it: the base under every mix
+const faceImage = (id, key) => (CAST[id] ? _castImg[id][key] : _img[key]);
+
+function mixFace(F, key) {
+  const c = document.createElement('canvas'); c.width = 768; c.height = 384;
+  const g = c.getContext('2d');
+  g.drawImage(faceImage(PLAIN, key), 0, 0, 768, 384);
+  const patch = document.createElement('canvas'), pg = patch.getContext('2d');
+  for (const part of ['nose', 'mouth', 'eyes', 'brows']) for (const [x, y, rx, ry] of PARTS[part]) {
+    // the base feature goes first (plain skin from the forehead), then the new one with a soft edge
+    for (const [img, sx, sy] of [[faceImage(PLAIN, key), x, 128], [faceImage(F[part], key), x, y]]) {
+      patch.width = rx * 2; patch.height = ry * 2;
+      pg.drawImage(img, sx - rx, sy - ry, rx * 2, ry * 2, 0, 0, rx * 2, ry * 2);
+      const m = pg.createRadialGradient(0, 0, 0.72, 0, 0, 1);
+      m.addColorStop(0, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
+      pg.globalCompositeOperation = 'destination-in';
+      pg.setTransform(rx, 0, 0, ry, rx, ry); pg.fillStyle = m; pg.fillRect(-1, -1, 2, 2);
+      pg.setTransform(1, 0, 0, 1, 0, 0); pg.globalCompositeOperation = 'source-over';
+      g.drawImage(patch, x - rx, y - ry);
+    }
+  }
+  const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  if (F.blush) for (const x of [305, 463]) {
+    const r = g.createRadialGradient(x, 243, 0, x, 243, 24);
+    r.addColorStop(0, `rgba(196,52,84,${F.blush})`); r.addColorStop(1, 'rgba(196,52,84,0)');
+    g.fillStyle = r; g.fillRect(x - 24, 219, 48, 48);
+  }
+  if (F.freckles) for (let i = 0; i < 26; i++) {
+    const s = i % 2 ? 1 : -1, x = 384 + s * (30 + ((i * 17) % 62)), y = 234 + ((i * 7) % 19);
+    dot(x, y, 1.6 + (i % 3) * 0.5, 'rgba(72,28,20,0.65)');
+  }
+  if (F.mole) dot(428, 268, 3.6, '#2a100c');
+  if (F.stars) for (const s of [-1, 1]) { dot(384 + s * 70, 238, 5, '#ffd34a'); dot(384 + s * 84, 248, 4, '#5ad6e6'); dot(384 + s * 66, 252, 3.5, '#ff6fa8'); }
+  return c;
+}
+
 function faceTextures(skinHex, char) {
-  const key0 = skinHex + (CAST[char] ? char : '');
+  const mix = SURFER_LOOKS[char]?.face;
+  const key0 = skinHex + (SURFER_LOOKS[char] ? char : '');
   let T = _tex.get(key0);
   if (T) return T;
   // the cast paints smaller on phones: up to twelve more faces may be alive at once
-  const W = isTouchDevice() ? (CAST[char] ? 384 : 512) : 768, H = W / 2;
+  const W = isTouchDevice() ? (SURFER_LOOKS[char] ? 384 : 512) : 768, H = W / 2;
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, W, H); return c; };
   const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
   const k = tone.map((v, c) => v / [163, 83, 68][c]);
@@ -218,12 +302,14 @@ function faceTextures(skinHex, char) {
   T = { open: texOf(canvases.open), shut: texOf(canvases.shut) };
   _tex.set(key0, T);
   for (const key of ['open', 'shut']) {
-    const img = CAST[char] ? castImages(char)[key] : _img[key];
+    const sources = mix ? [PLAIN, mix.eyes, mix.brows, mix.nose, mix.mouth] : [CAST[char] ? char : 'own'];
+    const need = [...new Set(sources)].map((id) => faceImage(id, key));
     const paint = () => {
+      if (!need.every((i) => i?.complete && i.naturalWidth)) return;
       const g = canvases[key].getContext('2d', { willReadFrequently: true });
-      g.drawImage(img, 0, 0, W, H);
+      g.drawImage(mix ? mixFace(mix, key) : need[0], 0, 0, W, H);
       const D = g.getImageData(0, 0, W, H), a = D.data;
-      if (!CAST[char]) expression(a, W, H);            // Brayan's kid: bigger eyes and a half smile
+      if (!CAST[char] && !mix) expression(a, W, H);    // Brayan's kid: bigger eyes and a half smile
       for (let p = 0; p < a.length; p += 4) {
         const r = a[p], gg = a[p + 1], b = a[p + 2], s = r + gg + b || 1;
         const w = (1 - sstep(0.07, 0.15, Math.hypot(r / s - br, gg / s - bg))) * sstep(38, 80, r);   // skin only: not eyes or brows
@@ -232,7 +318,8 @@ function faceTextures(skinHex, char) {
       g.putImageData(D, 0, 0);
       T[key].needsUpdate = true;
     };
-    if (img?.complete && img.naturalWidth) paint(); else img?.addEventListener('load', paint, { once: true });
+    paint();
+    for (const i of need) if (i && !(i.complete && i.naturalWidth)) i.addEventListener('load', paint, { once: true });
   }
   return T;
 }
@@ -309,7 +396,8 @@ function skinMat(skinHex, extra = {}) {
 export function newKidMaterials(skinHex, hairHex, blink, char) {
   const T = faceTextures(skinHex, char);
   const head = skinMat(skinHex);
-  const hair = new THREE.Color(hairHex).multiplyScalar(0.55);
+  const own = SURFER_LOOKS[char]?.color;
+  const hair = new THREE.Color(own || hairHex).multiplyScalar(own ? 0.8 : 0.55);
   const crop = hair.clone().lerp(new THREE.Color('#2b100b'), 0.65);   // the cropped hair painted on the head
   head.onBeforeCompile = (sh) => {
     sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: crop };

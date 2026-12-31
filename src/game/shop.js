@@ -33,12 +33,18 @@ export const SHOP_HATS = [
   { id: 'h_g_paja', name: 'De paja', price: 300 }, { id: 'h_g_vaquero', name: 'Vaquero', price: 400 }, { id: 'h_g_marino', name: 'Marinero', price: 400 },
   { id: 'h_g_fiesta', name: 'Fiesta', price: 400 }, { id: 'h_g_flores', name: 'Flores', price: 500 }, { id: 'h_g_helice', name: 'Hélice', price: 600 },
   { id: 'h_g_pirata', name: 'Pirata', price: 800 }, { id: 'h_g_copa', name: 'De copa', price: 900 }, { id: 'h_g_corona', name: 'Corona', price: 1500 },
+  { id: 'h_g_visera', name: 'Visera', price: 250 }, { id: 'h_g_boina', name: 'Boina', price: 300 }, { id: 'h_g_panuelo', name: 'Pañuelo', price: 300 },
+  { id: 'h_g_audifonos', name: 'Audífonos', price: 600 }, { id: 'h_g_gato', name: 'Orejas de gato', price: 500 }, { id: 'h_g_rana', name: 'Ranita', price: 700 },
+  { id: 'h_g_pina', name: 'Piñita', price: 700 }, { id: 'h_g_concha', name: 'Concha', price: 800 },
 ];
 
 /** water masks, worn on the face (style.mask = index + 1, 0 = none). Only ever append. */
 export const SHOP_MASKS = [
   { id: 'm_nado', name: 'Gafas de nado', price: 200 }, { id: 'm_buceo', name: 'Buceo', price: 300 }, { id: 'm_surf', name: 'Gafas surf', price: 400 },
   { id: 'm_snorkel', name: 'Snorkel', price: 500 }, { id: 'm_estrella', name: 'Estrella', price: 600 },
+  { id: 'm_redondos', name: 'Redondos', price: 200 }, { id: 'm_sol', name: 'De sol', price: 250 }, { id: 'm_cuadrados', name: 'Cuadrados', price: 250 },
+  { id: 'm_aviador', name: 'Aviador', price: 350 }, { id: 'm_gato', name: 'Ojo de gato', price: 400 }, { id: 'm_corazon', name: 'Corazón', price: 500 },
+  { id: 'm_3d', name: 'Cine 3D', price: 500 }, { id: 'm_persiana', name: 'Persiana', price: 600 },
 ];
 
 /** surfers to unlock (style.toon → a player level, or coins): Nico, Zoe · Teo, Maya · Leo · Ivy. The rest are free. */
