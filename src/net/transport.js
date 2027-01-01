@@ -2,7 +2,7 @@
 // envelope the relay never parses: "b|<json>" broadcast, "s|<to>|<json>" to one member; incoming "m|<from>|<json>".
 // Control frames are JSON objects (welcome / join / leave / err / pong).
 
-export const PROTO = 1;
+export const PROTO = 2;   // 2 = app 1.1 (new weapons a 1.0 player does not know)
 
 // Where the relay lives: ?relay=… wins; a page served from this machine or the LAN talks to a local `wrangler dev`
 // relay on :8787; the public site talks to the deployed Worker.

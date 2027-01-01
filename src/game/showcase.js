@@ -31,6 +31,9 @@ import { isTouchDevice } from '../core/touch.js';
 import { WEAPONS } from '../config.js';
 import { weaponKeyColor } from './character.js';
 import { getWeaponDef } from './character-weapons.js';
+import { trimKids } from './character-geo.js';
+import { trimCast } from './newkid.js';
+import { trimHeadgear } from './headgear.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { GUN_SKINS } from './character-style.js';
 import { Beach, sceneFrame } from './beach.js';
@@ -3047,6 +3050,7 @@ export class Showcase {
     this.beach?.freeTextures?.();
   }
   freePortraits() {
+    trimKids(); trimCast(); trimHeadgear();
     this._pq = [];
     this._pcache.clear();
     if (this._pflight) return;   // a read-back is still out: its target stays until the next match
@@ -3088,10 +3092,10 @@ export class Showcase {
   _gunModel(kind, skinIndex, color) {
     const d = getWeaponDef(kind), skin = GUN_SKINS[skinIndex | 0];
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })), new THREE.Mesh(d.ink, getInkMaterial(color)));
+    g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint)), new THREE.Mesh(d.ink, getInkMaterial(color)));
     // the turning parts some weapons keep apart from their shell
-    if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }))); g.add(m); }
-    if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })));
+    if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint))); g.add(m); }
+    if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint)));
     g.userData.box = new THREE.Box3().setFromObject(g);
     // a pair of pistols shows as a pair, the second one tucked low behind the first (as on its card)
     if (d.dual || d.mirrorDual) {
@@ -3171,6 +3175,7 @@ export class Showcase {
     // kind 'gun': the water gun alone, in the colour picked for it, side on (Loadout's big picture)
     const gun = kind === 'gun' ? this._gunModel(req.weapon || 'shooter', req.style?.guns?.[req.weapon] ?? req.style?.gun, col) : null;
     const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
+    if (!gun && isTouchDevice() && (kind === 'body' || S <= 160)) c.setLod?.('game');   // small on a phone: the close-up tier would not show
     const a = this._anim();
     c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
     if (req.smile) c.smile?.();

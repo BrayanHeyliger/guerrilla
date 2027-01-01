@@ -774,7 +774,7 @@ export class ScreenFX {
     const paused = !!(m && m.paused);
     if (!inMatch && this._inMatch) this.reset();
     this._inMatch = inMatch;
-    const local = inMatch ? m.local : null;
+    const local = inMatch && !m.replaying ? m.local : null;   // the final replay is seen from outside: no water on the lens
     this._local = local;
     this.debugHold = Math.max(0, this.debugHold - dt);
     const active = inMatch || this.debugHold > 0;

@@ -5,6 +5,7 @@
 // Gamepad: radial dead zone + response curve sticks (padStick) and subtle dual-rumble (rumble), scaled by
 // settings.rumble (0..1, default 1) and only while the pad is the active device.
 import { G } from './ctx.js';
+import { NX } from './next.js';
 
 // keys whose browser default (focus moves, page scroll) must never fire while the game has the mouse
 const GAME_KEYS = new Set(['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Quote']);
@@ -184,9 +185,9 @@ export class Input {
   // A pulse only pre-empts a running one if it is at least as strong, so rapid fire never becomes a constant buzz.
   rumble(strong, weak, ms = 60) {
     const pad = this.pad;
-    if (!pad || this.lastDevice !== 'pad') return;
     const k = G.settings?.rumble ?? 1;
     if (!(k > 0)) return;
+    if (!pad || this.lastDevice !== 'pad') { if (this.touch.active && NX.value) this._phoneRumble(strong * k, weak * k, ms); return; }
     const act = pad.vibrationActuator;
     if (!act || !act.playEffect) return;
     const now = performance.now();
@@ -197,6 +198,21 @@ export class Input {
       const p = act.playEffect('dual-rumble', { startDelay: 0, duration: Math.round(ms), strongMagnitude: Math.min(1, strong * k), weakMagnitude: Math.min(1, weak * k) });
       if (p && p.catch) p.catch(() => {});
     } catch { /* unsupported */ }
+  }
+
+  // The same cues on a phone. The iPhone's motor plays short taps, not waves, so each pulse becomes one tap whose weight
+  // follows its strength: a tick per shot, a knock on a hard landing, a thump when you are soaked. A weaker tap never
+  // interrupts a stronger one, and ticks are spaced out so holding fire never turns into a buzz.
+  _phoneRumble(strong, weak, ms) {
+    const mag = Math.max(strong, weak * 0.75);
+    if (mag < 0.06) return;
+    const now = performance.now(), style = mag >= 0.52 ? 'HEAVY' : mag >= 0.24 ? 'MEDIUM' : 'LIGHT';
+    const gap = style === 'LIGHT' ? 120 : 55;
+    if (now - (this._tapT || 0) < gap && mag <= (this._tapMag || 0) * 1.3) return;
+    this._tapT = now; this._tapMag = mag; this.taps = (this.taps || 0) + 1;
+    const h = globalThis.Capacitor?.Plugins?.Haptics;
+    if (h) h.impact({ style }).catch?.(() => {});
+    else navigator.vibrate?.(Math.round(Math.min(90, 8 + mag * ms * 0.5)));
   }
 
   // Call once at the very end of each frame.

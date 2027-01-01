@@ -9,6 +9,7 @@
 //            colour = strand data (t, suckers, sinA) | cap flag (b ≥ 1.5) | gear rgb (r < 0 → team × g).
 //  • weapon plastic: aMat = material class (0 satin, 1 gloss, 2 rubber, 3 metal, 4 lens, 5 LED, 6 print).
 import * as THREE from 'three';
+import { KHD, KID_SKIN, kidWarm } from './kid-hd.js';
 import { FACE_SHADER, EYE_LOOK, FACE_LOOK } from './character-face.js';
 
 const NOISE = /* glsl */`
@@ -54,9 +55,12 @@ const HURT_FRAG = /* glsl */`
     iwHurtM = smoothstep(th - w, th + w, n);
     float rim = smoothstep(th - 0.05, th - w, n) * (1.0 - iwHurtM);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8, rim * 0.6);
-    diffuseColor.rgb = mix(diffuseColor.rgb, uHurt.rgb, iwHurtM);
+    diffuseColor.rgb = mix(diffuseColor.rgb, uHurt.rgb, iwHurtM * uWet.w);
   }
 `;
+
+// A hit never paints anybody in the rival's colour: the patch reads as soaked cloth and skin, darker and shiny.
+const SOAK_FRAG = HURT_FRAG.replace('mix(diffuseColor.rgb, uHurt.rgb,', 'mix(diffuseColor.rgb, diffuseColor.rgb * 0.66 + uHurt.rgb * 0.02,');
 
 function inject(shader, o) {
   let v = shader.vertexShader, f = shader.fragmentShader;
@@ -96,6 +100,7 @@ export function makeCharUniforms() {
     uSleeve: { value: new THREE.Vector4(0, 0, 0, 0) }, uSleeveC: { value: new THREE.Color('#000000') }, uSleeveC2: { value: new THREE.Color('#ffffff') },
     uHurt: { value: new THREE.Vector4(0, 0, 0, 0) },
     uHurtSeed: { value: 0 },
+    uWet: { value: new THREE.Vector4(0, 0, 0, 1) },     // wet.js: wetness, time, seed, enemy-colour share
     uFlash: { value: new THREE.Color(0, 0, 0) },
     uGlow: { value: new THREE.Color(0, 0, 0) },
     uLook: { value: new THREE.Vector2(0, 0) },
@@ -176,6 +181,20 @@ vec2 iwLidClose(int si, vec4 lid){
 }
 `;
 
+// the body under its clothes draws in, so no pose can push skin through the cloth: hips and thighs under the shorts, legs
+// under trousers (uSleeve.y = their hem), feet in closed shoes (uSleeve.w 1 / 3), arms in long sleeves (uSleeve.w 2 / 3)
+const UNDER_CLOTH = /* glsl */`
+if (dot(aHead, aHead) < 0.25) {
+  float ux = abs(position.x), uy = position.y, us = sign(position.x);
+  vec4 ua = step(vec4(5.5), skinIndex) * step(skinIndex, vec4(8.5)) + step(vec4(9.5), skinIndex) * step(skinIndex, vec4(12.5));   // arm bones
+  float lg = step(ux, 0.13) * (1.0 - step(0.72, uy)) * step(dot(ua, skinWeight), 0.4), lo = uSleeve.y > 0.01 ? uSleeve.y + 0.012 : 0.5;
+  float kl = lg * smoothstep(lo, lo + 0.03, uy);
+  transformed.xz = mix(transformed.xz, vec2(us * mix(0.083, 0.062, smoothstep(0.1, 0.62, uy)), mix(-0.002, -0.006, smoothstep(0.1, 0.6, uy))), 0.55 * kl);
+  if (uSleeve.w > 1.5) { float ka = step(0.13, ux) * smoothstep(0.57, 0.6, uy) * (1.0 - step(0.93, uy)); transformed.xz = mix(transformed.xz, vec2(us * mix(0.184, 0.146, clamp((uy - 0.542) / 0.404, 0.0, 1.0)), -0.014), 0.4 * ka); }
+  if (mod(uSleeve.w, 2.0) > 0.5) { float kf = lg * (1.0 - smoothstep(0.085, 0.1, uy)); transformed = mix(transformed, vec3(us * 0.084, 0.06, 0.02), 0.6 * kf); }
+}
+`;
+
 export function makeSkinMaterial(u, skinHex) {
   const m = new THREE.MeshPhysicalMaterial({
     color: skinHex, roughness: 0.6, metalness: 0, vertexColors: true, specularIntensity: 0.32,
@@ -190,6 +209,8 @@ export function makeSkinMaterial(u, skinHex) {
   // scatter: how far each channel wraps past the terminator, and the colour light picks up inside the skin
   const sssW = new THREE.Vector3(0.46, 0.22, 0.15).multiplyScalar(lerpN(1.0, 0.75, clampN((0.62 - lum) / 0.45)));
   const sssTint = new THREE.Color(1.0, 0.38, 0.26).lerp(new THREE.Color(0.75, 0.3, 0.2), clampN((0.6 - lum) / 0.4));
+  const HDK = KHD.on ? KID_SKIN : null;   // high-definition kids: fine grain, creases, palms and nails
+  if (HDK) { m.roughness = 0.54; m.specularIntensity = 0.6; m.sheen = 0.35; }
   m.onBeforeCompile = (shader) => {
     for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uMouth', 'uTeam', 'uFreckle']) shader.uniforms[k] = u[k];
     shader.uniforms.uTeam = u.uHair;
@@ -197,7 +218,7 @@ export function makeSkinMaterial(u, skinHex) {
     shader.uniforms.uLimbTeam = u.uTeam;
     shader.uniforms.uLid = u.uLid || { value: new THREE.Vector4() };
     shader.uniforms.uMouth2 = u.uMouth2 || { value: new THREE.Vector4() };
-    shader.uniforms.uSkinLum = { value: lum };
+    shader.uniforms.uSkinLum = { value: lum }; if (HDK) shader.uniforms.uKidWarm = { value: kidWarm(skinHex) };
     shader.uniforms.uSSSW = { value: sssW }; shader.uniforms.uSSSTint = { value: sssTint };
     Object.assign(shader.uniforms, faceUniforms());
     inject(shader, {
@@ -205,8 +226,8 @@ export function makeSkinMaterial(u, skinHex) {
         attribute vec3 aHead; attribute vec4 aFace; varying vec3 vHead; varying vec4 vFace; varying vec2 vIwUv;
         uniform vec4 uLid; uniform vec4 uMouth; uniform vec4 uMouth2;
         uniform vec3 uEyeC[2]; uniform mat3 uEyeM[2]; uniform mat3 uEyeMi[2];
-        uniform vec3 uMouthC; uniform vec3 uMouthU; uniform vec3 uMouthF; uniform float uMouthHW;`,
-      vBegin: bodyVBegin + 'vHead = aHead; vFace = aFace; vIwUv = uv; transformed = iwPos;',
+        uniform vec3 uMouthC; uniform vec3 uMouthU; uniform vec3 uMouthF; uniform float uMouthHW; uniform vec4 uPants; uniform vec4 uSleeve;`,
+      vBegin: bodyVBegin + 'vHead = aHead; vFace = aFace; vIwUv = uv; transformed = iwPos;' + UNDER_CLOTH,
       fPars: bodyFPars + /* glsl */`
         uniform vec4 uMouth; uniform vec4 uMouth2; uniform vec3 uTeam; uniform float uFreckle; uniform float uSkinLum;
         uniform vec3 uSSSW; uniform vec3 uSSSTint; uniform vec3 uMouthC; uniform vec3 uMouthF;
@@ -246,7 +267,7 @@ export function makeSkinMaterial(u, skinHex) {
           }
           return c;
         }
-        float iwSSS = 1.0; float iwThin = 0.0;` + FACE_GLSL,
+        float iwSSS = 1.0; float iwThin = 0.0;` + (HDK ? HDK.pars : '') + FACE_GLSL,
       fColor: /* glsl */`
         float iwVisor = 0.0; float iwHairP = 0.0; float iwH = 0.0; float iwNail = 0.0; float iwWet = 0.0; float iwTooth = 0.0; float iwAO = vFace.w; float iwInner = 0.0;
         float iwSub = floor(vEx + 0.5);
@@ -257,7 +278,7 @@ export function makeSkinMaterial(u, skinHex) {
         }
         if (iwSub > 0.5 && iwSub < 1.5) {                 // fingernail
           iwNail = 1.0; iwSSS = 0.3;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.84), 0.45);
+          diffuseColor.rgb = ${HDK ? 'mix(diffuseColor.rgb * 1.25, vec3(0.92, 0.55, 0.50), 0.34)' : 'mix(diffuseColor.rgb, vec3(1.0, 0.86, 0.84), 0.45)'};
         } else if (iwSub > 1.5 && iwSub < 2.5) {          // (legacy) inner ear
           diffuseColor.rgb *= vec3(1.0, 0.8, 0.76); iwThin = 1.0;
         } else if (iwSub > 7.5 && iwSub < 8.5) {          // ear: thin → translucent against back light; the cup (uv.x) is flushed
@@ -291,9 +312,10 @@ export function makeSkinMaterial(u, skinHex) {
           iwSSS = mix(iwSSS, 0.05, iwCloth);
           iwDark = iwCloth * (1.0 - smoothstep(0.02, 0.09, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));
           iwSSS *= 1.0 - iwDark; iwThin *= 1.0 - iwDark;
-          iwH += iwCloth * 0.0002 * sin(bp.y * 2600.0);
+          iwH += iwCloth * 0.0002 * sin(bp.y * 2600.0)${HDK ? ' * (1.0 - smoothstep(0.0002, 0.0006, fwidth(bp.y)))' : ''};
         }
         float hl = length(vHead);
+        ${HDK ? HDK.color : ''}
         if (hl > 0.5 && iwSub < 0.5) {
           vec3 d = vHead / hl;
           float az = atan(d.x, d.z), el = asin(clamp(d.y, -1.0, 1.0));
@@ -357,9 +379,9 @@ export function makeSkinMaterial(u, skinHex) {
             iwSSS *= 1.0 - 0.4 * vIwUv.y; iwVisor *= 1.0 - vIwUv.y; iwInner = vIwUv.y;
           }
         }
-      ` + HURT_FRAG,
+      ` + SOAK_FRAG,
       fRough: 'roughnessFactor = mix(roughnessFactor, 0.16, iwHurtM); roughnessFactor = mix(roughnessFactor, 0.48, iwVisor); roughnessFactor = mix(roughnessFactor, 0.35, iwHairP); roughnessFactor = mix(roughnessFactor, 0.22, iwNail); roughnessFactor = mix(roughnessFactor, 0.14, iwWet); roughnessFactor = mix(roughnessFactor, 0.28, iwTooth); roughnessFactor = mix(roughnessFactor, uPants.z > 7.5 && uPants.z < 8.5 ? 0.3 : 0.86, iwCloth);',
-      fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);',
+      fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);' + (HDK ? HDK.normal : ''),
       fEmissive: 'totalEmissiveRadiance += uFlash;',
       fLights: /* glsl */`
         #ifdef USE_CLEARCOAT
@@ -405,7 +427,7 @@ export function makeSkinMaterial(u, skinHex) {
           iwPos += dp * w;
         }`);
     // stylised SSS: replace the Lambert lobe of the direct light with a per-channel wrapped profile + ear translucency
-    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\n material.sheenColor *= 1.0 - iwDark;\n#endif\n material.specularColor *= 1.0 - 0.6 * iwDark; material.specularColorBlended *= 1.0 - 0.6 * iwDark;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (HDK ? ' material.specularColor *= 1.0 - 0.45 * iwCloth; material.specularF90 *= 1.0 - 0.45 * iwCloth;\n' : '') + '#ifdef USE_SHEEN\n material.sheenColor *= 1.0 - iwDark;\n#endif\n material.specularColor *= 1.0 - 0.6 * iwDark; material.specularColorBlended *= 1.0 - 0.6 * iwDark;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', /* glsl */`#include <lights_physical_pars_fragment>
       void RE_Direct_IwSkin(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
         vec3 dd = reflectedLight.directDiffuse;
@@ -432,7 +454,7 @@ export function makeSkinMaterial(u, skinHex) {
       #define RE_Direct RE_Direct_IwSkin`)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\n clearcoatNormal = normal;\n#endif');   // clearcoat 0 → no USE_CLEARCOAT (LIFE fix)
   };
-  m.customProgramCacheKey = () => 'gu-skin5';
+  m.customProgramCacheKey = () => 'gu-skin9' + (HDK ? 'hd' : '');
   return m;
 }
 const clampN = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -446,9 +468,9 @@ const lerpN = (a, b, t) => a + (b - a) * t;
 // colour sources (aEx)
 export const CS = { white: 0, team: 1, shirt: 2, shorts: 3, shoe: 4, sock: 5, sole: 6, strap: 7, shoe2: 8, outsole: 9, metal: 10, darkPlastic: 11, lace: 12, teamDark: 13, trim: 14 };
 // material classes (aCloth.y)
-export const MC = { jersey: 0, twill: 1, rib: 2, leather: 3, foam: 4, rubber: 5, plastic: 6, metal: 7, webbing: 8, mesh: 9, lace: 10, padding: 11, print: 12, skin: 13 };
+export const MC = { jersey: 0, twill: 1, rib: 2, leather: 3, foam: 4, rubber: 5, plastic: 6, metal: 7, webbing: 8, mesh: 9, lace: 10, padding: 11, print: 12, skin: 13, fur: 14, knit: 15, satin: 16 };
 // part ids (aCloth.x)
-export const PART = { none: 0, tee: 1, sleeve: 2, collar: 3, shorts: 4, shortLeg: 5, sock: 6, upper: 7, midsole: 8, outsole: 9, strap: 10, tongue: 11, tankCap: 12, gauge: 13, hem: 14, cuff: 15, cord: 16, collarPad: 17, plate: 18, heelTab: 19, toeCap: 20 };
+export const PART = { none: 0, tee: 1, sleeve: 2, collar: 3, shorts: 4, shortLeg: 5, sock: 6, upper: 7, midsole: 8, outsole: 9, strap: 10, tongue: 11, tankCap: 12, gauge: 13, hem: 14, cuff: 15, cord: 16, collarPad: 17, plate: 18, heelTab: 19, toeCap: 20, trouser: 21, longSleeve: 22 };
 
 // squid badge shared by the cloth prints and the headgear embroidery
 const EMBLEM = /* glsl */`
@@ -465,6 +487,43 @@ vec2 iwEmblem(vec2 q, float R) {
 }
 `;
 
+// cloth down a limb (same patterns as the far kids' painted legs in the skin shader), for trousers and long sleeves
+const LIMB_GLSL = /* glsl */`
+uniform vec4 uPants; uniform vec3 uPantsC; uniform vec3 uPantsC2; uniform vec4 uSleeve; uniform vec3 uSleeveC; uniform vec3 uSleeveC2;
+float iwLH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// cloth painted on a limb: k = height above the hem, ax = angle round the limb (0 front, ±pi/2 sides), out = outer side
+vec3 iwLimbCol(float pat, vec3 bp, float k, float ang, float outer, vec3 c1, vec3 c2) {
+  vec3 c = c1;
+  float circ = 0.045;
+  if (pat > 0.5 && pat < 1.5) {          // jeans: denim twill, outer seam with gold stitching, rolled hem
+    c *= 0.92 + 0.16 * iwLH(floor(vec2(bp.y * 900.0 + bp.x * 300.0, bp.z * 900.0)));
+    c = mix(c, c2, iwFill(abs(abs(ang - outer) - 0.12) * circ - 0.0007));
+    c = mix(c, c1 * 1.25, 1.0 - step(0.016, k));
+  } else if (pat > 1.5 && pat < 2.5) {   // stripey leggings
+    c = mix(c1, c2, step(0.5, fract(k / 0.03)));
+  } else if (pat > 2.5 && pat < 3.5) {   // tartan
+    float gx = abs(fract(ang * 1.3) - 0.5), gy = abs(fract(k / 0.05) - 0.5);
+    c = mix(c, c2, max(iwFill((gx - 0.04) * 0.05), iwFill((gy - 0.04) * 0.05)) * 0.85);
+    c = mix(c, c1 * 0.6, max(iwFill((abs(gx - 0.25) - 0.02) * 0.05), iwFill((abs(gy - 0.25) - 0.02) * 0.05)) * 0.6);
+  } else if (pat > 3.5 && pat < 4.5) {   // bones down the front, round joint at the knee / elbow
+    float bone = iwFill(abs(ang) * circ - 0.006);
+    c = mix(c, c2, bone);
+  } else if (pat > 4.5 && pat < 5.5) {   // reflective bands (yellow, silver centre) near the hem and at the knee
+    float b = min(abs(k - 0.045), abs(k - 0.16));
+    c = mix(c, c2, iwFill(b - 0.011)); c = mix(c, vec3(0.8, 0.82, 0.86), iwFill(b - 0.004));
+  } else if (pat > 5.5 && pat < 6.5) {   // cargo pocket on the outer thigh
+    float pk = iwFill(iwSdBox(vec2((ang - outer) * circ, k - 0.17), vec2(0.014, 0.03), 0.004));
+    c = mix(c, c1 * 0.78, pk); c = mix(c, c1 * 0.65, pk * (1.0 - step(0.012, abs(k - 0.192))));
+  } else if (pat > 6.5 && pat < 7.5) {   // joggers: twin side stripes, ribbed cuff
+    float d = abs(ang - outer) * circ;
+    c = mix(c, c2, iwFill(abs(d - 0.004) - 0.0018));
+    c = mix(c, c1 * 0.8, 1.0 - step(0.022, k));
+  } else if (pat > 7.5 && pat < 8.5) {   // neoprene: glossy black with a coloured panel down the side
+    c = mix(c, c2, iwFill(abs(ang - outer) * circ - 0.008));
+  }
+  return c;
+}
+`;
 const CLOTH_GLSL = /* glsl */`
 uniform vec3 uTeam; uniform vec3 uTeamC; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uShoe; uniform vec3 uSole; uniform vec3 uSock; uniform vec3 uStrap; uniform float uPattern;
 uniform vec3 uSuitA; uniform vec3 uSuitB; uniform vec3 uSuitC; uniform vec4 uSuitX; uniform vec4 uShortsP; uniform vec3 uShortsC2;
@@ -718,12 +777,6 @@ vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
     } else c = mix(c, B, cuffK);
   } else if (pat < 15.5) {                 // SUPERHERO: blue suit, yellow chest shield with a red star, red belt
     if (body) {
-      vec2 q = vec2(p.x, p.y - 0.86);
-      float sh = fr * iwFill(iwSdBox(vec2(q.x, q.y + abs(q.x) * 0.6), vec2(0.03, 0.022), 0.006));
-      c = mix(c, C, sh);
-      float a = atan(q.y, q.x), r = length(q);
-      float star = iwFill(r - (0.011 + 0.006 * cos(a * 5.0 - 1.5708)));
-      c = mix(c, B, sh * star);
       c = mix(c, B, step(0.012, hy) * step(hy, 0.036));
       c = mix(c, C, fr * iwFill(iwSdBox(vec2(p.x, hy - 0.024), vec2(0.01, 0.008), 0.002)));
     } else c = mix(c, B, cuffK);
@@ -941,13 +994,13 @@ export function makeClothMaterial(u) {
     sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 1, clearcoatRoughness: 0.3,
   });
   m.onBeforeCompile = (shader) => {
-    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern', 'uSuitA', 'uSuitB', 'uSuitC', 'uSuitX', 'uShortsP', 'uShortsC2', 'uTopA', 'uTopB', 'uTopX']) shader.uniforms[k] = u[k];
+    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern', 'uSuitA', 'uSuitB', 'uSuitC', 'uSuitX', 'uShortsP', 'uShortsC2', 'uTopA', 'uTopB', 'uTopX', 'uPants', 'uPantsC', 'uPantsC2', 'uSleeve', 'uSleeveC', 'uSleeveC2']) shader.uniforms[k] = u[k];
     // heat jerseys: the rash guard is the TEAM colour; the outfit colour becomes its graphics
     shader.uniforms.uTeamC = u.uTeam; shader.uniforms.uShirt = u.uTeam; shader.uniforms.uTeam = u.uAccent;
     inject(shader, {
       vPars: bodyVPars + 'attribute vec3 aCloth; varying vec3 vCloth; varying vec2 vIwUv; attribute float aOcc; varying float vOcc;',
       vBegin: bodyVBegin + 'vCloth = aCloth; vIwUv = uv; vOcc = aOcc;',
-      fPars: bodyFPars + CLOTH_GLSL,
+      fPars: bodyFPars + CLOTH_GLSL + LIMB_GLSL,
       fColor: /* glsl */`
         float iwH = 0.0; float iwAO = 1.0 - clamp(vOcc, 0.0, 0.95); float iwCls = floor(vCloth.y + 0.5); float iwPart = floor(vCloth.x + 0.5);
         float iwGloss = 0.0; float iwShine = 0.0; // extra clearcoat / sheen tweaks from decorations
@@ -1224,6 +1277,28 @@ export function makeClothMaterial(u) {
             vec2 q = vec2(uv.x, uv.y) * 38.0;
             float quilt = iwStroke(fract(q.x + q.y) - 0.5, 0.03) + iwStroke(fract(q.x - q.y) - 0.5, 0.03);
             iwH -= 0.0004 * quilt; iwAO *= 1.0 - 0.18 * quilt;
+          } else if (iwPart == 21.0) { // TROUSER leg: uv = (theta: 0 inseam, 0.5 outer seam; metres down the leg)
+            float bx = abs(p.x), ang = atan(bx - mix(0.084, 0.078, clamp((p.y - 0.08) / 0.54, 0.0, 1.0)), p.z);
+            base = uShortsP.x > 0.5 ? iwShortsCol(p, uv) : iwLimbCol(uPants.z, p, p.y - uPants.y, ang, 1.5708, uPantsC, uPantsC2);
+            float dxs = abs(uv.x - 0.5) * 0.4, dxi = min(uv.x, 1.0 - uv.x) * 0.4;
+            iwH -= 0.0005 * (exp(-pow(dxs / 0.0016, 2.0)) + exp(-pow(dxi / 0.0016, 2.0)));
+            float ss = iwStroke(dxs - 0.0045, 0.00045) * iwDash(p.y, 0.005, 0.6);
+            base = mix(base, base * 0.72 + 0.02, ss * iwLod(p.y, 0.005));
+            if (uSuitX.x > 0.0 && uPattern > 9.5) base = mix(base, uSuitX.z > 0.5 ? uSuitC : uSuitB, iwStroke(dxs, uSuitX.x));
+            else if (uPattern > 0.5 && uPattern < 2.5) base = mix(base, uTeam, iwStroke(dxs, 0.0065));
+            else if (uPattern > 7.5 && uPattern < 8.5) base = mix(base, uTeam, iwStroke(dxs, 0.011));
+            else if (uPattern > 8.5 && uPattern < 9.5) base = mix(base, vec3(0.95), iwStroke(dxs - 0.0075, 0.0026));
+            float hs = iwStroke(vCloth.z - uv.y - 0.012, 0.00045) * iwDash(uv.x * 0.36, 0.005, 0.6);
+            base = mix(base, base * 0.72 + 0.02, hs * iwLod(uv.x * 0.36, 0.005));
+            iwH += 0.0006 * (iwFbm(vec3(p.x * 30.0, p.y * 55.0, p.z * 30.0)) - 0.5);
+          } else if (iwPart == 22.0) { // LONG SLEEVE: uv = (theta, metres down the arm)
+            float ang = atan(abs(p.x) - mix(0.184, 0.146, clamp((p.y - 0.542) / 0.404, 0.0, 1.0)), p.z + 0.014);
+            base = iwLimbCol(uSleeve.z, p, p.y - 0.556, ang, 1.5708, uSleeveC, uSleeveC2);
+            float dxi = min(abs(uv.x - 0.5), 1.0) * 0.2;
+            iwH -= 0.0005 * exp(-pow(dxi / 0.0015, 2.0));
+            float hs = iwStroke(vCloth.z - uv.y - 0.011, 0.00045) * iwDash(uv.x * 0.2, 0.005, 0.6);
+            base = mix(base, base * 0.72 + 0.02, hs * iwLod(uv.x * 0.2, 0.005));
+            iwH += 0.0005 * (iwFbm(vec3(p.x * 40.0, p.y * 60.0, p.z * 40.0)) - 0.5);
           } else if (iwPart == 16.0) { // drawcord: twisted
             iwH += 0.0003 * sin(uv.x * 900.0 + uv.y * 6.2831 * 3.0);
           }
@@ -1242,18 +1317,24 @@ export function makeClothMaterial(u) {
           } else if (iwCls == 8.0) { // webbing: cross ribs
             float k = sin(uv.x * 2600.0);
             iwH += 0.00004 * k * iwLod(uv.x * 2600.0, 6.2831);
+          } else if (iwCls == 14.0) { // fur: soft tufts
+            float fu = iwFbm(p * 210.0), fv = iwNoise(p * 560.0);
+            iwH += (0.0016 * fu + 0.0007 * fv) * iwLod(p.y * 210.0, 1.0); base *= 0.78 + 0.34 * fu + 0.08 * fv;
+          } else if (iwCls == 15.0) { // terry / chunky knit
+            float kx = atan(p.x, p.z) * 46.0, ky = p.y * 170.0; float kn = abs(sin(kx)) * (0.6 + 0.4 * sin(ky * 6.2831));
+            iwH += 0.0009 * kn * iwLod(kx * 0.3, 1.0); base *= 0.84 + 0.2 * kn;
           } else if (iwCls == 10.0) { // lace braid
             iwH += 0.00012 * sin(uv.x * 1800.0) * iwLod(uv.x * 1800.0, 6.2831);
           }
           diffuseColor.rgb *= base;
         }
-      ` + HURT_FRAG,
+      ` + SOAK_FRAG,
       fRough: /* glsl */`
         {
           float r = 0.84;
           if (iwCls == 1.0) r = 0.8; else if (iwCls == 2.0) r = 0.86; else if (iwCls == 3.0) r = 0.46; else if (iwCls == 4.0) r = 0.62;
           else if (iwCls == 5.0) r = 0.86; else if (iwCls == 6.0) r = 0.3; else if (iwCls == 7.0) r = 0.28; else if (iwCls == 8.0) r = 0.7;
-          else if (iwCls == 9.0) r = 0.74; else if (iwCls == 10.0) r = 0.8; else if (iwCls == 11.0) r = 0.78; else if (iwCls == 12.0) r = 0.5; else if (iwCls == 13.0) r = 0.6;
+          else if (iwCls == 9.0) r = 0.74; else if (iwCls == 10.0) r = 0.8; else if (iwCls == 11.0) r = 0.78; else if (iwCls == 12.0) r = 0.5; else if (iwCls == 13.0) r = 0.6; else if (iwCls == 14.0) r = 0.95; else if (iwCls == 15.0) r = 0.92; else if (iwCls == 16.0) r = 0.36;
           roughnessFactor = mix(r, r * 0.55, clamp(iwShine, 0.0, 1.0));
           roughnessFactor = mix(roughnessFactor, 0.16, iwHurtM);
         }
@@ -1275,6 +1356,9 @@ export function makeClothMaterial(u) {
           else if (iwCls == 9.0) { sh = 0.4; shr = 0.4; }
           else if (iwCls == 10.0) { sh = 0.5; shr = 0.4; }
           else if (iwCls == 11.0) { sh = 0.7; shr = 0.35; }
+          else if (iwCls == 14.0) { sh = 1.0; shr = 0.3; }     // fur
+          else if (iwCls == 15.0) { sh = 0.7; shr = 0.5; }     // chunky knit
+          else if (iwCls == 16.0) { sh = 0.5; shr = 0.25; cc = 0.25; ccr = 0.35; }   // satin
           cc = max(cc, iwShine * 0.6); ccr = mix(ccr, 0.15, clamp(iwShine, 0.0, 1.0));
           cc = mix(cc, 1.0, iwHurtM);
           #ifdef USE_CLEARCOAT
@@ -1289,7 +1373,7 @@ export function makeClothMaterial(u) {
       fAO: 'reflectedLight.indirectDiffuse *= iwAO; reflectedLight.directDiffuse *= mix(1.0, iwAO, 0.35); reflectedLight.indirectSpecular *= mix(1.0, iwAO, 0.7);',
     });
   };
-  m.customProgramCacheKey = () => 'gu-cloth4';
+  m.customProgramCacheKey = () => 'gu-cloth6';
   return m;
 }
 
@@ -1525,7 +1609,7 @@ export function makeHairMaterial(u) {
             diffuseColor.rgb *= mix(0.66, 1.0, vHair.z);
           }
         }
-      ` + HURT_FRAG,
+      ` + SOAK_FRAG,
       fRough: 'roughnessFactor = iwGear > 0.5 ? (iwGearCls == 1.0 ? 0.26 : iwGearCls == 2.0 ? 0.85 : iwGearCls == 3.0 ? 0.7 : iwGearCls > 3.5 ? 0.84 : 0.3) : roughnessFactor; roughnessFactor = mix(roughnessFactor, 0.2, iwHurtM); roughnessFactor = mix(roughnessFactor, 0.42, iwSuck * (1.0 - step(0.5, iwCup)));',
       fMetal: 'metalnessFactor = (iwGear > 0.5 && iwGearCls == 1.0) ? 1.0 : 0.0;',
       fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);',
@@ -1972,22 +2056,43 @@ export function makeSquidMaterial(u, ghost = false) {
 // 5 LED (emissive vertex colour) · 6 matte print
 // ================================================================================================
 let _plastic = null;
+// paint sheets of the toy weapons (512², assets/weapons/skin): loaded the first time a weapon is built, shared after that
+const _paint = new Map();
+// the main colour of each toy: shown until its sheet arrives, and what Loadout → COLOR repaints
+export const TOY_KEY = { shooter: '#4aa3dd', pinza: '#f2513a', tiburon: '#3f88b8', rana: '#57c443', coco: '#8c5a33', estrella: '#ff7d33', pez: '#ffb330', caracola: '#f79fc0', twins: '#ff7427', blaster: '#3c62d8', spinner: '#a25bdc', charger: '#2f8fc2', roller: '#4db552', brush: '#9460d6', bucket: '#ff5548', blade: '#2f86b8', bow: '#2f6fb5',
+  trap_mine: '#5a2d9c', trap_clam: '#f2719e', trap_geyser: '#e9c98a', trap_soap: '#ff8fc0', trap_box: '#2b3a86', trap_ball: '#fbfaf5', trap_shark: '#2f86e0', trap_octopus: '#a455e0', trap_crab: '#ff5a45' };
+function toyPaint(kind) {
+  if (!_paint.has(kind)) {
+    const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; _paint.set(kind, t);
+    const px = document.createElement('canvas'); px.width = px.height = 64; const g = px.getContext('2d'); g.fillStyle = TOY_KEY[kind] || '#dfe6ee'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.fillRect(0, 62, 2, 2); t.image = px; t.needsUpdate = true;
+    const im = new Image(); im.onload = () => { t.dispose(); t.image = im; t.needsUpdate = true; }; im.src = `assets/weapons/skin/${kind}.webp`;
+  }
+  return _paint.get(kind);
+}
 const _skinned = new Map();
 export const WMAT = { satin: 0, gloss: 1, rubber: 2, metal: 3, lens: 4, led: 5, print: 6 };
 /** Weapon plastic. skin (vestidor, character-style.js GUN_SKINS): { a, b } recolours the light shell to `a` and the dark
  *  trim to `b` on satin / gloss / print surfaces (rubber, metal, lenses, LEDs and saturated decals keep their colour).
  *  All skins share one shader program (only two uniforms differ); no skin = the original material, untouched. */
-export function getPlasticMaterial(skin = null) {
+export function getPlasticMaterial(skin = null, paint = null) {
+  if (paint && !(skin && skin.a)) {
+    if (!_skinned.has(paint)) {
+      const base = getPlasticMaterial(), m = base.clone(); m.name = 'iw-plastic-' + paint; m.map = toyPaint(paint);
+      m.onBeforeCompile = (shader) => base._iwCompile(shader, false); m.customProgramCacheKey = base.customProgramCacheKey;
+      _skinned.set(paint, m);
+    }
+    return _skinned.get(paint);
+  }
   if (skin && skin.a) {
     // skin.key: the weapon's own main colour (toy-animal guns); only that hue is repainted, eyes and bellies stay
-    const key = skin.a + skin.b + (skin.key ? skin.key.join(',') : '');
+    const key = skin.a + skin.b + (skin.key ? skin.key.join(',') : '') + (paint || '');
     if (!_skinned.has(key)) {
       const base = getPlasticMaterial();
-      const m = base.clone(); m.name = 'iw-plastic-skin';
+      const m = base.clone(); m.name = 'iw-plastic-skin'; if (paint) m.map = toyPaint(paint);
       const uA = { value: new THREE.Color(skin.a) }, uB = { value: new THREE.Color(skin.b) };
       const uK = { value: new THREE.Vector4(...(skin.key ? [...skin.key, 1] : [0, 0, 0, 0])) };
       m.onBeforeCompile = (shader) => { shader.uniforms.uSkinA = uA; shader.uniforms.uSkinB = uB; shader.uniforms.uSkinKey = uK; base._iwCompile(shader, true); };
-      m.customProgramCacheKey = () => 'iw-plastic3-skin';
+      m.customProgramCacheKey = () => 'iw-plastic4-skin';
       _skinned.set(key, m);
     }
     return _skinned.get(key);
@@ -1996,16 +2101,16 @@ export function getPlasticMaterial(skin = null) {
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.4, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.1, name: 'iw-plastic' });
     m._iwCompile = (shader, skinned) => {
       inject(shader, {
-        vPars: 'attribute float aMat; varying float vMat; varying vec3 vWPos;',
-        vBegin: 'vMat = aMat; vWPos = position;',
-        fPars: 'varying float vMat; varying vec3 vWPos;' + (skinned ? 'uniform vec3 uSkinA; uniform vec3 uSkinB; uniform vec4 uSkinKey;' : '') + NOISE + BUMP,
+        vPars: 'attribute float aMat; attribute float aAo; varying float vMat; varying float vAo; varying vec3 vWPos;',
+        vBegin: 'vMat = aMat; vAo = aAo; vWPos = position;',
+        fPars: 'varying float vMat; varying float vAo; varying vec3 vWPos;' + (skinned ? 'uniform vec3 uSkinA; uniform vec3 uSkinB; uniform vec4 uSkinKey;' : '') + NOISE + BUMP + BEADS,
         fColor: (skinned ? /* glsl */`
           {
             float sm = floor(vMat + 0.5);
             vec3 c0 = diffuseColor.rgb;
             float sat = max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b));
             if (uSkinKey.w > 0.5) {
-              if (sm == 0.0 || sm == 1.0 || sm == 6.0) {
+              if (sm == 0.0 || sm == 1.0 || sm == 6.0 || sm == 7.0 || sm == 8.0 || sm == 9.0 || sm == 10.0) {
                 float hi = max(c0.r, max(c0.g, c0.b));
                 vec3 ch = c0 - vec3(dot(c0, vec3(0.3333))), kc = uSkinKey.rgb - vec3(dot(uSkinKey.rgb, vec3(0.3333)));
                 if (sat > 0.45 * hi && sat > 0.02 && dot(normalize(ch), normalize(kc)) > 0.9) {
@@ -2019,44 +2124,119 @@ export function getPlasticMaterial(skin = null) {
               diffuseColor.rgb = mix(uSkinB * clamp(L / 0.025, 0.7, 1.5), uSkinA * clamp(L / 0.78, 0.8, 1.08), k);
             }
           }` : '') + /* glsl */`
-          float iwM = floor(vMat + 0.5); float iwH = 0.0; vec3 iwLed = vec3(0.0);
-          if (iwM == 2.0) {                   // rubber: diamond knurl
+          float iwM = floor(vMat + 0.5); float iwH = 0.0; vec3 iwLed = vec3(0.0); float iwR = 0.0;
+          float iwFine = iwLod(vWPos.y * 420.0, 1.0);            // 1 up close, 0 once the fine grain is under a pixel
+          vec3 iwN0 = normalize(vNormal), iwV0 = normalize(vViewPosition);
+          // a bevel catches light and loses its paint first: curvature read from the normal, no extra data
+          float iwCurv = length(fwidth(vNormal)) / max(length(fwidth(vViewPosition)), 1e-5);
+          float iwEdge = smoothstep(260.0, 760.0, iwCurv) * iwLod(vWPos.y * 120.0, 1.0);
+          float iwTone = iwNoise(vWPos * 55.0) - 0.5;
+          if (iwM == 7.0) {                          // toy skin: soft vinyl, mottled, fine pores
+            diffuseColor.rgb *= 1.0 + 0.2 * (iwFbm(vWPos * 120.0) - 0.5);
+            iwH += 0.00006 * (iwNoise(vWPos * 900.0) - 0.5) * iwFine; iwR = 0.36 + 0.14 * iwTone;
+          } else if (iwM == 2.0) {                   // rubber: diamond knurl
             vec3 q = vWPos * 520.0;
             float k = abs(fract((q.x + q.y + q.z) * 0.5) - 0.5) + abs(fract((q.y - q.z + q.x * 0.3) * 0.5) - 0.5);
-            iwH += 0.0003 * smoothstep(0.25, 0.6, k) * iwLod(vWPos.y * 520.0, 2.0);
-          } else if (iwM == 3.0) {            // brushed metal streaks along the weapon axis
+            iwH += 0.0003 * smoothstep(0.25, 0.6, k) * iwLod(vWPos.y * 520.0, 2.0); iwR = 0.74;
+          } else if (iwM == 3.0) {                   // turned metal: fine rings and streaks
             float br = iwNoise(vec3(vWPos.x * 1800.0, vWPos.y * 1800.0, vWPos.z * 40.0));
-            diffuseColor.rgb *= 0.9 + 0.2 * br;
+            diffuseColor.rgb *= 0.9 + 0.2 * br; iwR = 0.2 + 0.16 * br;
           } else if (iwM == 5.0) {
-            iwLed = diffuseColor.rgb * 2.2;
-          } else if (iwM == 0.0) {            // satin: faint moulding texture
-            iwH += 0.00004 * (iwNoise(vWPos * 1400.0) - 0.5) * iwLod(vWPos.y * 1400.0, 1.0);
+            iwLed = diffuseColor.rgb * 2.2; iwR = 0.25;
+          } else if (iwM == 8.0) {                   // sponge: open pores
+            float po = iwNoise(vWPos * 210.0), pf = iwNoise(vWPos * 430.0 + 9.0), pit = smoothstep(0.62, 0.8, po) + 0.6 * smoothstep(0.66, 0.84, pf);
+            diffuseColor.rgb *= 1.06 - 0.42 * min(pit, 1.0); iwH -= 0.0009 * min(pit, 1.2) * iwLod(vWPos.y * 210.0, 1.0); iwR = 0.86;
+          } else if (iwM == 9.0) {                   // coconut husk: fibres along the nut
+            float fb = iwNoise(vec3(vWPos.xy * 620.0, vWPos.z * 46.0)), fc = iwNoise(vec3(vWPos.xy * 190.0 + 3.0, vWPos.z * 30.0));
+            diffuseColor.rgb *= 0.62 + 0.5 * fb + 0.28 * fc; iwH += 0.0005 * fb * iwFine; iwR = 0.84;
+          } else if (iwM == 10.0) {                  // mother of pearl
+            float fr = 1.0 - abs(dot(iwN0, iwV0)); vec3 ir = 0.5 + 0.5 * cos(6.2832 * (fr * 1.15 + iwFbm(vWPos * 30.0) * 0.5 + vec3(0.0, 0.33, 0.62)));
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (0.78 + 0.5 * ir), 0.34); iwR = 0.24;
+          } else if (iwM == 1.0) {                   // painted gloss: hairline scuffs in the lacquer
+            iwR = 0.17 + 0.16 * smoothstep(0.45, 0.8, iwNoise(vec3(vWPos.x * 300.0, vWPos.y * 90.0, vWPos.z * 300.0))); diffuseColor.rgb *= 1.0 + 0.07 * iwTone;
+          } else if (iwM == 4.0) iwR = 0.035;
+          else if (iwM == 6.0) iwR = 0.6;
+          else { iwH += 0.00005 * (iwNoise(vWPos * 1400.0) - 0.5) * iwLod(vWPos.y * 1400.0, 1.0); iwR = 0.42 + 0.1 * iwTone; }   // satin: moulding grain
+          if (iwM < 1.5) { float w = iwEdge * smoothstep(0.35, 0.7, iwNoise(vWPos * 260.0)); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7 + vec3(0.2, 0.21, 0.22), 0.55 * w); iwR += 0.12 * w; }
+          // beads of water left on the plastic (never on rubber, sponge or prints)
+          float iwBd = 0.0;
+          if (iwM == 7.0 || iwM < 1.5 || iwM == 10.0) {
+            float lod = iwLod(vWPos.y * 105.0, 1.0);
+            if (lod > 0.01) { iwBd = iwBeads(vWPos * 105.0) * lod; iwH += 0.0034 * iwBd; iwR = mix(iwR, 0.04, smoothstep(0.02, 0.1, iwBd)); diffuseColor.rgb *= 1.0 - 0.1 * smoothstep(0.0, 0.08, iwBd) + 0.5 * iwBd; }
           }
+          float iwOcc = clamp(vAo, 0.0, 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.46, 0.5), iwOcc * 0.85);
         `,
-        fRough: 'roughnessFactor = iwM == 1.0 ? 0.2 : iwM == 2.0 ? 0.82 : iwM == 3.0 ? 0.3 : iwM == 4.0 ? 0.04 : iwM == 5.0 ? 0.25 : iwM == 6.0 ? 0.62 : 0.42;',
+        fRough: 'roughnessFactor = clamp(iwR, 0.03, 1.0);',
         fMetal: 'metalnessFactor = iwM == 3.0 ? 1.0 : 0.0;',
         fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);',
         fEmissive: 'totalEmissiveRadiance += iwLed;',
+        fAO: 'reflectedLight.indirectDiffuse *= 1.0 - 0.75 * iwOcc; reflectedLight.indirectSpecular *= 1.0 - 0.8 * iwOcc;',
         fLights: /* glsl */`
           #ifdef USE_CLEARCOAT
-            material.clearcoat = iwM == 1.0 ? 1.0 : iwM == 4.0 ? 1.0 : iwM == 0.0 ? 0.25 : iwM == 3.0 ? 0.2 : 0.0;
-            material.clearcoatRoughness = iwM == 4.0 ? 0.02 : 0.1;
+            material.clearcoat = iwM == 1.0 || iwM == 4.0 || iwM == 10.0 ? 1.0 : iwM == 7.0 ? 0.55 : iwM == 0.0 ? 0.25 : iwM == 3.0 ? 0.2 : 0.0;
+            material.clearcoatRoughness = iwM == 4.0 ? 0.02 : iwM == 7.0 ? 0.16 : 0.08;
           #endif
         `,
       });
     };
     m.onBeforeCompile = (shader) => m._iwCompile(shader, false);
-    m.customProgramCacheKey = () => 'iw-plastic3';
+    m.customProgramCacheKey = () => 'iw-plastic4';
     _plastic = m;
   }
   return _plastic;
 }
+// little domes of water on a surface: 8 nearby cells, a drop in about half of them (p in cells; returns height 0..~0.4)
+const BEADS = /* glsl */`
+float iwBeads(vec3 p){
+  vec3 i = floor(p - 0.5); float h = 0.0;
+  for (int k = 0; k < 8; k++) {
+    vec3 c = i + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+    float a = iwHash(c); if (a < 0.42) continue;
+    float b = iwHash(c + 17.3), e = iwHash(c + 5.1), r = 0.12 + 0.3 * b * b;
+    vec3 d = p - (c + 0.5 + (vec3(b, e, a) - 0.5) * 0.45);
+    h = max(h, r * (1.0 - dot(d, d) / (r * r)));
+  }
+  return h;
+}
+`;
 const _inkCache = new Map();
-/** Glossy team ink for weapon parts, cached by hex. */
+/** Glossy team water for weapon parts, cached by hex. Parts that carry a tank (aTank: centre, −radius) are drawn as a clear
+ *  tube with the water inside it: the level stays flat with the world however the weapon tilts, ripples, and bubbles rise. */
+const INK_TIME = { value: 0 };
 export function getInkMaterial(color) {
   const hex = color.getHexString();
   if (!_inkCache.has(hex)) {
-    const m = new THREE.MeshPhysicalMaterial({ color: color.clone().lerp(new THREE.Color(0.8, 0.95, 1), 0.16), transparent: true, opacity: 0.84, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.4, sheenRoughness: 0.3, sheenColor: color.clone().lerp(new THREE.Color(1, 1, 1), 0.5), name: 'iw-ink-' + hex });
+    const m = new THREE.MeshPhysicalMaterial({ color: color.clone().lerp(new THREE.Color(0.8, 0.95, 1), 0.1), transparent: true, opacity: 0.9, roughness: 0.1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, sheen: 0.4, sheenRoughness: 0.3, sheenColor: color.clone().lerp(new THREE.Color(1, 1, 1), 0.5), name: 'iw-ink-' + hex });
+    m.onBeforeRender = () => { INK_TIME.value = (performance.now() / 1000) % 600; };
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uInkT = INK_TIME;
+      inject(shader, {
+        vPars: 'attribute vec4 aTank; attribute float aAo; varying vec4 vTk; varying float vAo; varying vec3 vWPos;',
+        vBegin: `vAo = aAo; vWPos = position; vTk = vec4(0.0);
+          if (aTank.w < 0.0) { vec3 tc = (modelMatrix * vec4(aTank.xyz, 1.0)).xyz, tp = (modelMatrix * vec4(position, 1.0)).xyz; vTk = vec4((tp - tc) / max(-aTank.w * length(modelMatrix[0].xyz), 1e-4), 1.0); }`,
+        fPars: 'uniform float uInkT; varying vec4 vTk; varying float vAo; varying vec3 vWPos;' + NOISE + BEADS,
+        fColor: /* glsl */`
+          float iwFr = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          if (vTk.w > 0.5) {
+            vec3 q = vTk.xyz; float lv = 0.34 + 0.05 * sin(uInkT * 3.1 + q.x * 3.0) + 0.035 * sin(uInkT * 4.7 + q.z * 4.0);
+            float w = max(fwidth(q.y), 0.01), under = 1.0 - smoothstep(lv - w, lv + w, q.y);
+            vec3 deep = diffuseColor.rgb * mix(0.5, 1.15, smoothstep(-1.0, lv, q.y));
+            deep += 0.16 * smoothstep(0.55, 0.8, iwNoise(q * 3.4 + vec3(0.0, uInkT * 0.5, uInkT * 0.3)));       // light playing in the water
+            float bb = iwBeads(q * 2.7 + vec3(0.15 * sin(uInkT * 2.0), -uInkT * 1.5, 0.0)) * iwLod(q.y * 2.7, 1.0);
+            deep = mix(deep, vec3(0.93, 0.99, 1.0), 0.75 * smoothstep(0.03, 0.1, bb) * (1.0 - 0.6 * smoothstep(0.12, 0.2, bb)));
+            float line = 1.0 - smoothstep(0.0, 0.07 + w, abs(q.y - lv));
+            deep = mix(deep, vec3(0.95, 1.0, 1.0), 0.7 * line);
+            vec3 air = vec3(0.86, 0.95, 1.0);
+            diffuseColor.rgb = mix(air, deep, max(under, line)); diffuseColor.a = mix(0.26, 0.93, max(under, line * 0.9));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.99, 1.0), 0.45 * iwFr * iwFr * iwFr); diffuseColor.a = max(diffuseColor.a, 0.75 * iwFr * iwFr);
+          } else {
+            diffuseColor.rgb *= 1.0 + 0.16 * (iwNoise(vWPos * 60.0) - 0.5); diffuseColor.rgb *= 1.0 - 0.4 * clamp(vAo, 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.98, 1.0), 0.22 * iwFr * iwFr);
+          }`,
+      });
+    };
+    m.customProgramCacheKey = () => 'iw-ink2';
     _inkCache.set(hex, m);
   }
   return _inkCache.get(hex);

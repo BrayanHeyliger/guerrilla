@@ -33,7 +33,7 @@
 /* drawn from the top; mirrored so your arc sits on the left, under your number */
 .rs-ring svg { rotate: -90deg; scale: 1 -1; }
 .rs-ring span { position: absolute; inset: calc(17 * var(--p)); border-radius: 50%; background: #fff; color: #17224a; display: grid; place-items: center; font-weight: 900; font-size: max(13px, calc(27 * var(--p))); }
-.rs-tag { position: absolute; right: calc(-6 * var(--p)); top: calc(-14 * var(--p)); display: flex; align-items: center; gap: .3em; padding: max(2px, calc(4 * var(--p))) calc(10 * var(--p)); border-radius: 99px 99px 99px 3px; background: #6fe3b5; color: #0f2a35; font-size: max(10px, calc(13 * var(--p))); font-weight: 800; text-transform: uppercase; }
+.rs-tag { position: absolute; left: 50%; translate: -50% 0; top: calc(-19 * var(--p)); white-space: nowrap; display: flex; align-items: center; gap: .3em; padding: max(2px, calc(4 * var(--p))) calc(10 * var(--p)); border-radius: 99px; background: #6fe3b5; color: #0f2a35; font-size: max(10px, calc(13 * var(--p))); font-weight: 800; text-transform: uppercase; }
 .rs-tag i { width: 1.1em; height: 1.1em; }
 .rs-panel > .rs-xp { top: 79%; left: calc(var(--sl) + 222 * var(--x)); width: max(128px, calc(226 * var(--p))); padding-bottom: calc(8 * var(--p)); border-radius: calc(12 * var(--p)); background: rgba(32, 72, 112, .55); border: max(1.5px, calc(2.5 * var(--p))) solid #8fe0ee; box-shadow: 0 0 calc(18 * var(--p)) rgba(80, 200, 240, .35); text-align: center; overflow: hidden; }
 .rs-xp__head { background: #e9f8fb; color: #17224a; font-weight: 800; font-size: max(12px, calc(21 * var(--p))); text-transform: uppercase; padding: max(2px, calc(5 * var(--p))) 0; }

@@ -194,6 +194,25 @@ export const INK_COLOR = /* glsl */`
     float froth = 0.0;
     gFoam = clamp(max(max(shore, meet) * 0.9, froth), 0.0, 1.0) * gInk;
     inkCol = mix(inkCol, vec3(0.93, 0.98, 1.0), gFoam * 0.86);
+    if (uNx > 0.5) {
+      // clear water: the soaked ground stays visible and the team tint builds up with depth (absorption), so a puddle is
+      // glassy at its rim and richest in the middle; thin bright caustic threads and a fine broken foam line, no cream
+      float d = hs * (wallF ? 0.6 : 0.56 + 0.6 * smoothstep(0.2, 0.8, swell));
+      vec3 tn = team / max(max(team.r, team.g), max(team.b, 1e-3));
+      tn = mix(tn, vec3(0.3, 0.86, 1.0), 0.32);
+      vec3 trans = exp(-((1.0 - tn) * 1.9 + 0.06) * d);
+      float gl = dot(base, vec3(0.2126, 0.7152, 0.0722));
+      vec3 ground = mix(vec3(gl), base, mix(0.85, 0.35, clamp(d, 0.0, 1.0))) * mix(0.84, 1.02, hs);
+      float web = cau * cau * (1.2 + cau);
+      vec3 scat = tn * (1.0 - exp(-1.25 * d)) * (0.26 + 0.16 * swell);
+      inkCol = ground * (1.0 + 0.9 * web) * trans + scat + (tn * 0.45 + 0.55) * web * 0.34 * wNear * hs;
+      inkCol = mix(vec3(dot(inkCol, vec3(0.2126, 0.7152, 0.0722))), inkCol, mix(1.06, 0.84, smoothstep(-0.1, 0.1, tn.g - tn.b))) * vec3(1.0, 0.98, 1.02);   // soft colour, never neon
+      // foam: one thin lacy line at the rim, and where the two waters meet
+      float bub = 0.6 * vnoise(fq * 1.3 + 3.0) + 0.4 * vnoise(fq * 3.1);
+      float rim = 1.0 - smoothstep(0.16, 0.5, hs);
+      gFoam = clamp(max(rim * mix(mix(0.95, 0.35, smoothstep(0.05, 0.22, hs)), 1.0, smoothstep(0.35, 0.62, bub)), meet * mix(0.45, 1.0, smoothstep(0.3, 0.62, bub))), 0.0, 1.0) * gInk * near;
+      inkCol = mix(inkCol, vec3(0.94, 0.985, 1.0), gFoam * 0.66);
+    }
     gInkCol = inkCol;
     float halo = smoothstep(0.06, 0.5, amt) * (1.0 - gInk) * near;
     if (!wallF) {
@@ -302,7 +321,7 @@ export const INK_LIGHTS = /* glsl */`
   // flatter Fresnel on the coat: a little more reflection head-on, far less at grazing angles, so the team colour
   // survives a low gameplay camera instead of washing out to sky-white
   material.clearcoatF0 = vec3(mix(0.04, 0.085, gInk));
-  material.clearcoatF90 = mix(1.0, 0.5, gInk);
+  material.clearcoatF90 = mix(1.0, mix(0.5, 0.72, uNx), gInk);
 }`;
 
 // after lights_fragment_maps: ambient / reflection treatment

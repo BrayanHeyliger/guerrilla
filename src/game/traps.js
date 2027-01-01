@@ -2,118 +2,106 @@
 // inflatable shark, a spinning octopus or a crab robot. Every device places them the same way (seeded by the stage) and
 // only hurts or moves the squidkids it owns, so online needs no extra messages. One merged mesh per thing.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G, rng, emit } from '../core/ctx.js';
+import { sculpt } from './character-weapons.js';
+import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
+import { TRAP_MESHES } from './trap-meshes.js';
 
 export const TRAP_KINDS = ['mine', 'clam', 'geyser', 'soap'];
 export const BOX_KINDS = ['ball', 'shark', 'octopus', 'crab'];
 const WATER = new THREE.Color('#2fb8ff');
+const END = { ball: 4, shark: 8, octopus: 6, crab: 11 };
 const RESPAWN = { mine: 15, clam: 12, geyser: 3, soap: 0, box: 20 };
 
 // ---- meshes ----------------------------------------------------------------------------------------------------------
-const col = new THREE.Color();
-function part(geo, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
-  g.scale(sx, sy, sz);
-  g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)));
-  g.translate(x, y, z);
-  col.set(color);
-  const n = g.attributes.position.count, c = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.toArray(c, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+// Sculpted pieces (trap-meshes.js) in the weapons' own materials. Parts with their own look: tips (the urchin's lights), film,
+// foam and bub (soap), pearl, the clam's lid, and the geyser's column of water.
+const GEO = new Map();
+const geo = (kind, name = 'body') => {
+  const k = kind + ':' + name;
+  if (!GEO.has(k)) GEO.set(k, sculpt(TRAP_MESHES[kind], name).build());
+  return GEO.get(k);
+};
+const MATS = {};
+const mat = (name) => MATS[name] ||= {
+  film: () => new THREE.MeshPhysicalMaterial({ color: '#d4efff', roughness: 0.06, metalness: 0, transparent: true, opacity: 0.5, iridescence: 1, iridescenceIOR: 1.4, clearcoat: 1, clearcoatRoughness: 0.03, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, name: 'wr-soap-film' }),
+  bub: bubbleMaterial, jet: jetMaterial, ring: dangerMaterial,
+}[name]();
+function bubbleMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'wr-bubble', transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vN, vV, vP; void main(){ vP = position; vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vV = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec3 vN, vV, vP;
+      void main(){
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        vec3 film = 0.55 + 0.45 * cos(6.283 * (vec3(0.0, 0.33, 0.67) + f * 1.5 + vP.y * 1.7 + 0.15 * sin(vP.x * 9.0)));
+        float gl = smoothstep(0.965, 0.99, dot(normalize(vN), normalize(vec3(-0.4, 0.75, 0.55)))) + 0.5 * smoothstep(0.985, 0.995, dot(normalize(vN), normalize(vec3(0.45, -0.6, 0.6))));
+        gl_FragColor = vec4(mix(vec3(0.86, 0.96, 1.0), film, 0.55) + gl, clamp(0.1 + 0.75 * f * f + gl, 0.0, 1.0));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+// the geyser's water: streaks that climb the column, foam where it breaks, clear at the edges
+function jetMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'wr-jet', transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: 0 } },
+    vertexShader: `uniform float uT; varying vec2 vU; varying vec3 vN, vV;
+      void main(){ vU = uv; vec3 p = position; float a = uv.x * 6.283; p.xz *= 1.0 + (0.1 * sin(a * 3.0 + uT * 9.0 - uv.y * 7.0) + 0.06 * sin(a * 5.0 - uT * 13.0)) * smoothstep(0.0, 0.5, uv.y);
+        vN = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(p, 1.0); vV = normalize(-m.xyz); gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `uniform float uT; varying vec2 vU; varying vec3 vN, vV;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
+      void main(){
+        float s = n(vec2(vU.x * 14.0, vU.y * 2.2 - uT * 3.4)) * 0.65 + n(vec2(vU.x * 28.0, vU.y * 5.0 - uT * 5.5)) * 0.35;
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV))), foam = smoothstep(0.52, 0.8, s + vU.y * 0.42);
+        vec3 c = mix(vec3(0.1, 0.56, 0.86), vec3(0.45, 0.85, 1.0), s); c = mix(c, vec3(0.96, 1.0, 1.0), foam);
+        gl_FragColor = vec4(c, clamp(0.5 + 0.5 * foam + 0.3 * f, 0.0, 0.95) * (1.0 - smoothstep(0.86, 1.0, vU.y + (s - 0.5) * 0.3)));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+// the danger circle on the ground (a soft ring that fills while the urchin counts down); uA = strength, uF = fill
+function dangerMaterial() {
+  return new THREE.ShaderMaterial({
+    name: 'wr-danger', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, uniforms: { uA: { value: 0 }, uF: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uA, uF; varying vec2 vP;
+      void main(){
+        float r = length(vP), e = smoothstep(0.9, 0.94, r) * (1.0 - smoothstep(0.97, 1.0, r)), d = step(0.35, fract(atan(vP.y, vP.x) / 6.283 * 24.0));
+        float a = uA * (e * mix(d, 1.0, uF) + 0.28 * (1.0 - smoothstep(uF - 0.03, uF, r)) * step(0.01, uF) + 0.05 * step(r, 0.95));
+        gl_FragColor = vec4(mix(vec3(1.0, 0.33, 0.25), vec3(1.0, 0.95, 0.9), e * uF), a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+const shadowed = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+/** The piece with everything that moves on it hung from userData (tips, lid, pearl, jet, bubs …). */
+export function mesh(kind) {
+  const plastic = getPlasticMaterial(null, 'trap_' + kind), g = new THREE.Group(), u = g.userData;
+  g.add(shadowed(geo(kind), plastic));
+  if (kind === 'mine') {
+    u.tips = new THREE.Mesh(geo('mine', 'tips'), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb000', emissiveIntensity: 0.5, roughness: 0.3, name: 'wr-tips' })); g.add(u.tips);
+    u.ring = new THREE.Mesh(new THREE.CircleGeometry(1, 56).rotateX(-Math.PI / 2), mat('ring').clone()); u.ring.position.y = 0.035; u.ring.renderOrder = 2; u.ring.visible = false;
+  } else if (kind === 'clam') {   // the lid turns on the hinge behind (0, 0.1, −0.5)
+    u.hinge = new THREE.Group(); u.hinge.position.set(0, 0.1, -0.5); const lid = shadowed(geo('clam', 'lid'), plastic); lid.position.set(0, -0.1, 0.5); u.hinge.add(lid); u.hinge.rotation.x = CLAM_OPEN;
+    u.pearl = new THREE.Mesh(geo('clam', 'pearl'), new THREE.MeshPhysicalMaterial({ color: '#fff6ec', roughness: 0.16, iridescence: 0.7, iridescenceIOR: 1.5, clearcoat: 1, emissive: '#ffd9b8', emissiveIntensity: 0.12, name: 'wr-pearl' }));
+    g.add(u.hinge, u.pearl);
+  } else if (kind === 'geyser') {
+    g.add(new THREE.Mesh(geo('geyser', 'pool'), plastic));
+    u.jet = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.2, 1, 22, 10, true).translate(0, 0.5, 0), mat('jet')); u.jet.position.y = 0.14; u.jet.scale.set(1, 0.3, 1); u.jet.renderOrder = 3; g.add(u.jet);
+  } else if (kind === 'soap') {
+    const film = new THREE.Mesh(geo('soap', 'film'), mat('film')); film.receiveShadow = true; film.renderOrder = 1; u.bubs = new THREE.Mesh(geo('soap', 'bub'), mat('bub')); u.bubs.renderOrder = 3;
+    g.add(film, shadowed(geo('soap', 'foam'), getPlasticMaterial()), u.bubs);
+    u.fly = []; for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(BUB ||= new THREE.SphereGeometry(1, 16, 12), mat('bub')); b.renderOrder = 3; u.fly.push(b); g.add(b); }
+  } else if (kind === 'box') g.add(shadowed(geo('box', 'mark'), getPlasticMaterial()));
+  else if (kind === 'crab') g.add(new THREE.Mesh(geo('crab', 'ink'), getInkMaterial(WATER)));
   return g;
 }
-const ball = (r, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
-const cone = (r, h, s = 8) => new THREE.ConeGeometry(r, h, s);
-const cyl = (a, b, h, s = 20) => new THREE.CylinderGeometry(a, b, h, s);
-const eyes = (out, y, z, s = 0.11) => { for (const x of [-1, 1]) out.push(part(ball(s), '#ffffff', x * s * 1.25, y, z), part(ball(s * 0.5), '#111418', x * s * 1.25, y, z + s * 0.78)); return out; };
-
-const SHAPES = {
-  mine() {
-    const out = [part(ball(0.34), '#4a2480', 0, 0.34, 0), part(new THREE.TorusGeometry(0.5, 0.035, 6, 32), '#ff5d5d', 0, 0.06, 0, 1, 1, 1, Math.PI / 2)];
-    for (let i = 0; i < 22; i++) {
-      const y = 1 - (i / 21) * 1.5, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.4, d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).normalize();
-      if (d.z > 0.75 && d.y < 0.5) continue;   // leave the face clear
-      const g = cone(0.055, 0.22, 6), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-      g.applyQuaternion(q);
-      out.push(part(g, '#6b3fb0', d.x * 0.42, 0.34 + d.y * 0.42, d.z * 0.42), part(ball(0.035, 6, 5), '#ffd23f', d.x * 0.54, 0.34 + d.y * 0.54, d.z * 0.54));
-    }
-    return eyes(out, 0.4, 0.3);
-  },
-  clamBase() {
-    const out = [part(ball(0.11), '#ffffff', 0, 0.2, 0)];
-    for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2; out.push(part(ball(0.17, 10, 8), i % 2 ? '#ff7fb2' : '#ffb3d1', Math.sin(a) * 0.42, 0.09, Math.cos(a) * 0.42, 0.75, 0.55, 1.6, 0, a)); }
-    return out;
-  },
-  geyser() {
-    const out = [part(cyl(0.5, 0.72, 0.14), '#e8c47a', 0, 0.07, 0), part(new THREE.TorusGeometry(0.4, 0.09, 8, 28), '#f3d493', 0, 0.15, 0, 1, 1, 1, Math.PI / 2), part(cyl(0.32, 0.32, 0.04), '#1f8fe0', 0, 0.15, 0)];
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; out.push(part(ball(0.07, 8, 6), '#c99a4e', Math.sin(a) * 0.62, 0.1, Math.cos(a) * 0.62)); }
-    return out;
-  },
-  jet() {
-    const out = [part(cyl(0.16, 0.24, 1, 12), '#3fc4ff', 0, 0.5, 0)];
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; out.push(part(ball(0.11, 8, 6), '#bdeeff', Math.sin(a) * 0.3, 0.98 + (i % 3) * 0.07, Math.cos(a) * 0.3)); }
-    out.push(part(ball(0.2, 10, 8), '#e8faff', 0, 1.05, 0));
-    return out;
-  },
-  soap() {
-    const out = [part(cyl(1.7, 1.8, 0.03, 36), '#cdeeff', 0, 0.02, 0)];
-    const r = rng(7);
-    for (let i = 0; i < 26; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 1.45, s = 0.07 + r() * 0.13; out.push(part(ball(s, 8, 6), i % 3 ? '#ffffff' : '#a9dcff', Math.sin(a) * d, 0.05 + s * 0.5, Math.cos(a) * d)); }
-    out.push(part(new THREE.BoxGeometry(0.62, 0.22, 0.36), '#ff9ac2', 0, 0.2, 0, 1, 1, 1, 0, 0.5));
-    return eyes(out, 0.35, 0.16, 0.08);
-  },
-  box() {
-    const out = [part(new THREE.BoxGeometry(0.8, 0.8, 0.8), '#1d2a55', 0, 0.4, 0)];
-    for (const [x, z, w, d, c] of [[0, 0.41, 0.58, 0.02, '#35d6c4'], [0, -0.41, 0.58, 0.02, '#35d6c4'], [0.41, 0, 0.02, 0.58, '#ffd23f'], [-0.41, 0, 0.02, 0.58, '#ffd23f']]) {
-      out.push(part(new THREE.BoxGeometry(w, 0.58, d), c, x, 0.4, z));
-      for (const [dx, dy, s] of [[-0.09, 0.56, 0.07], [0.02, 0.6, 0.07], [0.1, 0.52, 0.07], [0.02, 0.42, 0.07], [0, 0.22, 0.08]]) {   // a "?" of dots
-        const front = w > d;
-        out.push(part(ball(s, 8, 6), '#ffffff', x + (front ? dx : Math.sign(x) * 0.02), dy, z + (front ? Math.sign(z) * 0.02 : dx)));
-      }
-    }
-    return out;
-  },
-  ball() {
-    const out = [], c = ['#ff4d55', '#ffffff', '#2f8fff', '#ffffff', '#ffc93c', '#ffffff'];
-    for (let i = 0; i < 6; i++) out.push(part(new THREE.SphereGeometry(0.95, 8, 16, (i / 6) * Math.PI * 2, Math.PI / 3), c[i]));
-    return out;
-  },
-  shark() {
-    const out = [part(ball(0.5, 18, 14), '#2f86e0', 0, 0, 0, 0.85, 0.8, 1.7), part(ball(0.46, 16, 12), '#f4fbff', 0, -0.12, 0.08, 0.82, 0.62, 1.62),
-      part(cone(0.24, 0.5), '#2f86e0', 0, 0.55, -0.05, 0.4, 1, 1, -0.45), part(cone(0.3, 0.55), '#2f86e0', 0, 0.12, -1.02, 0.3, 1, 1, -1.0), part(cone(0.22, 0.45), '#2f86e0', 0, -0.2, -0.96, 0.3, 1, 1, -2.2)];
-    for (const s of [-1, 1]) out.push(part(cone(0.2, 0.55), '#2f86e0', s * 0.52, -0.14, 0.1, 1, 1, 0.3, 0, 0, -s * 1.9), part(ball(0.11), '#ffffff', s * 0.3, 0.13, 0.62), part(ball(0.055), '#111418', s * 0.34, 0.13, 0.71));
-    for (let i = -2; i <= 2; i++) out.push(part(cone(0.045, 0.11, 5), '#ffffff', i * 0.11, -0.2, 0.78 - Math.abs(i) * 0.05, 1, 1, 1, Math.PI));
-    return out;
-  },
-  octopus() {
-    const out = [part(ball(0.46, 18, 14), '#a455e0', 0, 0.62, 0, 1, 1.1, 1)];
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      for (let k = 0; k < 4; k++) { const d = 0.38 + k * 0.2; out.push(part(ball(0.15 - k * 0.022, 8, 6), k === 3 ? '#ffd23f' : '#b76ae8', Math.sin(a) * d, 0.3 - k * 0.05 + (k === 3 ? 0.1 : 0), Math.cos(a) * d)); }
-    }
-    return eyes(out, 0.68, 0.38, 0.13);
-  },
-  crab() {
-    const out = [part(ball(0.48, 18, 12), '#ff5a45', 0, 0.52, 0, 1.25, 0.7, 0.9), part(new THREE.BoxGeometry(0.5, 0.1, 0.1), '#26324a', 0, 0.44, 0.43)];
-    for (const s of [-1, 1]) {
-      out.push(part(cyl(0.035, 0.035, 0.3, 8), '#9aa7bd', s * 0.18, 0.92, 0.12), part(ball(0.13), '#ffffff', s * 0.18, 1.1, 0.12), part(ball(0.065), '#111418', s * 0.18, 1.1, 0.23));
-      out.push(part(ball(0.22), '#ff5a45', s * 0.78, 0.72, 0.2, 1, 1.15, 1), part(cyl(0.08, 0.1, 0.22, 12), '#26324a', s * 0.78, 0.72, 0.43, 1, 1, 1, Math.PI / 2));
-      for (let k = 0; k < 3; k++) out.push(part(cyl(0.045, 0.045, 0.55, 8), '#9aa7bd', s * 0.7, 0.24, -0.25 + k * 0.24, 1, 1, 1, 0, 0, s * 0.75));
-    }
-    return out;
-  },
-};
-let MAT = null;
-const GEO = new Map();
-function mesh(name) {
-  if (!GEO.has(name)) GEO.set(name, mergeGeometries(SHAPES[name]()));
-  MAT ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 });
-  const m = new THREE.Mesh(GEO.get(name), MAT);
-  m.castShadow = true;
-  return m;
-}
+let BUB = null;
+const CLAM_OPEN = -0.95;
 
 // ---- rules -----------------------------------------------------------------------------------------------------------
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -128,6 +116,7 @@ export class Traps {
     this.group = new THREE.Group();
     G.scene.add(this.group);
     this._place();
+    for (const k of BOX_KINDS) { geo(k); getPlasticMaterial(null, 'trap_' + k); }   // the surprises are ready before a box opens
   }
 
   // mirrored pairs on open ground, well away from both bases
@@ -151,14 +140,10 @@ export class Traps {
 
   _add(kind, p) {
     const it = { kind, pos: new THREE.Vector3(p.x, p.y, p.z), cd: 0, arm: -1, t: 0, n: 0, i: this.items.length };
-    it.mesh = mesh(kind === 'clam' ? 'clamBase' : kind);
+    it.mesh = mesh(kind); it.u = it.mesh.userData;
     it.mesh.position.copy(it.pos);
     this.group.add(it.mesh);
-    if (kind === 'clam') {   // the lid is the same shell, flipped open behind
-      it.lid = mesh('clamBase'); it.hinge = new THREE.Group(); it.hinge.position.set(0, 0.1, -0.5); it.lid.position.set(0, -0.1, 0.5);
-      it.lid.scale.y = -1; it.hinge.add(it.lid); it.mesh.add(it.hinge); it.hinge.rotation.x = -1.2;
-    }
-    if (kind === 'geyser') { it.jet = mesh('jet'); it.mesh.add(it.jet); }
+    if (it.u.ring) { it.u.ring.position.add(it.pos); it.u.ring.scale.setScalar(2.8); this.group.add(it.u.ring); }   // (does not shake with the urchin)
     this.items.push(it);
   }
 
@@ -166,6 +151,8 @@ export class Traps {
   _touching(pos, r, skip) {
     return this.match.actors.find((a) => a !== skip && a.alive && !a.superJumpState && Math.abs(a.pos.y - pos.y) < 1.4 && flat(a.pos, pos) < r);
   }
+  /** Distance from p to the closest squidkid on its level. */
+  _gap(p) { let d = 99; for (const a of this.match.actors) if (a.alive && Math.abs(a.pos.y - p.y) < 1.6) d = Math.min(d, flat(a.pos, p)); return d; }
   _near(a, d = 16) { const l = G.local; return !!l && (a === l || flat(l.pos, a.pos || a) < d); }
   _sound(name, pos, volume = 0.7, pitch) { G.audio?.play?.(name, { pos, volume, pitch }); }
 
@@ -186,7 +173,12 @@ export class Traps {
     for (let i = this.critters.length - 1; i >= 0; i--) {
       const c = this.critters[i];
       c.t += dt;
-      if (this._critter(c, dt)) { this.group.remove(c.mesh); this.critters.splice(i, 1); }
+      if (this._critter(c, dt)) {
+        if (c.kind !== 'shark') { _v.copy(c.mesh.position); _v.y += 0.4; G.fx?.burst?.(_v, _d.set(0, 1, 0), c.owner.color, { count: 20, speed: 5, size: 0.09, paint: false }); this._sound('splat_big', c.pos, 0.4, 1.5); }   // pops into water
+        this.group.remove(c.mesh); this.critters.splice(i, 1); continue;
+      }
+      const k = Math.min(1, c.t / 0.4), b = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2, left = END[c.kind] - c.t, sh = left < 0.9 ? 0.06 * Math.sin(c.t * 50) : 0;   // springs out of the box; shakes before it goes
+      c.mesh.scale.set(b * (1 + sh), b * (1 - sh), b * (1 + sh));
     }
   }
 
@@ -194,19 +186,33 @@ export class Traps {
     it.t += dt;
     if (it.cd > 0) {
       it.cd -= dt;
-      if (it.cd <= 0) { it.mesh.visible = true; it.arm = -1; if (it.hinge) it.hinge.rotation.x = -1.2; }
+      if (it.cd <= 0) { it.mesh.visible = true; it.arm = -1; it.pop = 0.35; }
     }
+    if (it.pop > 0) { it.pop -= dt; const k = 1 - Math.max(0, it.pop) / 0.35; it.mesh.scale.setScalar(Math.max(0.01, 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2)); }   // back with a little bounce
+    const u = it.u, near = this._gap(it.pos), T = it.t;
     switch (it.kind) {
       case 'mine': {
+        // the warning: its lights breathe; someone close makes it tremble and draws the splash circle; armed, it swells,
+        // flashes and the circle fills until it goes off
+        const armed = it.arm >= 0 && !(it.cd > 0), close = it.cd > 0 ? 0 : Math.max(0, Math.min(1, (5 - near) / 2.6)), m = u.tips.material, ring = u.ring.material.uniforms;
+        const fl = armed ? (Math.sin(T * 55) > 0 ? 1 : 0) : 0.5 + 0.5 * Math.sin(T * (2.4 + 9 * close));
+        m.emissive.set(armed ? '#ff3a24' : '#ffb000'); m.emissiveIntensity = armed ? 0.6 + 3.4 * fl : 0.25 + (0.5 + 1.3 * close) * fl;
+        ring.uA.value = armed ? 0.95 : close * (0.3 + 0.25 * fl); ring.uF.value = armed ? 1 - it.arm / 0.45 : 0; u.ring.visible = ring.uA.value > 0.01;
+        it.mesh.rotation.z = (armed ? 0.1 : 0.035 * close) * Math.sin(T * 47); it.mesh.rotation.x = (armed ? 0.08 : 0.03 * close) * Math.sin(T * 39 + 1);
         if (it.cd > 0) return;
-        if (it.arm < 0) { it.mesh.scale.setScalar(1 + 0.03 * Math.sin(it.t * 3)); if (this._touching(it.pos, 1.7)) { it.arm = 0.45; this._sound('ui_toggle', it.pos, 0.8, 1.6); } return; }
+        if (it.arm < 0) { if (!(it.pop > 0)) it.mesh.scale.setScalar(1 + 0.02 * Math.sin(it.t * 3)); if (this._touching(it.pos, 1.7)) { it.arm = 0.45; this._sound('ui_toggle', it.pos, 0.8, 1.6); } return; }
         it.arm -= dt;
-        it.mesh.scale.setScalar(1.2 + 0.2 * Math.sin(it.t * 40));
-        if (it.arm <= 0) { this._burst(it.pos, 2.8, 70, null); it.mesh.visible = false; it.cd = RESPAWN.mine; it.arm = -1; it.mesh.scale.setScalar(1); }
+        it.mesh.scale.setScalar(1.08 + 0.3 * (1 - it.arm / 0.45) + 0.05 * Math.sin(it.t * 40));
+        if (it.arm <= 0) { this._burst(it.pos, 2.8, 70, null); it.mesh.visible = false; u.ring.visible = false; it.cd = RESPAWN.mine; it.arm = -1; it.mesh.scale.setScalar(1); }
         break;
       }
       case 'clam': {
-        if (it.cd > 0) { it.hinge.rotation.x += ((it.cd > RESPAWN.clam - 2 ? -0.12 : -1.2) - it.hinge.rotation.x) * Math.min(1, dt * 14); return; }
+        // the warning: with someone close the lid quivers and opens wider and the pearl lights up
+        const shut = it.cd > RESPAWN.clam - 2, close = it.cd > 0 ? 0 : Math.max(0, Math.min(1, (3.4 - near) / 1.8));
+        u.hinge.rotation.x += ((shut ? -0.1 : CLAM_OPEN - 0.16 * close + 0.03 * Math.sin(T * 1.7)) - u.hinge.rotation.x) * Math.min(1, dt * (shut ? 22 : 7));
+        u.hinge.rotation.z = 0.035 * close * Math.sin(T * 44); u.pearl.visible = !shut;
+        u.pearl.material.emissiveIntensity = 0.12 + close * (0.55 + 0.35 * Math.sin(T * 14));
+        if (it.cd > 0) return;
         const a = this._touching(it.pos, 0.95);
         if (!a) return;
         it.cd = RESPAWN.clam;
@@ -215,8 +221,12 @@ export class Traps {
         break;
       }
       case 'geyser': {
-        const up = it.cd > RESPAWN.geyser - 0.8 ? 3.2 : 0.3 + 0.08 * Math.sin(it.t * 9);
-        it.jet.scale.y += (up - it.jet.scale.y) * Math.min(1, dt * 12);
+        // the warning: the spout boils and spits higher as someone walks up
+        const on = it.cd > RESPAWN.geyser - 0.8, close = it.cd > 0 ? 0 : Math.max(0, Math.min(1, (3.6 - near) / 2));
+        const up = on ? 3.4 : 0.26 + 0.07 * Math.sin(T * 9) + close * (0.34 + 0.2 * Math.sin(T * 23));
+        u.jet.scale.y += (up - u.jet.scale.y) * Math.min(1, dt * 12); const wd = on ? 1.25 : 0.95 + 0.2 * close; u.jet.scale.x = u.jet.scale.z += (wd - u.jet.scale.x) * Math.min(1, dt * 10);
+        mat('jet').uniforms.uT.value = (performance.now() / 1000) % 600;
+        if ((on || close > 0.3) && this._near(it, 24) && (it.spit = (it.spit || 0) - dt) <= 0) { it.spit = on ? 0.07 : 0.22; _v.copy(it.pos); _v.y += 0.14 + u.jet.scale.y * 0.9; G.fx?.burst?.(_v, _d.set(0, 1, 0), WATER, { count: on ? 7 : 3, speed: on ? 4.5 : 2, size: 0.06, paint: false }); }
         if (it.cd > 0) return;
         const a = this._touching(it.pos, 0.9);
         if (!a) return;
@@ -227,13 +237,17 @@ export class Traps {
         break;
       }
       case 'soap': {
+        for (let i = 0; i < u.fly.length; i++) {   // bubbles that leave the foam and rise
+          const k = (T * (0.16 + i * 0.025) + i * 0.37) % 1, a = i * 2.4 + Math.floor(T * (0.16 + i * 0.025) + i * 0.37) * 1.7, r = 0.55 + 0.2 * i;
+          const b = u.fly[i]; b.position.set(Math.sin(a) * r + 0.12 * Math.sin(T * 1.7 + i), 0.1 + k * 1.5, Math.cos(a) * r); b.scale.setScalar((0.05 + 0.018 * i) * Math.min(1, k * 6) * (k > 0.95 ? 0.001 : 1));
+        }
         for (const a of this.match.actors) if (!a.remote && a.alive && a.grounded && Math.abs(a.pos.y - it.pos.y) < 0.6 && flat(a.pos, it.pos) < 1.75) a.slipT = 0.35;
         break;
       }
       case 'box': {
         if (it.cd > 0) return;
         it.mesh.position.y = it.pos.y + 0.12 + 0.08 * Math.sin(it.t * 2.6);
-        it.mesh.rotation.y += dt * 0.9;
+        it.mesh.rotation.y += dt * 0.9; { const c = Math.max(0, Math.min(1, (3.4 - near) / 2)); it.mesh.rotation.z = 0.07 * c * Math.sin(T * 31); if (!(it.pop > 0)) it.mesh.scale.setScalar(1 + 0.04 * c * Math.sin(T * 17)); }   // rattles when someone comes close
         const a = this._touching(it.pos, 1.05);
         if (!a) return;
         it.cd = RESPAWN.box; it.mesh.visible = false;
@@ -331,6 +345,7 @@ export class Traps {
 
   dispose() {
     G.scene.remove(this.group);
+    for (const it of this.items) for (const o of [it.u.tips, it.u.ring, it.u.pearl]) o?.material.dispose();
     this.items.length = this.critters.length = 0;
   }
 }

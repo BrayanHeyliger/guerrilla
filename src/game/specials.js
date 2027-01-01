@@ -18,6 +18,7 @@ import { getWeaponDef } from './character-weapons.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { rumble } from './actor.js';
 import { SPECIAL_ICONS } from '../ui/ui-icons.js';
+import { ES } from '../ui/i18n.js';
 import { KIT_GHOSTS, netRec, netId, netHurt, netMuted, ghostMute } from './kits/registry.js';
 
 // world props for the big specials (kraken, speaker, missile, jetpack, crab) — optional until they exist
@@ -388,10 +389,28 @@ export class SpecialSystem {
     if (s.dur) return Math.max(0, 1 - s.t / s.dur);
     return 1;
   }
+  _promptEs(s, touch) {
+    const agua = touch ? 'el botón de agua' : '[LMB]', bomba = touch ? 'el botón de bomba' : '[RMB]', tabla = touch ? 'el botón de la tabla' : '[SHIFT]';
+    switch (s.kind) {
+      case 'barrage': return `Lanza con ${bomba}: no gasta agua`;
+      case 'strike': return s.aiming ? (touch ? 'Arrastra para elegir el lugar · lanza con el botón de agua' : 'Mueve el ratón para elegir el lugar · haz clic para lanzar') : null;
+      case 'zooka': return `Lanza remolinos con ${agua}`;
+      case 'wail': return touch ? 'Apunta la bocina · suéltala con el botón de agua' : 'Apunta la bocina · haz clic para soltarla';
+      case 'kraken': return `¡Ola gigante! Cae con ${agua}`;
+      case 'blower': return `Mantén ${agua} para inflar una burbuja (quedan ${s.def.max - (s.count || 0)})`;
+      case 'jetpack': return `¡A volar! Dispara con ${agua}`;
+      case 'stamp': return touch ? 'Agua: golpear · salta y golpea fuerte · bomba: lanzar' : '[LMB] golpear · salta y golpea fuerte · [RMB] lanzar';
+      case 'booyah': return s.charge >= 1 ? `¡Lista! Lánzala con ${agua}` : 'Cargando… tu equipo te puede animar';
+      case 'zipcaster': return s.hang > 0 ? (touch ? 'Salta para soltarte' : '[SPACE] para soltarte') : `Ve a una pared con ${bomba}`;
+      case 'crab': return s.roll ? `Rodando: suelta ${tabla} para parar` : touch ? 'Agua: ráfaga · bomba: cañón · tabla: rodar' : '[LMB] ráfaga · [RMB] cañón · [SHIFT] rodar';
+    }
+    return null;
+  }
   // HUD hint for the local player while a special runs
   prompt(a) {
     const s = a.specialActive;
     if (!s) return null;
+    if (ES) return this._promptEs(s, !!G.input?.touch?.active);
     switch (s.kind) {
       case 'barrage': return `${s.def.name}! Throw ${s.bomb.name}s with RMB / E — no water needed`;
       case 'strike': return s.aiming ? 'Move the mouse to pick a spot · click to launch' : null;

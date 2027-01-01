@@ -28,6 +28,7 @@
 //   percents            accepted as 0..100 or 0..1.
 // Boss mode (docs/BOSS.md): src/ui/hud-boss.js (hud.boss) adds the boss bar / title card / callouts / damage numbers and
 // the endings; the roster slots show the 8-kid squad in squad ink. It switches on match.mode === 'boss' or boss:spawn.
+import { NX } from '../core/next.js';
 import { h, clamp, colorVars, toHex, fmtTime, fmtInt, splatSVG, splatShape, pct, shade, lerp, easeOutBack, easeOutCubic, restartAnim, prefersReducedMotion } from './ui-util.js';
 import { SQUID, SPLAT_ICON, DEATH_ICON, GLYPHS, SUB_ICONS, WEAPON_ICONS, richText, keycap, specialIcon, weaponIcon } from './ui-icons.js';
 import { WEAPONS, SPECIALS, TEAM_NAMES, SUB, PLAYER, MATCH, ZONES } from '../config.js';
@@ -35,6 +36,7 @@ import { on, G } from '../core/ctx.js';
 import { SFX } from '../audio/audio.js';
 import { BossHud } from './hud-boss.js';
 import { installBossAudio } from '../audio/bossAudio.js';
+import { installMusicDirector } from '../audio/layers.js';
 import { bossEmblem, BOSS_NAME, BOSS_EPITHET } from './boss-art.js';
 
 let HUD_ID = 0;
@@ -86,6 +88,7 @@ const ENV_CAUSES = { water: 'Fell in the sea', sea: 'Fell in the sea', fall: 'Fe
  */
 export function splatCause(cause, attacker) {
   const c = typeof cause === 'string' ? cause : null;
+  if (c === 'bucket') return { kind: 'env', id: c, name: 'Giant bucket', tag: '', icon: SEA_ICON };
   if (c === 'trap') return { kind: 'env', id: c, name: 'A beach trap', tag: '', icon: SEA_ICON };
   if (c && ENV_CAUSES[c]) return { kind: 'env', id: c, name: attacker ? 'Knocked into the sea' : ENV_CAUSES[c], tag: '', icon: SEA_ICON };
   if (c && SUB[c]) return { kind: 'sub', id: c, name: SUB[c].name || c, tag: 'SUB', icon: SUB_ICONS[SUB[c].kind] || SUB_ICONS[c] || SUB_ICONS.bomb };
@@ -141,6 +144,7 @@ export class HUD {
     addEventListener('resize', this._onResize);
     this._bindBus();
     this.boss = new BossHud(this);
+    installMusicDirector();   // match music follows the fight (idle in Boss Battle)
     installBossAudio();   // boss-mode sfx + music director (idle outside boss matches)
   }
 
@@ -395,6 +399,7 @@ export class HUD {
     if (ko && (text == null || text === '')) label = 'KNOCKOUT!';
     const group = k === 'one_minute' ? 'side' : k === 'special' ? 'low' : 'center';
     this.bannerLayer.querySelectorAll(`.iw-bn[data-g="${group}"]`).forEach((b) => b.remove());
+    if (group === 'low') document.querySelector('.wr-event.is-on')?.classList.remove('is-on');   // one notice at a time: the newest
     let el;
     if (k === 'go') {
       const drops = Array.from({ length: 10 }, (_, i) => h('i', { class: 'iw-bn__drop', style: { '--a': `${i * 36 + Math.random() * 20}deg`, '--d': `${0.8 + Math.random() * 0.7}`, '--s': `${0.5 + Math.random() * 0.8}` } }));
@@ -1513,7 +1518,10 @@ export class HUD {
     T.prevInk = ink;
     T.level += (ink - T.level) * (1 - Math.exp(-dt * 14));
     if (idle && !T.bubbles.length && Math.abs(T.sloshV) < 0.01) return;
-    this._drawTank(dt, sub, low, nosub);
+    // the gauge is a few millimetres tall: 30 redraws a second look the same and give the time back to the match
+    T.acc = (T.acc || 0) + dt;
+    if (NX.value && T.acc < 1 / 31) return;
+    this._drawTank(T.acc, sub, low, nosub); T.acc = 0;
   }
 
   _drawTank(dt, sub, low, nosub) {

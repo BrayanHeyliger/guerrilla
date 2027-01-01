@@ -43,8 +43,8 @@ export function register(D, H) {
   };
 
   const thatch = (B, y, R, h) => {      // palm-thatch cone in three shaggy tiers
-    for (let i = 0; i < 3; i++) { const t = i / 3, r = R * (1 - t * 0.62); B.cyl('wood', i % 2 ? C.thatchDk : C.thatch, r, h * 0.5, 0, y + h * (0.25 + t * 0.78), 0, { r2: r * 0.42, seg: 14 }); }
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.box(ns('wood'), i % 2 ? C.thatch : C.thatchDk, 0.3, 0.34, 0.04, Math.cos(a) * R * 0.97, y - 0.08, Math.sin(a) * R * 0.97, { ry: HP - a, rx: 0.25, r: 0.01 }); }
+    for (let i = 0; i < 3; i++) { const t = i / 3, r = R * (1 - t * 0.62); B.cyl('thatch', i % 2 ? C.thatchDk : C.thatch, r, h * 0.5, 0, y + h * (0.25 + t * 0.78), 0, { r2: r * 0.42, seg: 14 }); }
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; B.box(ns('thatch'), i % 2 ? C.thatch : C.thatchDk, 0.3, 0.34, 0.04, Math.cos(a) * R * 0.97, y - 0.08, Math.sin(a) * R * 0.97, { ry: HP - a, rx: 0.25, r: 0.01 }); }
     B.sph('wood', C.wood, 0.16, 0, y + h * 1.05, 0, { ws: 8, hs: 5 });
   };
   D.playa_kioskroof = { desc: 'Thatched roof + counter for a kiosk block (pos = block floor centre)', params: { width: 'm', depth: 'm', height: 'm' }, variants: 1, mount: 'ground',
@@ -71,15 +71,15 @@ export function register(D, H) {
     build(B) {
       B.aoBase = null;
       const tower = (x, z, r, y0, h, flag) => {
-        B.cyl('wood', C.sand, r * 1.08, h, x, y0 + h / 2, z, { r2: r * 0.9, seg: 14 });
-        B.cyl('wood', shade(C.sand, 1.06), r * 1.08, 0.18, x, y0 + h, z, { seg: 14 });
-        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.box(ns('wood'), C.sand, 0.22, 0.24, 0.2, x + Math.cos(a) * r * 0.86, y0 + h + 0.18, z + Math.sin(a) * r * 0.86, { ry: -a, r: 0.03 }); }
+        B.cyl('sand', C.sand, r * 1.08, h, x, y0 + h / 2, z, { r2: r * 0.9, seg: 14 });
+        B.cyl('sand', shade(C.sand, 1.06), r * 1.08, 0.18, x, y0 + h, z, { seg: 14 });
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.box('sand', C.sand, 0.22, 0.24, 0.2, x + Math.cos(a) * r * 0.86, y0 + h + 0.18, z + Math.sin(a) * r * 0.86, { ry: -a, r: 0.03 }); }
         if (flag) { B.cyl('wood', C.woodLt, 0.025, 0.9, x, y0 + h + 0.5, z, { seg: 5 }); B.box('paint', flag, 0.46, 0.28, 0.02, x + 0.24, y0 + h + 0.78, z, { r: 0.005 }); }
       };
       const cs = ['#ff5a7a', '#2fc4b8', '#ffc83d', '#4a90f0']; let i = 0;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { tower(sx * 3.0, sz * 2.6, 0.62, 0, 2.3, cs[i++]); B.col(sx * 3.0 - 0.5, 0, sz * 2.6 - 0.5, sx * 3.0 + 0.5, 2.4, sz * 2.6 + 0.5, { roof: true }); }
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) tower(sx * 1.4, 0.05 + sz * 1.05, 0.36, 1.2, 2.0);
-      B.cyl('wood', C.sand, 0.95, 1.1, 0, 3.45, 0.05, { r2: 0.75, seg: 16 }); B.cyl('wood', shade(C.sand, 0.93), 0.9, 0.9, 0, 4.4, 0.05, { r2: 0.05, seg: 16 });
+      B.cyl('sand', C.sand, 0.95, 1.1, 0, 3.45, 0.05, { r2: 0.75, seg: 16 }); B.cyl('sand', shade(C.sand, 0.93), 0.9, 0.9, 0, 4.4, 0.05, { r2: 0.05, seg: 16 });
       B.cyl('wood', C.woodLt, 0.025, 1, 0, 5.1, 0.05, { seg: 5 }); B.box('paint', '#ff5a7a', 0.6, 0.36, 0.02, 0.31, 5.4, 0.05, { r: 0.005 });
       for (let k = 0; k < 7; k++) B.sph(ns('gloss'), ['#fff3e0', '#ffc9b8'][k % 2], 0.12, -2.1 + k * 0.7, 0.6, 2.82, { ws: 7, hs: 5, sz: 0.4 });
     } };
@@ -91,12 +91,12 @@ export function register(D, H) {
       const lite = shade(C.sand, 1.07), dark = shade(C.sand, 0.86), Z = SLIDE.z, Y = SLIDE.top;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const x = sx * 3.7, z = Z + sz * 1.9;
-        B.cyl('wood', C.sand, 0.72, Y + 1 - 2.4, x, (Y + 1 + 2.4) / 2, z, { r2: 0.66, seg: 14 });
-        for (const y of [2.55, 6.2, Y + 1]) B.cyl('wood', lite, 0.82, 0.22, x, y, z, { seg: 14 });
-        B.cyl('wood', dark, 0.92, 1.3, x, Y + 1.75, z, { r2: 0.03, seg: 14 });
+        B.cyl('sand', C.sand, 0.72, Y + 1 - 2.4, x, (Y + 1 + 2.4) / 2, z, { r2: 0.66, seg: 14 });
+        for (const y of [2.55, 6.2, Y + 1]) B.cyl('sand', lite, 0.82, 0.22, x, y, z, { seg: 14 });
+        B.cyl('sand', dark, 0.92, 1.3, x, Y + 1.75, z, { r2: 0.03, seg: 14 });
         B.col(x - 0.55, 2.4, z - 0.55, x + 0.55, Y + 1, z + 0.55);
       }
-      B.box('wood', C.sand, 7.6, 0.45, 4.6, 0, Y - 0.25, Z, { r: 0.08 });
+      B.box('sand', C.sand, 7.6, 0.45, 4.6, 0, Y - 0.25, Z, { r: 0.08 });
       for (let i = -3; i <= 3; i++) B.box(ns('wood'), lite, 0.55, 0.4, 0.3, i * 0.85, Y + 0.18, Z - 2.2, { r: 0.05 });
       for (const sx of [-1, 1]) for (let i = -1; i <= 1; i++) B.box(ns('wood'), lite, 0.3, 0.4, 0.55, sx * 3.65, Y + 0.18, Z + i * 0.75, { r: 0.05 });
       B.cyl('wood', C.woodLt, 0.06, 3.4, 0, Y + 1.7, Z - 2.15, { seg: 6 }); B.box('paint', '#4a90f0', 1.3, 0.7, 0.05, 0.7, Y + 3.0, Z - 2.15, { r: 0.01 });
@@ -120,11 +120,11 @@ export function register(D, H) {
         }
       };
       sweep(ns('gloss'), '#1f7fe0', [[-1.15, 0.6], [-1.0, 0.1], [-0.6, -0.1], [0.6, -0.1], [1.0, 0.1], [1.15, 0.6]]);
-      sweep(ns('gloss'), '#55d6f5', [[-0.8, 0.0], [0, -0.04], [0.8, 0.0]]);
+      sweep(ns('jet'), '#55d6f5', [[-0.8, 0.0], [0, -0.04], [0.8, 0.0]]);
       for (const s of [-1.17, 1.17]) B.tube(ns('paint'), '#ffc83d', pts.map((p, i) => [p.x + side[i].x * s, p.y + 0.64, p.z + side[i].z * s]), 0.09, { radial: 6 });
       for (let i = 8; i < N; i += 11) { const p = pts[i]; if (p.y > 3) B.cyl('paint', C.trim, 0.12, p.y - 0.1, p.x, (p.y - 0.1) / 2, p.z, { seg: 7 }); }
       // the splash pool where riders come down
-      B.cyl(ns('gloss'), '#55d6f5', 2.1, 0.08, -3.4, 0.05, -14.6, { seg: 22 });
+      B.cyl(ns('jet'), '#55d6f5', 2.1, 0.08, -3.4, 0.05, -14.6, { seg: 22 });
       B.tor(ns('paint'), '#ff5a7a', 2.15, 0.16, -3.4, 0.14, -14.6, { rx: HP, ts: 26 });
     } };
 
@@ -137,29 +137,37 @@ export function register(D, H) {
       let n = 0;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const x = sx * 7.3, z = sz * 6.3, fl = flags[n++];
-        B.cyl('wood', C.sand, 1.38, 8.0, x, 4.0, z, { r2: 1.28, seg: 18 });
-        for (const y of [0.18, 3.1, 6.1, 8.0]) B.cyl('wood', y === 0.18 ? dark : lite, 1.46, y === 0.18 ? 0.36 : 0.2, x, y, z, { seg: 18 });
-        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.box(ns('wood'), C.sand, 0.4, 0.45, 0.28, x + Math.cos(a) * 1.26, 8.32, z + Math.sin(a) * 1.26, { ry: -a + HP, r: 0.05 }); }
-        B.cyl('wood', dark, 1.15, 2.0, x, 9.2, z, { r2: 0.03, seg: 18 });
+        B.cyl('sand', C.sand, 1.38, 8.0, x, 4.0, z, { r2: 1.28, seg: 18 });
+        for (const y of [0.18, 3.1, 6.1, 8.0]) B.cyl('sand', y === 0.18 ? dark : lite, 1.46, y === 0.18 ? 0.36 : 0.2, x, y, z, { seg: 18 });
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; B.box('sand', C.sand, 0.4, 0.45, 0.28, x + Math.cos(a) * 1.26, 8.32, z + Math.sin(a) * 1.26, { ry: -a + HP, r: 0.05 }); }
+        B.cyl('sand', dark, 1.15, 2.0, x, 9.2, z, { r2: 0.03, seg: 18 });
         B.cyl('wood', C.woodLt, 0.04, 1.3, x, 10.7, z, { seg: 6 }); B.box('paint', fl, 0.8, 0.45, 0.03, x + sx * 0.42, 11.05, z, { r: 0.005 });
         for (const y of [2.0, 5.0]) B.box(ns('paint'), '#6b4522', 0.34, 0.7, 0.06, x, y, z + sz * 1.34, { r: 0.12 });
       }
       // arched doorways (front/back on ±Z, sides on ±X)
       for (const s of [-1, 1]) {
         // stepped arch: jambs, two corner stones and a keystone beam
-        for (const k of [-1, 1]) { B.box('wood', lite, 0.34, 2.45, 0.16, k * 1.76, 1.22, s * 6.05, { r: 0.07 }); B.box('wood', lite, 0.5, 0.34, 0.14, k * 1.38, 2.3, s * 6.06, { rz: -k * 0.6, r: 0.07 }); }
-        B.box('wood', lite, 3.9, 0.3, 0.18, 0, 2.6, s * 6.06, { r: 0.08 }); B.box('wood', dark, 0.5, 0.5, 0.22, 0, 2.62, s * 6.07, { rz: Math.PI / 4, r: 0.08 });
-        for (const k of [-4.2, 4.2]) { B.box('wood', lite, 2.3, 0.18, 0.3, k, 1.02, s * 6.08, { r: 0.06 }); B.box('wood', lite, 2.3, 0.18, 0.14, k, 2.34, s * 6.05, { r: 0.06 }); }
+        for (const k of [-1, 1]) { B.box('sand', lite, 0.34, 2.45, 0.16, k * 1.76, 1.22, s * 6.05, { r: 0.07 }); B.box('sand', lite, 0.5, 0.34, 0.14, k * 1.38, 2.3, s * 6.06, { rz: -k * 0.6, r: 0.07 }); }
+        B.box('sand', lite, 3.9, 0.3, 0.18, 0, 2.6, s * 6.06, { r: 0.08 }); B.box('sand', dark, 0.5, 0.5, 0.22, 0, 2.62, s * 6.07, { rz: Math.PI / 4, r: 0.08 });
+        for (const k of [-4.2, 4.2]) { B.box('sand', lite, 2.3, 0.18, 0.3, k, 1.02, s * 6.08, { r: 0.06 }); B.box('sand', lite, 2.3, 0.18, 0.14, k, 2.34, s * 6.05, { r: 0.06 }); }
         B.push(s * 7.06, 0, s * 3.7, HP);
-        for (const k of [-1, 1]) B.box('wood', lite, 0.3, 2.45, 0.2, k * 1.22, 1.22, 0, { r: 0.07 });
-        B.box('wood', lite, 2.75, 0.3, 0.22, 0, 2.6, 0, { r: 0.08 });
+        for (const k of [-1, 1]) B.box('sand', lite, 0.3, 2.45, 0.2, k * 1.22, 1.22, 0, { r: 0.07 });
+        B.box('sand', lite, 2.75, 0.3, 0.22, 0, 2.6, 0, { r: 0.08 });
         B.pop();
         for (let k = 0; k < 10; k++) if (k < 3 || k > 6) B.sph(ns('gloss'), ['#fff3e0', '#ffc9b8', '#ffe3a3'][k % 3], 0.14, -5.8 + k * 1.29, 2.72, s * 6.02, { ws: 7, hs: 5, sz: 0.35 });
         for (const k of [-2.5, 2.5]) B.cyl(ns('gloss'), '#ff8a5c', 0.34, 0.08, k, 1.5 + (k > 0 ? 0.4 : 0), s * 6.04, { seg: 5, rx: HP, r2: 0.3 });
       }
       for (const s of [-1, 1]) { B.cyl('wood', C.woodLt, 0.05, 2.0, s * 2.3, 9.6, s * 1.75, { seg: 6 }); B.box('paint', s > 0 ? '#ff5a7a' : '#4a90f0', 1.0, 0.56, 0.03, s * 2.3 + 0.52, 10.3, s * 1.75, { r: 0.005 }); }
+      // after dark: bulbs along the walls and round the towers, a lit doorway on every side
+      const hues = ['#ffd88a', '#ff9fc4', '#8fe8ff', '#ffe9b8'];
+      for (const s of [-1, 1]) {
+        for (let i = 0; i <= 18; i++) B.bulb(hues[i % 4], 0.075, -5.58 + i * 0.62, 3.2, s * 6.16);
+        for (let i = 0; i <= 14; i++) B.bulb(hues[i % 4], 0.075, s * 7.16, 3.2, -4.34 + i * 0.62);
+        for (const k of [-1, 1]) for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; B.bulb(hues[i % 4], 0.08, s * 7.3 + Math.cos(a) * 1.5, 8.0, k * 6.3 + Math.sin(a) * 1.5); }
+        B.pool(0, 2.9, s * 8.4); B.pool(s * 9.3, 2.9, 0); B.pool(s * 5.5, 2.9, s * 8.4); B.pool(s * -5.5, 2.9, s * 8.4);
+      }
       // sand piled against the outer walls
-      for (const [px, pz] of [[-4.6, -6.1], [4.8, -6.1], [-4.8, 6.1], [4.6, 6.1], [-7.1, -1.4], [7.1, 1.4]]) B.sph(ns('wood'), shade(C.sand, 1.02), 1.1, px, 0, pz, { ws: 12, hs: 6, half: true, sy: 0.34, sz: Math.abs(pz) > 6 ? 0.55 : 1.4, sx: Math.abs(px) > 7 ? 0.5 : 1.3 });
+      for (const [px, pz] of [[-4.6, -6.1], [4.8, -6.1], [-4.8, 6.1], [4.6, 6.1], [-7.1, -1.4], [7.1, 1.4]]) B.sph('sand', shade(C.sand, 1.02), 1.1, px, 0, pz, { ws: 12, hs: 6, half: true, sy: 0.34, sz: Math.abs(pz) > 6 ? 0.55 : 1.4, sx: Math.abs(px) > 7 ? 0.5 : 1.3 });
     } };
 
   // beach life round the great castle (pos = map centre): palms, water jets, surfboards, sand toys. Look only, no
@@ -168,8 +176,9 @@ export function register(D, H) {
     build(B) {
       B.aoBase = null;
       const palm = (x, z, h, lean, turn) => {
-        let px = x, pz = z;
-        for (let i = 0; i < 6; i++) { const t = i / 6; px = x + Math.cos(turn) * lean * t * t; pz = z + Math.sin(turn) * lean * t * t; B.cyl('wood', i % 2 ? '#9a6b3c' : '#b07f48', 0.2 - t * 0.08, h / 6 + 0.06, px, h * (t + 1 / 12), pz, { r2: 0.18 - t * 0.08, seg: 7 }); }
+        // one bent trunk with ring scars (it used to be six upright pieces, which read as a broken stair)
+        const tp = []; for (let i = 0; i <= 30; i++) { const t = i / 30; tp.push(P3(x + Math.cos(turn) * lean * t * t, h * t, z + Math.sin(turn) * lean * t * t)); }
+        B.tube('wood', '#a5743f', tp, (t) => (0.21 - t * 0.09 + 0.05 * Math.max(0, 1 - t * 9)) * (1 + 0.09 * Math.max(0, Math.sin(t * P * 20))), { radial: 9 });
         const tx = x + Math.cos(turn) * lean, tz = z + Math.sin(turn) * lean;
         for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + turn;
           B.sph(ns('foliage'), i % 2 ? '#2f9e58' : '#46bd63', 1, tx + Math.cos(a) * 0.95, h - 0.08, tz + Math.sin(a) * 0.95, { ws: 8, hs: 4, sx: 1.15, sy: 0.07, sz: 0.3, ry: -a, rz: -0.28 }); }
@@ -178,9 +187,9 @@ export function register(D, H) {
       // a water jet: an arc from (x0,z0) to (x1,z1) with a ring at its foot and a splash where it lands
       const jet = (x0, z0, x1, z1, top) => {
         const p = []; for (let k = 0; k <= 10; k++) { const u = k / 10; p.push(P3(x0 + (x1 - x0) * u, 0.15 + 4 * top * u * (1 - u), z0 + (z1 - z0) * u)); }
-        B.tube(ns('gloss'), '#7fdcff', p, 0.085, { radial: 5 });
+        B.tube(ns('jet'), '#7fdcff', p, 0.085, { radial: 7 });
         B.cyl('gloss', '#ffc83d', 0.3, 0.2, x0, 0.1, z0, { seg: 10 });
-        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.sph(ns('gloss'), i % 2 ? '#e8fbff' : '#a6e8ff', 0.11 + (i % 3) * 0.04, x1 + Math.cos(a) * 0.32, 0.12 + (i % 2) * 0.16, z1 + Math.sin(a) * 0.32, { ws: 6, hs: 4 }); }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; B.sph(ns('jet'), i % 2 ? '#e8fbff' : '#a6e8ff', 0.11 + (i % 3) * 0.04, x1 + Math.cos(a) * 0.26, 0.1 + (i % 2) * 0.16, z1 + Math.sin(a) * 0.26, { ws: 12, hs: 8 }); }
       };
       const board = (x, z, c, ry, tilt) => { B.sph('gloss', c, 1, x, 0.95, z, { ws: 10, hs: 8, sx: 0.3, sy: 1.15, sz: 0.06, ry, rz: tilt }); B.sph(ns('gloss'), C.trim, 1, x, 0.95, z, { ws: 8, hs: 6, sx: 0.05, sy: 1.1, sz: 0.072, ry, rz: tilt }); };
       const bucket = (x, z, c) => { B.cyl('gloss', c, 0.2, 0.34, x, 0.17, z, { r2: 0.27, seg: 10 }); B.tor(ns('gloss'), C.trim, 0.25, 0.025, x, 0.36, z, { rx: HP, rs: 4, ts: 12 }); B.box(ns('wood'), '#ff5a4d', 0.06, 0.5, 0.06, x + 0.42, 0.2, z, { rz: 0.7, r: 0.02 }); B.box(ns('paint'), '#ff5a4d', 0.22, 0.04, 0.26, x + 0.62, 0.03, z, { r: 0.01 }); };
@@ -265,7 +274,7 @@ export function register(D, H) {
     build(B, o) {
       B.aoBase = null; const L = o.length ?? 6, n = Math.max(1, Math.round(L / 3));
       let prev = null;
-      for (let i = 0; i <= n; i++) { const x = (i / n) * L; B.cyl('wood', C.wood, 0.14, 3.2, x, -0.75, 0, { seg: 9 }); B.cyl('paint', C.trim, 0.155, 0.12, x, 0.88, 0, { seg: 9 });
+      for (let i = 0; i <= n; i++) { const x = (i / n) * L; B.cyl('wood', C.wood, 0.14, 3.2, x, -0.75, 0, { seg: 9 }); B.cyl('paint', C.trim, 0.155, 0.12, x, 0.88, 0, { seg: 9 }); B.bulb('#ffd88a', 0.09, x, 1.02, 0); if (i % 3 === 1) B.pool(x, 1.6, 0);
         if (prev !== null && !o.bare) { const p = []; for (let k = 0; k <= 8; k++) { const u = k / 8; p.push(P3(prev + (x - prev) * u, 0.74 - 0.7 * u * (1 - u), 0)); } B.tube(ns('wood'), '#e6d3a8', p, 0.028, { radial: 5 }); } prev = x; }
     } };
 }

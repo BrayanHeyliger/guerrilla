@@ -33,7 +33,8 @@ import {
 } from './character-mats.js';
 import * as MATS from './character-mats.js';
 import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLampMaterial, makeCoilMaterial, animateWeapon } from './character-weapons.js';
-import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, ditherMaterial, farGeometry } from './character-lod.js';
+import './heavy-guns.js';
+import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, heroInMatch, pickTier, ditherMaterial, farGeometry } from './character-lod.js';
 
 // ------------------------------------------------------------------------------------------------
 // Style tables
@@ -47,6 +48,8 @@ import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from
 import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
 import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS } from './shop.js';
 import { buildMask } from './masks.js';
+import { headgearDetail } from './headgear.js';
+import { withWet } from './wet.js';
 const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -138,10 +141,11 @@ const _gO = new THREE.Vector3(), _gHit = { hit: false, dist: 0, point: new THREE
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), XAX = new THREE.Vector3(1, 0, 0), YAX = new THREE.Vector3(0, 1, 0);
 const _sEnd = new THREE.Quaternion(), _sQp = new THREE.Quaternion(), _sQa = new THREE.Quaternion(), _sQb = new THREE.Quaternion(), _sP = new THREE.Vector3(), _sT = new THREE.Vector3(), _sPole = new THREE.Vector3();
 const IDENT = new THREE.Matrix4();
+const NO_GEO = new THREE.BufferGeometry();   // what a released kid's meshes point at
 const _cW = new THREE.Color(1, 1, 1);
 const _vVH = new THREE.Vector2(), _lodC = new THREE.Vector3(), _lodK = new THREE.Vector3();
 // far-tier triangle targets per part (decimated from the game tier when the builders give no far mesh)
-const FAR_TRIS = { skin: 2600, cloth: 3800, hair: 2000, eyes: 260 };
+const FAR_TRIS = { skin: 2600, cloth: 4500, hair: 2000, eyes: 260 };
 let _warmRT = null;
 // G.env.getSkyColors() builds a new object per call: one shared snapshot, refreshed ~4×/s (its colours are live
 // references anyway; only the sun intensity / night numbers are copied) — no per-kid per-frame allocation
@@ -164,8 +168,8 @@ function shadowUngate(renderer, object, camera, shadowCamera, geometry) { geomet
  *  a bright contour, a front-lit one a soft sky edge) — separates the kids from busy backgrounds. Wraps a body
  *  material's onBeforeCompile (runs after the material's own injections); strength per material (hair > skin > cloth).
  *  uIwRim = (rgb, power), uIwRimL = key-light direction in view space. Both live in the per-kid uniform bundle. */
-function withRim(m, u, k) {
-  const prev = m.onBeforeCompile, key = (m.customProgramCacheKey ? m.customProgramCacheKey() : '') + '|iwRim';
+function withRim(m, u, k, form = false) {   // form: the rim follows the shape of the head, not its fine relief
+  const prev = m.onBeforeCompile, key = (m.customProgramCacheKey ? m.customProgramCacheKey() : '') + '|iwRim' + (form ? 'F' : '');
   m.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     sh.uniforms.uIwRim = u.uIwRim; sh.uniforms.uIwRimL = u.uIwRimL; sh.uniforms.uIwFill = u.uIwFill;
@@ -173,8 +177,9 @@ function withRim(m, u, k) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uIwRim; uniform vec3 uIwRimL; uniform vec3 uIwFill;')
       .replace('#include <opaque_fragment>', `{
         vec3 iwV = normalize(vViewPosition);
-        float iwF = pow(1.0 - clamp(dot(normal, iwV), 0.0, 1.0), uIwRim.w);
-        float iwS = clamp(dot(normal, uIwRimL) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 iwRn = ${form ? 'normalize(vNormal)' : 'normal'};
+        float iwF = pow(1.0 - clamp(dot(iwRn, iwV), 0.0, 1.0), uIwRim.w);
+        float iwS = clamp(dot(iwRn, uIwRimL) * 0.5 + 0.5, 0.0, 1.0);
         outgoingLight += uIwRim.rgb * (${k.toFixed(3)} * iwF * (0.3 + 0.7 * iwS * iwS));
         // soft camera-side fill (a big bounce card above the lens): lifts faces out of low / back-lit sun
         float iwFl = clamp(dot(normal, normalize(vec3(0.25, 0.45, 1.0))) * 0.6 + 0.4, 0.0, 1.0);
@@ -350,6 +355,16 @@ HOLD.bucket = {
   lobby: { p: [-0.12, 0.72, 0.24], r: [0.3, 0.2, 0.1] }, lobbyTwo: 1,
 };
 // heavy rotary cannon braced at the hip with both hands, wide planted stance
+// ---- the heavy water machine guns (heavy-guns.js): both hands always, hip low, knees bent, leaning back against the weight
+const HEAVY = (carry, aim, more) => ({ ...HOLD.splatling, fire: 'recoil', twoCarry: 1, twoAim: 1, lobbyTwo: 1,
+  carry, aim, lobby: carry, hip: -0.38, chest: -0.05, crouch: 0.07, stance: [0.15, 0.08, 0.3, -0.135, -0.09, -0.48],
+  poleR: [-0.95, -0.45, -0.25], poleL: [0.9, -0.5, -0.1], ...more });
+HOLD.morsa = HEAVY({ p: [-0.15, 0.74, 0.14], r: [0.12, 0.38, -0.1] }, { p: [-0.11, -0.17, 0.13], r: [0, 0.08, 0] },
+  { rc: { kick: 0.05, back: 0.022, hz: 8, z: 0.8, jit: 0.022, torso: 0.22, head: 0.08, crouch: 0.005, brace: 1 } });
+HOLD.cachalote = HEAVY({ p: [-0.2, 0.68, 0.12], r: [0.06, 0.36, -0.08] }, { p: [-0.15, -0.2, 0.13], r: [0, 0.1, 0] },
+  { poleL: [0.9, 0.1, -0.2], crouch: 0.085, rc: { kick: 0.3, back: 0.06, hz: 3.8, z: 0.7, jit: 0.03, torso: 0.42, head: 0.18, crouch: 0.02, brace: 1 } });
+HOLD.martillo = HEAVY({ p: [-0.14, 0.76, 0.14], r: [-0.26, 0.7, 0.42] }, { p: [-0.1, -0.12, 0.13], r: [0, 0.08, 0] },
+  { hip: -0.45, chest: 0.14, crouch: 0.045, rc: { kick: 0.13, back: 0.035, hz: 5, z: 0.7, jit: 0.012, torso: 0.3, head: 0.2, crouch: 0.012, brace: 0.5 } });
 HOLD.spinner = {
   carry: { p: [-0.1, 0.74, 0.2], r: [0.3, 0.2, 0.15] }, twoCarry: 1,
   aim: { p: [-0.06, -0.42, 0.18], r: [0, 0.06, 0] }, twoAim: 1,
@@ -478,7 +493,7 @@ export function weaponKeyColor(d) {
     for (let t = 0; t < n; t += 3) {
       const i = idx ? idx.getX(t) : t, j = idx ? idx.getX(t + 1) : t + 1, k2 = idx ? idx.getX(t + 2) : t + 2;
       const m = Math.round(mat.getX(i));
-      if (m !== 0 && m !== 1 && m !== 6) continue;
+      if (m > 1 && m < 6) continue;
       const area = B.fromBufferAttribute(pos, j).sub(A.fromBufferAttribute(pos, i)).cross(C.fromBufferAttribute(pos, k2).sub(A)).length();
       const r = col.getX(i), g = col.getY(i), b = col.getZ(i), hi = Math.max(r, g, b), sat = hi - Math.min(r, g, b);
       if (sat <= 0.45 * hi || hi < 0.06) { if (hi >= 0.2) grey += area; continue; }
@@ -498,6 +513,8 @@ const ANIM_OF = { tiburon: 'shooter', rana: 'shooter', coco: 'shooter', estrella
 const NO_TWIRL = { roller: true, charger: true, spinner: true, bucket: true, sp_zooka: true, sp_stamp: true };
 // ---- Canopy Brolly (kits/brolly.js): held and aimed like a shooter
 ANIM_OF.brolly = 'shooter';
+for (const k of ['morsa', 'cachalote', 'martillo']) ANIM_OF[k] = 'splatling';
+NO_TWIRL.splatling = true;
 // ---- Sponge Mitts (kits/mitts.js): a sponge boxing glove in each fist (dual wield), a boxer's guard in front of the
 // face; punches / leap-charge crouch / leap / wall cling are layered on by _poseMitts
 HOLD.mitts = {
@@ -670,6 +687,8 @@ export class Character {
     };
     u.uIwRim = { value: new THREE.Vector4(0, 0, 0, 3) }; u.uIwRimL = { value: new THREE.Vector3(0, 0, 1) }; u.uIwFill = { value: new THREE.Color(0, 0, 0) };
     withRim(this.mats.skin, u, 1.0); withRim(this.mats.cloth, u, 0.7); withRim(this.mats.hair, u, 1.2);
+    u.uWet.value.z = (seed % 89) * 0.31;
+    withWet(this.mats.skin, u, { dark: 0.05, film: 0.8, bead: 0.8 }); withWet(this.mats.cloth, u, { dark: 0.52, film: 0.95, bead: 0.6, runs: true }); withWet(this.mats.hair, u, { dark: 0.4, film: 0.9, bead: 0.2 });
 
     // LOD (see _updateLod): active tier, cross-fade state, the last camera this kid was drawn with (menus / labs)
     this.lod = { tier: -1, to: -1, f: 0, px: 0, force: -1, fadeOut: { value: new THREE.Vector2(0, 1) }, fadeIn: { value: new THREE.Vector2(0, -1) } };
@@ -971,7 +990,7 @@ export class Character {
       offL.position.copy(d.inHand.pos).sub(FIST_OFFSET); offL.position.x = -offL.position.x;
       offL.quaternion.set(d.inHand.quat.x, -d.inHand.quat.y, -d.inHand.quat.z, d.inHand.quat.w);
       const mir = new THREE.Group(); mir.scale.set(-1, 1, 1);
-      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyL.castShadow = true;
+      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin, d.paint)); bodyL.castShadow = true;
       const inkL = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkL.castShadow = true;
       mir.add(bodyL, inkL); offL.add(mir); pivotL.add(offL);
       w.pivotL = pivotL; w.inkL = inkL;
@@ -989,16 +1008,16 @@ export class Character {
     pivot.add(off);
     // two LODs: near = static shell + animated parts (trigger, bolts, pump, gauge, lamps…); far = the complete weapon
     // merged at rest (2 draws, like before) — toggled by camera distance in _animWeapon
-    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin)); body.castShadow = true;
+    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin, d.paint)); body.castShadow = true;
     const ink = new THREE.Mesh(d.inkStatic || d.ink, getInkMaterial(this.color)); ink.castShadow = true;
-    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyFar.castShadow = true; bodyFar.visible = false;
-    const inkFar = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
+    const bodyFar = new THREE.Mesh(d.bodyFar || d.body, getPlasticMaterial(this._gunSkin, d.paint)); bodyFar.castShadow = true; bodyFar.visible = false;
+    const inkFar = new THREE.Mesh(d.inkFar || d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
     off.add(body, ink, bodyFar, inkFar);
     const parts = {}, partList = [], lamps = [];
     for (const k in d.parts || {}) {
       const pd = d.parts[k];
       const g = new THREE.Group(); g.position.copy(pd.pivot);
-      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin);
+      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin, d.paint);
       const m = new THREE.Mesh(pd.geo, mat); m.onBeforeRender = partGate;
       g.add(m); off.add(g);
       g.userData = { mesh: m, rest: pd.pivot, mat: pd.mat };
@@ -1010,7 +1029,7 @@ export class Character {
     if (d.drum) {
       drum = new THREE.Group(); drum.position.copy(d.drumAt);
       const dm = new THREE.Mesh(d.drum, getInkMaterial(this.color)); dm.castShadow = true;
-      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin));
+      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin, d.paint));
       drum.add(dm, dc); off.add(drum); drum.userData.ink = dm;
     }
     let spin = null;
@@ -1018,7 +1037,7 @@ export class Character {
       // spinner / zooka: the barrel cluster turns about its own axis (weapon +Z through spinAt); geometry is authored in
       // weapon space. Driven by this character (_applyPose), not animateWeapon.
       spin = new THREE.Group(); spin.position.copy(d.spinAt);
-      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
+      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin, d.paint)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
       spin.add(sm); off.add(spin);
     }
     const muzzle = new THREE.Object3D(); muzzle.position.copy(d.muzzle); off.add(muzzle);
@@ -1064,20 +1083,21 @@ export class Character {
     const K = getKidShared(tn), H = getHairStyle(this.style, tn);
     // under a hood or helmet every kid keeps the plain head shape, so the face fits the opening
     const cast = INK_ON ? CAST[this.style.char] : null;
-    const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char) : null;
+    const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char, tn) : null;
     const cut = INK_ON ? SURFER_LOOKS[this.style.char] : null;   // a surfer's own haircut replaces the old hair
     if (NK && !this.mats.nkFace) {
       this.nkBlink = { value: 0 };
-      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char);
+      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char, tn);
       Object.assign(this.mats, M); this._ownMats.push(...Object.values(M));
-      withRim(M.nkFace, this.u, 1.0); withRim(M.nkSkin, this.u, 1.0); withRim(M.nkHair, this.u, 1.1);
+      withRim(M.nkFace, this.u, M.nkEar ? 1.15 : 1.0, !!M.nkEar); withRim(M.nkSkin, this.u, 1.0); withRim(M.nkHair, this.u, M.nkEar ? 0.16 : 1.1); if (M.nkEar) withRim(M.nkEar, this.u, 0.8);
+      withWet(M.nkFace, this.u, { dark: 0.03, film: 0.7, bead: 1 }); withWet(M.nkSkin, this.u, { dark: 0.03, film: 0.75, bead: 1 }); withWet(M.nkHair, this.u, { dark: 0.35, film: 0.5, bead: 0.3 }); if (M.nkEar) withWet(M.nkEar, this.u, { dark: 0.03, film: 0.7, bead: 0.6 });
     }
     const fit = (g) => (this.helmetKind ? hoodFit(g) : g);
     const parts = [
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
       ...(this.helmetKind || this.beachHat || (NK && (cut || this.style.hair === STYLE.AFRO)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
-      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
+      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: this.mats.nkEar ? 'nkEar' : 'nkSkin', shadow: false }]),
         ...(this.helmetKind || !(cut || (this.style.hair === STYLE.AFRO && !this.beachHat)) || !(this.beachHat ? NK.hatHair : NK.hair) ? [] : [{ key: 'afro', geo: this.beachHat ? NK.hatHair : NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
@@ -1091,7 +1111,7 @@ export class Character {
       for (const p of gp) byKey[p.key] = p.geo;
       for (const p of parts) {
         const tgt = FAR_TRIS[p.key] ?? 500, n = p.geo.index ? p.geo.index.count / 3 : p.geo.attributes.position.count / 3;
-        if (p.geo === byKey[p.key] || n > tgt * 1.5) p.geo = farGeometry(p.geo, tgt);
+        if ((p.geo === byKey[p.key] || n > tgt * 1.5) && !(NK?.hdHair && p.key === 'afro')) p.geo = farGeometry(p.geo, tgt);
         if (p.key !== 'skin' && p.key !== 'cloth' && p.key !== 'face') p.shadow = false;   // far: only the body's bulk casts
       }
     }
@@ -1156,6 +1176,7 @@ export class Character {
 
   /** Rigid props follow the tier too (instant swap — small on screen): squid form, tank glass + fill. */
   _tierProps(t) {
+    headgearDetail(this.helmet, t); headgearDetail(this.hatMesh, t);
     if (!this.squid || !this.tank) return;
     const K = getKidShared(TIERS[t]), sq = K.squid, T = K.tank;
     if (sq && sq.body) {
@@ -1209,6 +1230,7 @@ export class Character {
     else if (!this.inWorld) want = Q.menu;
     else if (px <= 0) want = L.tier;
     else want = pickTier(px, L.tier, Q, this.isLocal ? Q.heroLocal : Q.hero);
+    if (want === T_HERO && this.inWorld && L.force < 0 && !heroInMatch(q)) want = T_GAME;
     if (want === L.tier) return;
     // not drawn yet, hidden, or out of a match: switch at once (nothing to pop); on screen: cross-fade
     if (!this._rendered || !this.visible || !this.inWorld || dt <= 0 || L.force >= 0) { this._setTier(want); return; }
@@ -1249,7 +1271,7 @@ export class Character {
       const q = G.settings?.quality || 'high';
       // build every tier + the dither twins (warm-only meshes on this skeleton; the materials stay with the kid)
       const grp = new THREE.Group(); grp.name = 'warm';
-      for (let t = 0; t < 3; t++) for (const m of this._tierSet(t).list) for (let side = 0; side < 2; side++) {
+      for (let t = heroInMatch(q) ? 0 : 1; t < 3; t++) for (const m of this._tierSet(t).list) for (let side = 0; side < 2; side++) {
         const w = new THREE.SkinnedMesh(m.geometry, this._ditherMat(m.userData.iwMat, side));
         w.bind(this.skeleton, IDENT); w.castShadow = m.userData.iwShadow; w.receiveShadow = true; w.frustumCulled = false; grp.add(w);
       }
@@ -1512,9 +1534,13 @@ export class Character {
     for (const k in this.weapons) for (let w = this.weapons[k]; w; w = w.left) { for (const m of w.lamps) m.dispose(); w.coil?.dispose(); }
     // Free every shape this kid was drawn with. Hats, helmets, hair and props built for one kid were never released, so
     // each match left more behind until iOS closed the game. A shape shared with another kid just uploads again.
-    this.root.traverse((o) => o.geometry?.dispose());
+    this.root.traverse((o) => { if (!o.geometry) return; o.geometry.dispose(); o.geometry = NO_GEO; });
     this.toon?.dispose();
     this.skeleton.dispose();
+    // whatever still remembers this player (a pooled shot, a bot's last target) keeps a name, not the shapes and faces
+    this.lodSets = [null, null, null]; this.meshes = {}; this._ownMats = []; this.matsD = [{}, {}]; this.lookActor = null;
+    for (const k in this.mats) if (k.startsWith('nk')) delete this.mats[k];
+    this.root.clear();
   }
 
   /** Debug snapshot for the lab (feet plant state etc.). */
@@ -4401,4 +4427,4 @@ export class Character {
   }
 }
 
-export { WEAPON_KINDS };
+export { WEAPON_KINDS, withRim };

@@ -70,10 +70,11 @@ const JOIN_ERR = {
 // Stage art rendered from the real game by tools/stage-shots.mjs: <id>-<day|dusk>[-sm].webp (resolved against this
 // module so the UI lab in tools/ finds them too). Missing art falls back to the layout thumbnail.
 const STAGE_DIR = new URL('../../assets/stages/', import.meta.url).href;
-const stageArt = (id, time, small) => `${STAGE_DIR}${id}-${time === 'dusk' ? 'dusk' : 'day'}${small ? '-sm' : ''}.webp`;
+const stageArt = (id, time, small) => `${STAGE_DIR}${id}-${time === 'dusk' || time === 'night' ? time : 'day'}${small ? '-sm' : ''}.webp`;
 const TIME_INFO = {
   day: { label: 'DAY', text: 'Bright sun, crisp shadows.' },
   dusk: { label: 'DUSK', text: 'Low sun, long shadows, harbour lights.' },
+  night: { label: 'NIGHT', text: 'Full moon, lit windows, a silver sea.' },
 };
 
 const TIPS = [
@@ -94,7 +95,7 @@ const TIPS = [
   'Boss Battle: your squad of 8 takes on one giant. Spread out so one splash cannot hit everyone.',
   'Open the Locker to swap tops, shoes and water guns for your surfer.',
   'Try a new surfer in the Locker and make your look your own.',
-  'Pick Day or Dusk on the map screen. Dusk brings long shadows and harbour lights.',
+  'Pick Day, Dusk or Night on the map screen. Night brings the moon, lit windows and lamps.',
   'Some matches bring clouds or rain. It only changes the look, never the rules.',
   'High ground lets you soak more floor in one sweep. Climb when you can.',
   'Stuck under fire? Dive, glide behind cover and pop out somewhere new.',
@@ -177,9 +178,9 @@ const LOCKER_TABS = [
   // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
   { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
-  { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
-  { id: 'gorro', label: 'GORROS', icon: 'hanger', sections: ['gorro'] },
-  { id: 'mask', label: 'MÁSCARAS', icon: 'hanger', sections: ['mask'] },
+  { id: 'helm', label: 'HELMETS', icon: 'hanger', sections: ['helm'] },
+  { id: 'gorro', label: 'HATS', icon: 'hanger', sections: ['gorro'] },
+  { id: 'mask', label: 'MASKS', icon: 'hanger', sections: ['mask'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
@@ -941,7 +942,7 @@ export class Menus {
   _stageTime(id) {
     const s = this._settings();
     const t = (this._setup && this._setup.times && this._setup.times[id]) || (s.stageTimes && s.stageTimes[id]);
-    return t === 'dusk' || t === 'day' ? t : (s.timeOfDay === 'dusk' ? 'dusk' : 'day');
+    return t === 'dusk' || t === 'day' || t === 'night' ? t : (s.timeOfDay === 'dusk' ? 'dusk' : 'day');
   }
 
   /** Warm the image cache with every stage render (hero + thumbnail, day + dusk) so switches never flash. */
@@ -949,7 +950,7 @@ export class Menus {
     if (this._stageImgs) return;
     this._stageImgs = [];
     for (const m of this._maps()) {
-      for (const t of ['day', 'dusk']) {
+      for (const t of TOUCH_UI ? [this._stageTime(m.id)] : ['day', 'dusk', 'night']) {   // phones: only the time each map is set to
         // phones: only the thumbnails up front. The 16 big pictures are ~150 MB once decoded; each loads when picked.
         for (const sm of TOUCH_UI ? [true] : [true, false]) {
           const im = new Image();
@@ -1036,9 +1037,9 @@ export class Menus {
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
-      helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
-      gorro: { key: 'gorro', title: 'GORROS', count: SHOP_HATS.length + 1, names: ['Sin gorro', ...SHOP_HATS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
-      mask: { key: 'mask', title: 'MÁSCARAS', count: SHOP_MASKS.length + 1, names: ['Sin máscara', ...SHOP_MASKS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      helm: { key: 'helm', title: 'HELMETS', count: SHOP_HELMETS.length + 1, names: ['No helmet', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      gorro: { key: 'gorro', title: 'HATS', count: SHOP_HATS.length + 1, names: ['No hat', ...SHOP_HATS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      mask: { key: 'mask', title: 'MASKS', count: SHOP_MASKS.length + 1, names: ['No mask', ...SHOP_MASKS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
       suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
@@ -1236,7 +1237,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['gorro', 'GORRO'], ['mask', 'MÁSCARA'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['helm', 'HELMET'], ['gorro', 'HAT'], ['mask', 'MASK'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;
@@ -2595,7 +2596,7 @@ export class Menus {
     const stage = h('div', { class: 'iw-lstage' }, stImgs, h('i', { class: 'iw-lstage__shade' }), stNum, h('span', { class: 'iw-lstage__tape' }, stName), stTime, stArrows);
     stArrows.children[0].addEventListener('click', (e) => { e.stopPropagation(); this._setFocus(stage); setMap(-1); });
     stArrows.children[1].addEventListener('click', (e) => { e.stopPropagation(); this._setFocus(stage); setMap(1); });
-    const timeSeg = this._seg([['day', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sun }), 'DAY')], ['dusk', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.moon }), 'DUSK')]], lob.time === 'dusk' ? 'dusk' : 'day', (v) => hostSet({ time: v }));
+    const timeSeg = this._seg([['day', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sun }), 'DAY')], ['dusk', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sunset }), 'DUSK')]], lob.time === 'dusk' ? 'dusk' : 'day', (v) => hostSet({ time: v }));
     const lenSegT = this._seg(durations.map((d) => [d, durLabel(d)]), lob.duration, (v) => hostSet({ duration: v }));
     const lenSegB = this._seg(BOSS_DURATIONS.map((d) => [d, durLabel(d)]), BOSS_DURATIONS.includes(lob.duration) ? lob.duration : 240, (v) => hostSet({ duration: v }));
     // Zone Control: a fixed 5:00 + overtime (as offline)

@@ -3,12 +3,14 @@ import * as THREE from 'three';
 import { STAGE_SURFACES, FIRST_STAGE_SLOT, LAST_STAGE_SLOT } from './stages/surfaces.js';
 import { TEXLIB_GLSL } from './texlib.js';
 import { G } from '../core/ctx.js';
+import { NX } from '../core/next.js';
+import { SAND_GLSL, SAND2 } from './sandShading.js';
 import { inkUniforms, inkBeforeRender, INK_PARS, INK_COLOR, INK_ROUGH, INK_GEL, INK_SLOPE, INK_EMISSIVE, INK_LIGHTS, INK_LIGHT_MAPS, INK_SHADE } from './inkShading.js';
 
 // Street lamps light the deck at dusk: each bulb is a real punctual light through the material's own BRDF (diffuse +
 // the ink's wet coat, so fresh ink glints under a lamp), windowed to a few metres and culled per pixel in world space
 // (only fragments inside a pool pay for it). No shadows: the pools are soft and the bulbs sit over open deck.
-const MAX_LAMPS = 12, LAMP_R = 10, LAMP_HEX = '#ffc48a', LAMP_I = 16;
+const MAX_LAMPS = 14, LAMP_R = 10, LAMP_HEX = '#ffc48a', LAMP_I = 16;
 const LAMP_LIGHTS = /* glsl */`
 for (int i = 0; i < ${MAX_LAMPS}; i++) {
   if (i >= uLampN) break;
@@ -25,14 +27,19 @@ for (int i = 0; i < ${MAX_LAMPS}; i++) {
 
 // Bulb positions of the stage's street lamps (same placement rule as decor.js _buildLamps: mirrored pairs, the arm
 // reaching 0.92 m toward the arena centre, bulb 4.9 m up) → uniforms; k = environment night factor (0 = off).
-export function setLevelLamps(mat, level, k = 0) {
+export function setLevelLamps(mat, level, k = 0, list = null, gain = 1) {
   const u = mat && mat.userData && mat.userData.uniforms;
   if (!u || !u.uLamps) return;
+  const pts = k > 0.01 ? list || stageLamps(level) : [], n = (u.uLampN.value = Math.min(MAX_LAMPS, pts.length));
+  for (let i = 0; i < n; i++) u.uLamps.value[i].set(...pts[i]);
+  u.uLampCol.value.set(LAMP_HEX).multiplyScalar(LAMP_I * k * gain);
+}
+/** Every light of the stage that can pool on the ground: the layout's street lamps, then the prop kit's own lights. */
+export function stageLamps(level, more = []) {
   const L = (level && level.layout && level.layout.decor && level.layout.decor.lamps) || [];
-  const pts = k > 0.01 ? [...L, ...L.map(([x, z]) => [-x, -z])].slice(0, MAX_LAMPS) : [];
-  pts.forEach(([x, z], i) => u.uLamps.value[i].set(x + 0.92 * (x > 0 ? -1 : 1), Math.max(0, level.groundHeight(x, z)) + 4.9, z));
-  u.uLampN.value = pts.length;
-  u.uLampCol.value.set(LAMP_HEX).multiplyScalar(LAMP_I * k);
+  const out = [...L, ...L.map(([x, z]) => [-x, -z])].map(([x, z]) => [x + 0.92 * (x > 0 ? -1 : 1), Math.max(0, level.groundHeight(x, z)) + 4.9, z]);
+  for (const [x, y, z] of more) { const g = level.groundHeight(x, z, y + 0.5); out.push([x, Number.isFinite(g) ? Math.max(y, g + 2.4) : y, z]); }   // a low light is lifted a little so its pool is soft
+  return out;
 }
 
 export function createLevelMaterial(paintTexture, atlasSize, muralTexture = null, opts = {}) {
@@ -53,6 +60,8 @@ export function createLevelMaterial(paintTexture, atlasSize, muralTexture = null
     uSeeA: { value: new THREE.Vector3() },   // camera position
     uSeeB: { value: new THREE.Vector3() },   // player chest
     uSeeOn: { value: 0 },
+    uSand2: SAND2,
+    uNx: NX,                                 // polish pass on / off (core/next.js)
     uSeeFeet: { value: 0 },                  // local player's feet height (set per draw below)
     uSeeA2C: { value: 0 },                   // 1 when drawing into a multisampled target (alpha-to-coverage fade)
     uAO: { value: opts.lightmap ? 1.0 : 0.0 },
@@ -187,6 +196,7 @@ uniform vec3 uLampCol;
 uniform vec3 uSeeA;
 uniform vec3 uSeeB;
 uniform float uSeeOn;
+uniform float uNx;
 uniform float uSeeFeet;
 uniform float uSeeA2C;
 uniform float uAtlasSize;
@@ -218,6 +228,8 @@ float gridLine(float x, float period, float width) {
   float w = fwidth(x) * 0.75;
   return 1.0 - smoothstep(width - w, width + w, fx);
 }
+${SAND_GLSL}
+vec2 gSandS = vec2(0.0); float gSandTop = 0.0;
 ${INK_PARS}
 vec2 fsz0(vec4 fd) { return fd.zw; }
 #ifdef USE_TEXLIB
@@ -410,6 +422,14 @@ float gWake = 0.0;`)
       rough = mix(rough, 0.72, cop);
       gTexStr *= 1.0 - 0.8 * cop;
       base *= 1.0 - 0.28 * groove;
+    }
+    // packed sand: the castle's walls and stairs, and the beach
+    if (pid == 49 && uNx > 0.5) {
+      float px = length(fwidth(vWPos));
+      if (isWall) gSandS = sandWall(vec2(abs(vWNorm.x) > 0.5 ? vWPos.z : vWPos.x, vWPos.y), px, base, rough);
+      else if (vWNorm.y < -0.5) { float sl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(sl), base, 0.74) * vec3(1.17, 1.13, 1.2) * (0.92 + 0.12 * vnoise(wp * 5.0)); }
+      else if (isTop) { gSandS = sandBeach(wp, px, base, rough); gSandTop = 1.0; }
+      gTexStr *= isWall ? 0.35 : 1.0;
     }
     // ramps: anti-slip grooves across the slope
     if (pid == 4 && isTop) {
@@ -710,6 +730,11 @@ ${INK_SLOPE}
   float keep = max((vFaceData.x > 4.5 && vFaceData.x < 5.5) ? 0.55 : 0.0, gTexKeep);   // containers + stairs
   nBase = texlibPerturbNormal(gTexN, T, Bt, vWNorm, gTexStr * (1.0 - gInk * (1.0 - max(keep, gInkKeep))));
 #endif
+  if (gSandS != vec2(0.0)) {                                       // dry sand relief (water fills it in)
+    vec3 sU = gSandTop > 0.5 ? vec3(1.0, 0.0, 0.0) : (abs(vWNorm.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+    vec3 sV = gSandTop > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    nBase -= (gSandS.x * sU + gSandS.y * sV) * (1.0 - 0.85 * gInk);
+  }
   vec3 wn = normalize(nBase - slope.x * T - slope.y * Bt);
   normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
 }`)
@@ -736,6 +761,6 @@ ${INK_EMISSIVE}`)
     mat.side = THREE.DoubleSide;
     mat.defines = { ...(mat.defines || {}), GRATE: 1 };
   }
-  mat.customProgramCacheKey = () => 'wr-level-v6' + (opts.grate ? '-grate' : '');
+  mat.customProgramCacheKey = () => 'wr-level-v8' + (opts.grate ? '-grate' : '');
   return mat;
 }

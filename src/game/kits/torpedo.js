@@ -67,7 +67,7 @@ function buildTorpedo() {
   // hull
   P.add(section(-0.086, -0.056), C.gunmetal, M.gloss);
   P.add(section(-0.056, -0.012), C.cream, M.gloss);
-  I.add(section(-0.012, 0.022, -0.0007));
+  I.add(section(-0.012, 0.022, -0.0007), C.white, M.gloss, true);
   P.add(section(0.022, 0.066), C.cream, M.gloss);
   P.add(section(0.066, 0.093), C.rubber, M.rubber);
   ring(-0.056, 0.0021, C.dark, M.gloss); ring(-0.012, 0.0024, C.dark, M.gloss); ring(0.022, 0.0024, C.dark, M.gloss);
@@ -145,6 +145,7 @@ function finAt(fin, k) {
   const n = g.attributes.position.count;
   g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
   g.setAttribute('aMat', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+  for (const [k, c] of [['aTank', 4], ['uv', 2], ['aAo', 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(n * c), c));
   return g;
 }
 

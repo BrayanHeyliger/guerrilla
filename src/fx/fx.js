@@ -33,6 +33,7 @@
 // ripple, splash disc, bomb danger ring, super-jump target, dust ring, splat blot, thin shockwave), shells (displaced ink
 // spheres), beams (geysers + immediate light pillars), motes. Peak geometry ≈ 2 tris per sprite/droplet + 320/shell +
 // 336/beam — a heavy moment (bomb + slam + 8 players fighting) stays ≈ 10–16k triangles.
+import { NX } from '../core/next.js';
 import * as THREE from 'three';
 import { QUALITY, PLAYER } from '../config.js';
 
@@ -96,6 +97,7 @@ void main() {
 }
 `;
 const DROP_FRAG = /* glsl */`
+uniform float uNx;
 uniform vec3 uSunDirV;
 uniform vec3 uUpV;
 uniform vec3 uSunCol;
@@ -144,6 +146,18 @@ void main() {
   float rl = clamp(dot(R, uSunDirV), 0.0, 1.0);
   col += uSunCol * (pow(rl, 150.0) * 7.0 + pow(rl, 16.0) * 0.28) * g;
   col *= mix(0.85, 1.0, g);
+  if (uNx > 0.5) {
+    // glassy drop: the scene behind seen upside down through it, a dark lens edge, one hard sun glint
+    vec3 tn = vCol / max(max(vCol.r, vCol.g), max(vCol.b, 1e-3));
+    float inv = smoothstep(-0.7, 0.7, dot(n, uUpV));
+    vec3 through = mix(uSkyCol * 1.2 + 0.1, uSkyCol * 0.7 + uSunCol * 0.1, inv) * mix(vec3(1.0), tn, 0.55);
+    vec3 glass = through * mix(1.1, 0.42, pow(edge, 1.6)) + tn * trans * 0.7;
+    float spec = pow(rl, 90.0) * 5.0 + pow(rl, 12.0) * 0.14;
+    glass = mix(glass, env, fres * 0.5) + uSunCol * spec;
+    // the thin middle really lets the background through (real blending: a phone has no MSAA for coverage), the lens edge does not
+    cov *= mix(1.0, clamp(0.4 + 0.6 * smoothstep(0.12, 0.6, edge) + spec, 0.0, 1.0), g);
+    col = mix(col, glass, g);
+  }
   gl_FragColor = vec4(col, cov);
   ${OUT_CHUNKS}
 }
@@ -436,6 +450,7 @@ void main() {
 // the sheet shows through the holes (darker — it is in its own shadow). Alpha = coverage for alpha-to-coverage AA.
 const SHELL_FRAG = /* glsl */`
 ${GLSL_HASH}
+uniform float uNx;
 uniform vec3 uSunDir;
 uniform vec3 uSunCol;
 uniform vec3 uSkyCol;
@@ -460,6 +475,12 @@ void main() {
   float thr = mix(0.3, 1.04, smoothstep(0.0, 0.78, t)) + (1.0 - vCol.a) * 0.6;
   thr += vAxis.w * 1.3 * smoothstep(0.3, 0.78, dot(N, vAxis.xyz));      // a crown is open at the top from the start
   thr += vNear * (0.35 + 0.5 * t);                                        // right in front of the camera: mostly holes
+  float lace = 0.0;
+  if (uNx > 0.5) {   // a thin sheet of water breaks into fingers and lace, not into plates
+    lace = fxN3(vec3(N.x * 15.0, N.y * 4.0, N.z * 15.0) + s);
+    nz = mix(nz, lace, 0.42);
+    thr = mix(thr, thr * 0.86 + 0.06, 1.0);
+  }
   float m = nz - thr;
   float fw = max(fwidth(m), 1e-4);
   float cov = smoothstep(-fw, fw, m);
@@ -477,6 +498,17 @@ void main() {
   float fres = pow(1.0 - abs(facing), 3.0) * (1.0 - inner);
   col = mix(col, uSkyCol * 1.25, fres * 0.32);
   col += uSunCol * (pow(clamp(dot(R, uSunDir), 0.0, 1.0), 70.0) * 3.2 + rim * 0.12) * (1.0 - inner);
+  if (uNx > 0.5) {
+    vec3 tn = vCol.rgb / max(max(vCol.r, vCol.g), max(vCol.b, 1e-3));
+    float gl = 1.0 - abs(facing), thick = 0.35 + 0.65 * gl;
+    vec3 w = (uSkyCol * 1.1 + uSunCol * 0.14) * mix(vec3(1.0), tn, 0.45 + 0.4 * thick) * (1.02 - 0.3 * thick);
+    w = mix(w, uSkyCol * 1.5, pow(gl, 3.0) * 0.5);
+    float foam = (1.0 - smoothstep(0.02, 0.13, m)) * 0.8 + smoothstep(0.62, 0.9, lace) * 0.3;
+    w = mix(w, (uSkyCol * 0.6 + uSunCol * 0.34 + 0.1), clamp(foam, 0.0, 1.0));
+    w += uSunCol * pow(clamp(dot(normalize(R + (lace - 0.5) * 0.5), uSunDir), 0.0, 1.0), 40.0) * 2.5;
+    col = w;
+    cov *= clamp(0.32 + 0.4 * gl + foam * 0.7, 0.0, 1.0);
+  }
   gl_FragColor = vec4(col, cov);
   ${OUT_CHUNKS}
 }
@@ -737,8 +769,8 @@ export class FX {
     const geo = makeQuadGeo(cap, [['aPosR', 4], ['aVelS', 4], ['aColA', 4]]);
     geo.attributes.position.array.forEach((v, i, a) => { a[i] = v * 2; }); // quad −1..1
     const L = this._light;
-    this._dropU = { uSunDirV: { value: new THREE.Vector3(0, 1, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: L.sunCol }, uSkyCol: { value: L.sky }, uGroundCol: { value: L.ground } };
-    const mat = new THREE.ShaderMaterial({ uniforms: this._dropU, vertexShader: DROP_VERT, fragmentShader: DROP_FRAG, alphaToCoverage: true, fog: false });
+    this._dropU = { uNx: NX, uSunDirV: { value: new THREE.Vector3(0, 1, 0) }, uUpV: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: L.sunCol }, uSkyCol: { value: L.sky }, uGroundCol: { value: L.ground } };
+    const mat = new THREE.ShaderMaterial({ uniforms: this._dropU, vertexShader: DROP_VERT, fragmentShader: DROP_FRAG, transparent: true, fog: false });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = 4; mesh.name = 'FX_Droplets';
     this.dGeo = geo;
@@ -1024,8 +1056,8 @@ export class FX {
     const base = new THREE.IcosahedronGeometry(1, 3);
     const geo = withInstanceAttrs(base, cap, [['aPosR', 4], ['aColA', 4], ['aMisc', 4], ['aAxis', 4]]);
     const L = this._light;
-    this._shellUniforms = { uTime: { value: 0 }, uSunDir: { value: this.sunDir }, uSunCol: { value: L.sunCol }, uSkyCol: { value: L.sky } };
-    const mat = new THREE.ShaderMaterial({ uniforms: this._shellUniforms, vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, side: THREE.DoubleSide, alphaToCoverage: true, fog: false });
+    this._shellUniforms = { uNx: NX, uTime: { value: 0 }, uSunDir: { value: this.sunDir }, uSunCol: { value: L.sunCol }, uSkyCol: { value: L.sky } };
+    const mat = new THREE.ShaderMaterial({ uniforms: this._shellUniforms, vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, side: THREE.DoubleSide, transparent: true, fog: false });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.name = 'FX_Shells';
     this.root.add(mesh);
@@ -1358,6 +1390,23 @@ export class FX {
     if (this._probeDown(pos, 3, _v2, _v3)) this._ripple(_v2, 0.014, 0.26, 2.4, 1.1, _v3, col);
   }
 
+  // Your knockout: a crown of water opens round the rival, a column of drops goes up and rains back, foam spreads below.
+  koSplash(pos, color) {
+    const col = this._color(color, this._col), q = this.q;
+    this._shell(pos, col, 0.35, 1.5, 0.2, 0.62, 1, 0, 0.5, 0.22, UP, 1);
+    this._shell(pos, this._colB.copy(col).lerp(_white, 0.45), 0.2, 0.95, 0.14, 0.44, 1, 0, 1.6, 0.3, UP, 0.6);
+    for (let i = 0; i < Math.round(46 * q); i++) {
+      const a = rand() * TAU, out = 0.5 + rand() * 2.4, up = 4.5 + rand() * 6.5;
+      this._spawnDrop(pos.x, pos.y, pos.z, Math.cos(a) * out, up, Math.sin(a) * out, rand() < 0.35 ? this._colB : col, 0.035 + rand() * 0.07, 1.6, 1, 1.35, F_QUIET);
+    }
+    if (this._probeDown(pos, 3, _v2, _v3)) {
+      this._colB.copy(col).lerp(_white, 0.75);
+      this._ringRaw(_v2, _v3, this._colB, 2.1, 0.5, R_WAVE, 0.95, 1);
+      this._ringRaw(_v2, _v3, this._colB, 1.3, 0.75, R_BLOT, 0.5, 0);
+      this._ripple(_v2, 0.022, 0.34, 3.4, 1.4, _v3, col);
+    }
+  }
+
   // Swimming wake: called ~every 0.05 s by the actor while submerged (dir = unit horizontal heading). The ripples and
   // the mound live in the ink surface itself (swimWake.js → level shader); this adds what leaves the surface — a thin
   // rooster tail of glossy drops kicked up off the tail (heavier the faster you swim) and bubbles popping in the trail.
@@ -1417,9 +1466,9 @@ export class FX {
       this._sprite(this.glows, pos.x + _v3.x * 0.1, pos.y + _v3.y * 0.1, pos.z + _v3.z * 0.1, _v3.x * 2, _v3.y * 2, _v3.z * 2, this._colB, 0.35, 0.7, 0.09, 1, 2.2, 0, G_SOFT + 4.0, 0);
       this._colB.copy(col).lerp(_white, 0.3);
       this._ringRaw(_v2.copy(pos).addScaledVector(_v3, 0.25), _v3, this._colB, 0.55, 0.16, R_THIN, 0.9, 1.2, _v3.x * 3, _v3.y * 3, _v3.z * 3);
-      const n = Math.max(3, Math.round(9 * this.q));
+      const n = Math.max(4, Math.round(13 * this.q));
       for (let i = 0; i < n; i++) {
-        coneDir(_v3, 0.4, _v1);
+        coneDir(_v3, i & 1 ? 0.45 : 0.2, _v1);
         const sp = 6 + rand() * 6;
         this._spawnDrop(pos.x, pos.y, pos.z, _v1.x * sp, _v1.y * sp, _v1.z * sp, col, 0.03 + rand() * 0.035, 0.4 + rand() * 0.2, 0.8, 1.3, 0);
       }
@@ -1440,19 +1489,22 @@ export class FX {
       }
       return;
     }
-    // shooter (default)
-    this._colB.copy(col).multiplyScalar(4);
-    this._sprite(this.glows, pos.x + _v3.x * 0.05, pos.y + _v3.y * 0.05, pos.z + _v3.z * 0.05, _v3.x * 2, _v3.y * 2, _v3.z * 2, this._colB, 0.2, 0.38, 0.07, 1, 2.2, 0, G_SOFT + 4.0, 0);
-    this._colB.copy(col).multiplyScalar(1.2);
-    this._sprite(this.glows, pos.x, pos.y, pos.z, 0, 0, 0, this._colB, 0.4, 0.6, 0.1, 0.8, 2.2, 0, G_SOFT, 0);
-    const n = Math.max(2, Math.round(5 * this.q));
+    // shooter (default): a burst of water leaving the nozzle — a soft gleam, a ring of foam, a tight jet of beads that
+    // stretch along the aim, a couple of drips that fall off the lip
+    this._colB.copy(col).lerp(_white, 0.35).multiplyScalar(1.9);
+    this._sprite(this.glows, pos.x + _v3.x * 0.05, pos.y + _v3.y * 0.05, pos.z + _v3.z * 0.05, _v3.x * 2, _v3.y * 2, _v3.z * 2, this._colB, 0.16, 0.3, 0.06, 0.8, 2.2, 0, G_SOFT + 3.0, 0);
+    this._colB.copy(col).lerp(_white, 0.55);
+    this._ringRaw(_v2.copy(pos).addScaledVector(_v3, 0.06), _v3, this._colB, 0.075, 0.09, R_THIN, 0.7, 1.1, _v3.x * 1.4, _v3.y * 1.4, _v3.z * 1.4);
+    const n = Math.max(3, Math.round(8 * this.q));
     for (let i = 0; i < n; i++) {
-      coneDir(_v3, 0.28, _v1);
-      const sp = 6 + rand() * 7;
-      this._spawnDrop(pos.x, pos.y, pos.z, _v1.x * sp, _v1.y * sp, _v1.z * sp, col, 0.022 + rand() * 0.028, 0.28 + rand() * 0.12, 0.6, 1.4, 0);
+      const edge = i % 3 === 0;
+      coneDir(_v3, edge ? 0.34 : 0.13, _v1);
+      const sp = edge ? 4 + rand() * 4 : 9 + rand() * 8;
+      this._spawnDrop(pos.x, pos.y, pos.z, _v1.x * sp, _v1.y * sp, _v1.z * sp, i % 4 === 1 ? this._colB : col, 0.016 + rand() * 0.024, 0.24 + rand() * 0.14, 0.6, edge ? 1.2 : 1.8, 0);
     }
-    this._colB.copy(col).lerp(_white, 0.4);
-    this._sprite(this.puffs, pos.x + _v3.x * 0.15, pos.y + _v3.y * 0.15, pos.z + _v3.z * 0.15, _v3.x * 2.5, _v3.y * 2.5 + 0.3, _v3.z * 2.5, this._colB, 0.12, 0.38, 0.28, 0.3, 6);
+    if (rand() < 0.5 * this.q) this._spawnDrop(pos.x, pos.y - 0.02, pos.z, _v3.x * 0.8, -0.3, _v3.z * 0.8, col, 0.018 + rand() * 0.014, 0.5, 1, 1.2, 0);
+    this._colB.copy(col).lerp(_white, 0.6);
+    this._sprite(this.puffs, pos.x + _v3.x * 0.15, pos.y + _v3.y * 0.15, pos.z + _v3.z * 0.15, _v3.x * 2.5, _v3.y * 2.5 + 0.3, _v3.z * 2.5, this._colB, 0.12, 0.42, 0.28, 0.3, 6);
   }
 
   spawnFlash(pos, color) {

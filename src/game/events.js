@@ -1,6 +1,7 @@
 // Match surprises: a giant wave that sweeps the stage, and life rings that drop with a short power.
 // Offline matches only (turf / zones): online play is host-authoritative and these are not synced yet.
 import { buzz } from './juice.js';
+import { GiantBucket, bucketHere } from './bucket.js';
 import * as THREE from 'three';
 import { G, on } from '../core/ctx.js';
 import { PLAYER } from '../config.js';
@@ -32,6 +33,7 @@ export function initEvents(game) {
   const say = (title, sub, color, secs = 2.4) => {
     banner.innerHTML = `<b style="color:${color}">${title}</b><span>${sub}</span>`;
     banner.style.borderColor = color;
+    document.querySelectorAll('.iw-bn[data-g="low"]').forEach((b) => b.remove());   // one notice at a time: the newest
     banner.classList.add('is-on');
     bannerT = secs;
   };
@@ -156,15 +158,19 @@ export function initEvents(game) {
     if (a.isLocal) { say(k.label, `for ${k.time} seconds`, k.color); G.audio?.play('swim_splash', { volume: 0.9 }); buzz('MEDIUM', 40); }
   };
 
+  let bucket = null;   // Volcán Splash: the giant bucket (bucket.js)
   let match = null, wave = null, waves = [], nextRing = 0, dir = 1, base = 0, ext = null;
   const clear = () => {
     while (rings.length) removeRing(0);
     if (wave) { G.scene.remove(waveGroup); wave = null; }
     banner.classList.remove('is-on'); bannerT = 0;
+    bucket?.dispose(); bucket = null;
   };
   const start = (m) => {
     clear();
-    match = m; waves = waveTimes(m.duration); nextRing = RING.first;
+    match = m; waves = waveTimes(m.duration);
+    if (bucketHere(game.mapDef?.id)) { bucket = new GiantBucket(say); waves = []; }   // its own surprise instead of the wave
+    nextRing = RING.first;
     const nodes = G.nav?.nodes || [];
     ext = null;
     if (!nodes.length) return;
@@ -180,6 +186,7 @@ export function initEvents(game) {
 
   return {
     get wave() { return wave; },
+    get bucket() { return bucket; },
     update(dt) {
       if (bannerT > 0 && (bannerT -= dt) <= 0) banner.classList.remove('is-on');
       const m = game.match;
@@ -189,6 +196,7 @@ export function initEvents(game) {
       if (m.state !== 'playing') { if (m.state !== 'intro') clear(); return; }
       if (m.paused || !ext) return;
       const t = m.duration - m.time;
+      bucket?.update(dt, m, t);
 
       for (const a of m.actors) {
         const b = (a.buffs ||= { triple: 0, jump: 0, boost: 0, push: 0, dir: 0 });

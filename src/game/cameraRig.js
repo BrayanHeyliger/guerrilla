@@ -104,6 +104,9 @@ export class CameraRig {
     this.kickS.v = Math.min(this.kickS.v + amount * 55, 3);
   }
 
+  // Knockout punch: the lens leans in by `deg` at once and eases back out.
+  punch(deg) { this.punchK = Math.max(this.punchK || 0, deg); }
+
   // Trauma shake. The noise runs on continuous time (no reseeding mid-shake, which jumped the view on one frame) and
   // new trauma is fed in over ~2-3 frames instead of being added in one step.
   addShake(amount, pos) {
@@ -187,10 +190,12 @@ export class CameraRig {
     else if (this.mode === 'path' && this.path) this._path(dt);
     else if (this.mode === 'orbit' && this.orbitP) this._orbit(dt);
     else if (this.mode === 'overview') this._overview(dt);
+    let fovR = 0; if (this.mode === 'replay' && this.replay) fovR = this.replay.view(cam);
     // settings.fov is the HORIZONTAL field of view at a 16:9 reference (Hor+: wider screens see more, never a stretched
     // fisheye); kicks/zoom are in vertical degrees
     const vBase = 2 * Math.atan(Math.tan((this.baseFov * Math.PI) / 360) / (16 / 9)) * (180 / Math.PI);
-    let fov = vBase + (this.fovKick - this.zoom) * 0.8;
+    if (this.punchK) { this.punchK = damp(this.punchK, 0, 5.5, dt); if (this.punchK < 0.02) this.punchK = 0; }
+    let fov = fovR || vBase + (this.fovKick - this.zoom) * 0.8 - (this.punchK || 0);
     // pose blend (mode transitions)
     const b = this.blend;
     if (b && b.active) {

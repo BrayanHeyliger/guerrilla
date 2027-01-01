@@ -5,6 +5,7 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+INCOMING!|¡AHÍ VIENE!
 Bounces, then bursts.|Rebota y explota.
 Sticks, then blows up.|Se pega y explota.
 Pops on impact.|Explota al tocar.
@@ -160,6 +161,83 @@ OUTFIT|Ropa
 HOODS|Gorros
 HOOD|Gorro
 CASCOS|Cascos
+Motorbike|Moto
+Racing|Carreras
+Little Ears|Orejitas
+Bubble Visor|Burbuja
+Dome|Domo
+Hard Hat|Constructor
+Propeller|Hélice
+Kitty|Gatito
+Frog|Rana
+Penguin|Pingüino
+Panda|Panda
+Pumpkin|Calabaza
+Football|Fútbol
+Dinosaur|Dinosaurio
+Viking|Vikingo
+Alien|Alien
+Punk|Punk
+Deep Diver|Buzo
+Rocket|Cohete
+Unicorn|Unicornio
+Disco|Disco
+Dragon|Dragón
+Crab Pro|Cangrejo Pro
+Beach Shark|Tiburón playero
+Beach Crab|Cangrejo playero
+Scallop|Concha
+Beach Doughnut|Dona playera
+Mango|Mango
+Beach Melon|Sandía playera
+Little Sun|Solecito
+Baseball Cap|Gorra
+Wool Hat|Gorro de lana
+Straw Hat|De paja
+Cowboy Hat|Vaquero
+Sailor Hat|Marinero
+Party Hat|Fiesta
+Flower Crown|Flores
+Propeller Cap|Hélice
+Pirate Hat|Pirata
+Top Hat|De copa
+Royal Crown|Corona
+Sun Visor|Visera
+Beret|Boina
+Bandana|Pañuelo
+Headset|Audífonos
+Cat Ears|Orejas de gato
+Froggy Hat|Ranita
+Pineapple Hat|Piñita
+Shell Tiara|Concha
+Swim Goggles|Gafas de nado
+Dive Mask|Buceo
+Surf Shades|Gafas surf
+Snorkel|Snorkel
+Star Shades|Estrella
+Round Specs|Redondos
+Sunglasses|De sol
+Square Specs|Cuadrados
+Aviators|Aviador
+Cat-Eye Shades|Ojo de gato
+Heart Shades|Corazón
+3D Glasses|Cine 3D
+Shutter Shades|Persiana
+Pufferfish|Pez Globo
+Conch|Caracola
+Claw|Pinza
+Walrus|Morsa
+Sperm Whale|Cachalote
+Hammerhead|Martillo
+HELMETS|Cascos
+HATS|Gorros
+MASKS|Máscaras
+HELMET|Casco
+HAT|Gorro
+MASK|Máscara
+No helmet|Sin casco
+No hat|Sin gorro
+No mask|Sin máscara
 GORROS|Gorros
 GORRO|Gorro
 CASCO|Casco
@@ -232,7 +310,9 @@ Stage|Mapa
 Day · Dusk|Día · Atardecer
 DAY|Día
 DUSK|Atardecer
+NIGHT|Noche
 Bright sun, crisp shadows.|Sol fuerte y sombras marcadas.
+Full moon, lit windows, a silver sea.|Luna llena, ventanas encendidas y mar de plata.
 Low sun, long shadows, harbour lights.|Sol bajo, sombras largas y luces del puerto.
 Chill|Fácil
 Normal|Normal
@@ -487,6 +567,8 @@ SOAKS|Mojados
 SOAKED|Mojado
 SOAKED!|¡Empapado!
 SOAKED BY|Te mojó
+Tap twice to come back|Toca dos veces para volver
+Press Space twice to come back|Pulsa dos veces Espacio para volver
 YOUR MATCH|Tu partida
 YOUR TEAM|Tu equipo
 RIVALS|Rivales
@@ -605,6 +687,11 @@ TRIPLE SPLASH|Triple disparo
 BUBBLE SHIELD|Escudo burbuja
 LIFE RING!|¡Salvavidas!
 BIG WAVE!|¡Ola gigante!
+GIANT BUCKET!|¡Cubo gigante!
+Giant bucket|Cubo gigante
+Get out from under it|Sal de debajo
+It falls in your colour|Cae de tu color
+Run: it is theirs|Corre: es del rival
 Surf it or jump over it|Súrfala o sáltala
 NICE RIDE!|¡Buena ola!
 Speed up for 5 seconds|Más rápido 5 segundos
@@ -641,6 +728,9 @@ Roll out wide stripes of ground. Flick for a crushing splash.|Moja franjas ancha
 Hold to charge, release for a long piercing line. Full charge soaks.|Mantén para cargar y suelta. Carga llena empapa.
 Slow shots that burst mid-air. Direct hits soak instantly.|Disparos lentos que explotan en el aire. Directo empapa.
 A shark with a mouthful of water.|Un tiburón con la boca llena de agua.
+Twin tusk barrels. Hold the trigger and it speeds up.|Dos colmillos como cañones. Si no sueltas, dispara más rápido.
+Big, slow water shots that cover a wide patch. Three hits soak.|Chorros grandes y lentos que mojan mucho. Con tres, empapa.
+A long rifle that fires three precise shots at a time.|Rifle largo que dispara tres tiros precisos a la vez.
 The crab blaster. Sprays a steady stream of water blobs.|La pistola cangrejo. Lanza un chorro continuo.
 Hops along and spits a steady stream.|Salta y escupe un chorro continuo.
 A coconut with a straw and plenty of juice.|Un coco con pajita y mucho jugo.
@@ -894,6 +984,7 @@ Dealt the most damage to the boss|Más daño al jefe
 Most weak-point hits|Más golpes débiles
 Popped the most crablets|Más cangrejitos
 Washed the most boss water away|Limpió más agua del jefe
+A Caribbean and Hawaiian water park: slides round the centre tower, gingerbread houses, tiki bars and a volcano out at sea.|Un parque acuático caribeño y hawaiano: toboganes en la torre, casas de colores, bares tiki y un volcán en el mar.
 Painted balcony houses, a giant sand castle and two piers over warm water: take the lifeguard deck and rule the beach.|Casas de colores, un castillo de arena gigante y dos muelles: toma la torre y domina la playa.
 A Victorian seaside square: fight round the Jubilee clock tower, under the colonnade and along the promenade.|Plaza junto al mar: pelea alrededor del reloj, bajo los arcos y por el paseo.
 A container terminal at shift change: a gantry crane straddles the pier between two moored ships. Mind the water.|Puerto de contenedores con una grúa entre dos barcos. Cuidado con el agua.
@@ -1028,6 +1119,7 @@ export function es(src) {
     const parts = s.split(' · '), done = parts.map((x) => es(x));
     if (done.some((x) => x != null)) out = parts.map((x, i) => done[i] ?? x).join(' · ');
   }
+  if (out == null && /[^!]!$/.test(s)) { const inner = es(s.slice(0, -1)); if (inner != null) out = `¡${inner}!`; }   // "TWISTER CANNON!"
   if (out == null) return null;
   return s === s.toUpperCase() && /[A-Z]{2}/.test(s) ? out.toUpperCase() : out;
 }

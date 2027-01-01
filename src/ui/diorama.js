@@ -367,7 +367,7 @@ export class DioramaOverlay {
   _head() {
     const m = G.game?.mapDef;
     this.title.textContent = (m?.name || 'Stage').toUpperCase();
-    this.when.textContent = G.game?.time === 'dusk' ? 'DUSK' : 'DAY';
+    this.when.textContent = { dusk: 'DUSK', night: 'NIGHT' }[G.game?.time] || 'DAY';
     const pad = G.input?.lastDevice === 'pad';
     const plan = !!this._planning;
     if (document.documentElement.classList.contains('is-touchui') || document.body.classList.contains('is-touchui')) {

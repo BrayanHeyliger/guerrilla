@@ -1313,3 +1313,20 @@ body.iw-dio-on .iw-xh, body.iw-dio-on .iw-mks, body.iw-dio-on .iw-map, body.iw-d
   .iw-bb__embsplat, .iw-bb__stripes, .iw-btc__stripes, .iw-bb__stars i, .iw-bmv.has-dir.is-on .iw-bmv__dir svg { animation: none !important; }
   .iw-btc__txt, .iw-bend__emb { animation-name: none !important; }
 }
+
+/* first person: a bigger, outlined X so a hit reads at a glance; gold on a knockout */
+.iw-hud.is-fp .iw-hit i { width: 5px; left: -2.5px; height: 16px; top: -8px; box-shadow: 0 0 0 2px #06214f; }
+.iw-hud.is-fp .iw-kill i { width: 7px; left: -3.5px; height: 24px; top: -12px; background: #ffd21a; box-shadow: 0 0 0 2.5px #06214f; }
+/* aiming: four corners and the name of the rival under the sight */
+.wr-mark { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 13; }
+.wr-mark i { position: absolute; width: 26%; aspect-ratio: 1; border: 4px solid #ff4f79; filter: drop-shadow(0 0 2px #06214f) drop-shadow(0 0 1px #06214f); }
+.wr-mark i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.wr-mark i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+.wr-mark i:nth-child(3) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.wr-mark i:nth-child(4) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+.wr-mark b { position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; white-space: nowrap; font: 400 14px/1 'WR Display', sans-serif; color: #fff; -webkit-text-stroke: 4px #06214f; paint-order: stroke fill; }
+/* knocked out: come back early with two taps (44 pt touch target) */
+.wr-back { position: absolute; left: 50%; top: 54%; translate: -50% -50%; z-index: 16; min-height: 48px; padding: 0 28px; border-radius: 999px; border: 2px solid #fff; background: rgba(21, 150, 255, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font: 400 clamp(16px, 4.2vh, 21px)/1 'WR Display', sans-serif; white-space: nowrap; pointer-events: auto; touch-action: none; animation: wr-back .25s ease-out; }
+.wr-back.is-tapped { background: rgba(21, 150, 255, .95); }
+@keyframes wr-back { from { opacity: 0; scale: .8; } }
+@media (prefers-reduced-motion: reduce) { .wr-back { animation: none; } }

@@ -2,7 +2,7 @@
 
 export const GAME_TITLE = 'WATER RUMBLE';
 export const GAME_SUBTITLE = '';
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 // Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
 export const TEAM_PALETTES = [
@@ -304,19 +304,35 @@ export const WEAPONS = {
 // the roster (upstream's dualies / splatling / slosher were A/B-tested against ours and retired: twins, spinner and
 // bucket kept, wearing upstream's reticles + spin-up feedback — the defs above stay for old saves and the HUD kinds)
 // the crab blaster: a Spritzer in the rules, its own model (character-weapons.js 'pinza')
-WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Pinza', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
+WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Claw', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
 // the beach-toy shooters: same rules as the Spritzer, each with its own model
 for (const [id, name, blurb] of [
-  ['tiburon', 'Tiburón', 'A shark with a mouthful of water.'],
-  ['rana', 'Rana', 'Hops along and spits a steady stream.'],
-  ['coco', 'Coco', 'A coconut with a straw and plenty of juice.'],
-  ['estrella', 'Estrella', 'A starfish that sprays from the middle.'],
-  ['pez', 'Pez Globo', 'Puffed up and full of water.'],
-  ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
+  ['tiburon', 'Shark', 'A shark with a mouthful of water.'],
+  ['rana', 'Frog', 'Hops along and spits a steady stream.'],
+  ['coco', 'Coconut', 'A coconut with a straw and plenty of juice.'],
+  ['estrella', 'Starfish', 'A starfish that sprays from the middle.'],
+  ['pez', 'Pufferfish', 'Puffed up and full of water.'],
+  ['caracola', 'Conch', 'The sea shell that shoots the sea.'],
 ]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
+// the heavy two-handed water machine guns (1.1, models in game/heavy-guns.js). Spritzer rules plus: a fire rate that
+// winds up (rampTo / rampTime), three-round bursts (burst / burstGap), and a slower walk while carrying (runMul)
+for (const g of [
+  { id: 'morsa', name: 'Walrus', blurb: 'Twin tusk barrels. Hold the trigger and it speeds up.',
+    stats: { range: 0.6, damage: 0.35, rate: 1.0, mobility: 0.35, paint: 0.75 },
+    damage: 20, fireInterval: 0.12, rampTo: 0.062, rampTime: 1.0, inkPerShot: 0.8, projSpeed: 42, straightTime: 0.23, range: 18,
+    spreadGround: 6.5, spreadAir: 12, bloomPerShot: 0.1, impactRadius: 0.8, trailRadius: 0.42, moveSpeedFiring: 3.4, runMul: 0.92, sfxPitch: 0.86 },
+  { id: 'cachalote', name: 'Sperm Whale', blurb: 'Big, slow water shots that cover a wide patch. Three hits soak.',
+    stats: { range: 0.55, damage: 0.9, rate: 0.4, mobility: 0.25, paint: 0.9 },
+    damage: 55, fireInterval: 0.36, inkPerShot: 2.9, projSpeed: 33, straightTime: 0.27, range: 17, dropSize: 0.25,
+    spreadGround: 3, spreadAir: 9, bloomPerShot: 0.2, impactRadius: 1.35, trailRadius: 0.6, moveSpeedFiring: 3.0, runMul: 0.9, sfxPitch: 0.62 },
+  { id: 'martillo', name: 'Hammerhead', blurb: 'A long rifle that fires three precise shots at a time.',
+    stats: { range: 0.9, damage: 0.65, rate: 0.5, mobility: 0.45, paint: 0.45 },
+    damage: 30, fireInterval: 0.72, burst: 3, burstGap: 0.065, inkPerShot: 1.9, projSpeed: 55, straightTime: 0.25, range: 25,
+    spreadGround: 1.1, spreadAir: 7, bloomPerShot: 0.08, impactRadius: 0.7, trailRadius: 0.36, moveSpeedFiring: 3.8, runMul: 0.95, sfxPitch: 1.22 },
+]) WEAPONS[g.id] = { ...WEAPONS.shooter, ...g, model: g.id };
 // pictures of the toy shooters for the menu cards
-for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
-export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
+for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'morsa', 'cachalote', 'martillo', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
+export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'morsa', 'cachalote', 'martillo', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
 // effective reach (m) for aim assist, the in-range reticle and bots
@@ -525,8 +541,8 @@ export const DIFFICULTY = {
 
 // Every stage can be played by day or at dusk: `times` maps the time of day to an environment theme (`theme` is the
 // stage's day look, kept for older callers). Pick with mapTheme(map, time).
-export const TIMES = ['day', 'dusk'];
-export const mapTheme = (map, time = 'day') => (map && map.times && map.times[time]) || (map && map.theme) || 'day';
+export const TIMES = ['day', 'dusk', 'night'];   // night = every stage under the full moon (theme 'night'); online lobbies pick day or dusk
+export const mapTheme = (map, time = 'day') => time === 'night' ? 'night' : (map && map.times && map.times[time]) || (map && map.theme) || 'day';
 
 export const MAPS = [
   { id: 'playa', name: 'Playa Caribe', blurb: 'Painted balcony houses, a giant sand castle and two piers over warm water: take the lifeguard deck and rule the beach.', theme: 'day', times: { day: 'day', dusk: 'sunset' }, noBoss: true },

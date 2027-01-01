@@ -47,7 +47,7 @@ function buildShaker() {
   P.add(lathe([[0, 0.011]].concat(smoothProfile([[0.044, 0.0115], [0.0492, 0.016], [0.0505, 0.026], [0.0505, 0.0535]], 8), [[0, 0.0535]]), 32), C.cream, M.satin);
   P.add(hring(0.0507, 0.0017, 0.031, 4, 34), C.hazard, M.gloss);
   // the ink window between two dark gaskets
-  I.add(lathe([[0, 0.053], [0.0494, 0.053], [0.0501, 0.059], [0.0503, 0.081], [0.0501, 0.103], [0.0494, 0.109], [0, 0.109]], 32));
+  I.add(lathe([[0, 0.053], [0.0494, 0.053], [0.0501, 0.059], [0.0503, 0.081], [0.0501, 0.103], [0.0494, 0.109], [0, 0.109]], 32), C.white, M.gloss, true);
   for (const y of [0.0535, 0.1085]) P.add(hring(0.0507, 0.0034, y, 6, 34), C.dark, M.gloss);
   // cream upper shell rounding into a shoulder, then the metal cap (4 screws)
   P.add(lathe([[0, 0.108]].concat(smoothProfile([[0.0505, 0.108], [0.0505, 0.127], [0.049, 0.14], [0.0448, 0.149], [0.0385, 0.1535]], 8), [[0, 0.1535]]), 32), C.cream, M.satin);

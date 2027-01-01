@@ -130,11 +130,7 @@ function bladeGeos() {
 // ------------------------------------------------------------------------------------------ build
 export function buildBlade() {
   const P = new Parts(), I = new Parts();
-  // ---- pommel: cream squid-head knob with a dark collar and a steel cap screw
-  P.add(at(superEllipsoid(0.0205, 0.0215, 0.022, 0.8, 0.9, 14, 10, (q) => { if (q.z < 0) { q.x *= 1 + 0.12 * (q.z / 0.022); q.y *= 1 + 0.12 * (q.z / 0.022); } }), 0, 0.001, -0.086), C.cream, M.gloss);
-  P.add(at(latheZ([[0.0112, -0.07], [0.0162, -0.069], [0.0172, -0.064], [0.0162, -0.059], [0.0112, -0.058]], 14), 0, 0, 0), C.dark, M.gloss);
-  P.add(orient(lathe([[0, 0], [0.0062, 0], [0.0064, 0.0022], [0.0038, 0.0038], [0, 0.004]], 10), new V3(0, 0, -1), new V3(0, 0.001, -0.1075)), C.metal, M.metal);
-  for (const ex of [1, -1]) P.add(at(superEllipsoid(0.0034, 0.0042, 0.002, 1, 1, 8, 6), ex * 0.0105, 0.009, -0.1005), C.dark, M.gloss);   // squid eyes
+  // (guard, pommel and the saw's teeth are the sculpted sawfish, toy-meshes.js 'blade')
   // ---- grip: oval rubber wrap with raised spiral cord, two ink-ring ferrules
   const grip = lathe(smoothProfile([[0.0112, -0.058], [0.0132, -0.052], [0.0139, -0.03], [0.0134, 0.0], [0.0139, 0.03], [0.0134, 0.054], [0.0118, 0.06]], 16), 20, (v) => {
     const a = Math.atan2(v.z, v.x), r = Math.hypot(v.x, v.z);
@@ -144,31 +140,11 @@ export function buildBlade() {
   I.add(at(torus(0.0128, 0.0021, 5, 16), 0, 0, -0.056));
   P.add(latheZ([[0.0118, 0.058], [0.0158, 0.06], [0.0166, 0.068], [0.0158, 0.076], [0.0118, 0.078]], 16), C.metal, M.metal);
   I.add(at(torus(0.0162, 0.0018, 5, 16), 0, 0, 0.068));
-  // ---- bowl guard: a dished cream shell (its hollow toward the hand), dark rim, team-ink inset on the blade face
-  const shell = superEllipsoid(0.036, 0.052, 0.013, 0.55, 0.62, 18, 10, (q) => {
-    q.z += 0.012 * (1 - (q.x / 0.036) ** 2 - (q.y / 0.052) ** 2 * 0.6);   // dished: centre forward, rim back
-    q.y -= 0.01;                                                            // hangs toward the edge (knuckle) side
-  });
-  P.add(at(shell, 0, 0, 0.078), C.cream, M.gloss);
-  P.add(torus(0.0355, 0.0034, 5, 32).scale(1, 1.45, 1).translate(0, -0.01, 0.078), C.dark, M.satin);
-  I.add(at(superEllipsoid(0.021, 0.03, 0.0035, 0.6, 0.7, 14, 6), 0, -0.012, 0.1005));
-  for (const [x, y] of [[0.022, -0.036], [-0.022, -0.036], [0.024, 0.014], [-0.024, 0.014]]) screw(P, new V3(x, y, 0.0955), new V3(0, 0, 1), 0.0026);
   // ---- knuckle bow: from the guard's edge side round the fingers to the pommel collar (dark, flattened ribbon)
-  const bow = sweep([new V3(0, -0.052, 0.074), new V3(0, -0.066, 0.04), new V3(0, -0.068, -0.005), new V3(0, -0.058, -0.045), new V3(0, -0.034, -0.068), new V3(0, -0.012, -0.07)], {
+  const bow = sweep([new V3(0, -0.018, 0.088), new V3(0, -0.052, 0.08), new V3(0, -0.067, 0.045), new V3(0, -0.068, -0.005), new V3(0, -0.058, -0.045), new V3(0, -0.034, -0.068), new V3(0, -0.012, -0.07)], {
     seg: 22, radial: 7, capSteps: 2, radius: (t) => 0.0056 - 0.0012 * t, flat: 1.9, outward: (Pp, o) => o.set(1, 0, 0),
   });
   P.add(bow.geo, C.dark, M.satin);
-  // back quillon: a short steel curl on the spine side
-  const quil = sweep([new V3(0, 0.03, 0.079), new V3(0, 0.05, 0.082), new V3(0, 0.063, 0.074), new V3(0, 0.066, 0.062), new V3(0, 0.058, 0.056)], {
-    seg: 14, radial: 7, capSteps: 2, radius: (t) => 0.0052 - 0.002 * t, flat: 1.35, outward: (Pp, o) => o.set(1, 0, 0),
-  });
-  P.add(quil.geo, C.gunmetal, M.metal);
-  P.add(at(superEllipsoid(0.0058, 0.0058, 0.0058, 1, 1, 8, 6), 0, 0.057, 0.056), C.metal, M.metal);
-  // ---- ricasso block + ink vial (a little canister riding the spine, feeding the edge)
-  P.add(at(superEllipsoid(0.0082, 0.034, 0.016, 0.45, 0.5, 8, 8), 0, -0.002, 0.1), C.gunmetal, M.metal);
-  I.add(at(superEllipsoid(0.0064, 0.0064, 0.026, 0.8, 0.9, 10, 8), 0, 0.0385, 0.118));
-  for (const z of [0.094, 0.142]) P.add(at(superEllipsoid(0.0084, 0.0084, 0.0038, 0.6, 0.7, 10, 5), 0, 0.0385, z), C.dark, M.gloss);
-  P.add(at(superEllipsoid(0.0024, 0.0066, 0.024, 0.6, 0.6, 5, 6), 0, 0.032, 0.118), C.dark, M.satin);
   // ---- blade
   const bg = bladeGeos();
   P.add(bg.body, C.metal, M.metal);

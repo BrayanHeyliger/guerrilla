@@ -126,7 +126,7 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
       this._setSetting('stageTimes', { ...st.times });
       timeSeg.set(t); showArt();
     };
-    const timeSeg = seg('time', 'is-white', [['day', T('DAY', 'DÍA'), GLYPHS.sun], ['dusk', T('DUSK', 'ATARDECER'), GLYPHS.moon]], timeOf(st.mapId), (v) => setTime(v));
+    const timeSeg = seg('time', 'is-white', [['day', T('DAY', 'DÍA'), GLYPHS.sun], ['dusk', T('DUSK', 'ATARDECER'), GLYPHS.sunset], ['night', T('NIGHT', 'NOCHE'), GLYPHS.moon]], timeOf(st.mapId), (v) => setTime(v));
 
     const mapNum = h('span');
     const nameEl = h('h2');
@@ -199,7 +199,7 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
         strip.scrollLeft = Math.max(0, t.offsetLeft - strip.offsetLeft - (strip.clientWidth - t.offsetWidth) / 2);
       },
       onNav: (dir) => {
-        if (dir === 'tab_prev' || dir === 'tab_next') { setTime(dir === 'tab_prev' ? 'day' : 'dusk'); return true; }
+        if (dir === 'tab_prev' || dir === 'tab_next') { const o = ['day', 'dusk', 'night'], i = o.indexOf(timeOf(st.mapId)) + (dir === 'tab_prev' ? -1 : 1); if (o[i]) setTime(o[i]); return true; }
         if (dir === 'alt') { this._sfx('ui_back'); this._go('mode'); return true; }
         return this._graphNav(graph, dir);
       },

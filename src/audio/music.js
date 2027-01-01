@@ -19,7 +19,12 @@
 //   music.preload('battle')   // start buffering the next pick before it is needed
 //   music.pause() / resume()  // freeze a file track with the match clock (synth tracks only duck)
 //
+// Layered maps: src/audio/layers.js gives every stage (and the menu) its own loops that follow the match; play() asks it
+// first and falls back to the recordings / synth above. See that file for loadMap / setLevel / cue / underwater / dip.
+//
 // audio.init() attaches the singleton to the real AudioContext's music bus (music._init(ctx, bus)).
+
+import { LayerTrack, layerMethods } from './layers.js';
 
 /* ============================================================================================================
  * Shared DSP core
@@ -1353,13 +1358,14 @@ export class MusicEngine {
     // recordings are mastered already: they bypass the synth's compressor / delay / reverb
     this.fileOut = g(1); this.fileOut.connect(dest);
     this._nodes = [this.mix, hp, comp, this.out, this.dlyIn, dhp, dlp, this.dA, this.dB, fbA, fbB, dOut, pl, pr, this.revIn, conv, rOut, this.fileOut];
+    this._initLayers();
     if (!this.offline && typeof fetch === 'function') {
       fetch(MANIFEST_URL, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))
         .then((m) => {
           this.files = (m && m.tracks) || {};
           // a track that started as synth before the list arrived (the lobby at boot) swaps to its recordings
           const cur = this.current;
-          if (cur && !(cur instanceof FileTrack) && this.hasFile(cur.id)) { const id = cur.id; this.current = null; cur.fadeOut?.(this.now(), 0.6); this.play(id, { fade: 0.6 }); }
+          if (cur && !this._held() && this.hasFile(cur.id)) { const id = cur.id; this.current = null; cur.fadeOut?.(this.now(), 0.6); this.play(id, { fade: 0.6 }); }
         })
         .catch(() => { this.files = {}; });
     }
@@ -1407,6 +1413,8 @@ export class MusicEngine {
     if (cur && cur.id === track) return;
     const now = this.now();
     if (track == null) { if (cur) cur.fadeOut(now, Math.max(0.03, fade)); this.current = null; return; }
+    const layers = this._layerTrack(track);
+    if (layers) { this.current = layers; this._startLayers(layers, cur); if (this.overtime) layers.setRate(OVERTIME_RATE); return; }
     if (this.hasFile(track)) {
       // a recording starts on the spot (the final-minute song is timed to the clock); the old track fades under it
       const ft = this._take(track);
@@ -1477,10 +1485,11 @@ export class MusicEngine {
   // rolls on instead of leaving silence. setOvertime(false) only ends the roll-over (new tracks start at normal speed).
   setOvertime(on) {
     this.overtime = !!on;
-    if (this.overtime && this.current instanceof FileTrack) this.current.setRate(OVERTIME_RATE);
+    if (this.overtime && this._held()) this.current.setRate(OVERTIME_RATE);
   }
-  pause() { if (this.current instanceof FileTrack) this.current.pause(); }
-  resume() { if (this.current instanceof FileTrack) this.current.resume(); }
+  _held() { return this.current instanceof FileTrack || this.current instanceof LayerTrack; }
+  pause() { if (this._held()) this.current.pause(); }
+  resume() { if (this._held()) this.current.resume(); }
 
   setIntensity(x) {
     this.intensity = Math.min(1, Math.max(0, +x || 0));
@@ -1493,7 +1502,7 @@ export class MusicEngine {
 
   dispose() {
     for (const p of this.players) p.dispose();
-    if (this.current instanceof FileTrack) this.current.dispose();
+    if (this._held()) this.current.dispose();
     for (const ft of Object.values(this._preloaded)) ft.dispose();
     this._preloaded = {};
     this.players.length = 0; this.current = null;
@@ -1503,6 +1512,8 @@ export class MusicEngine {
     this.ctx = null;
   }
 }
+
+Object.assign(MusicEngine.prototype, layerMethods);
 
 export const TRACKS = Object.fromEntries(Object.entries(SONGS).map(([id, s]) => [id, {
   name: s.name, bpm: s.bpm, key: s.key,

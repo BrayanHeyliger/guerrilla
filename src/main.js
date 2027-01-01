@@ -1,5 +1,6 @@
 // WATER RUMBLE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { initJuice } from './game/juice.js';
+import { AimMark, Comeback } from './game/fp-extras.js';
 import { installSpanish } from './ui/i18n.js';
 
 installSpanish();   // Spanish phones: every UI text, including the loading screen and the in-match HUD
@@ -12,6 +13,9 @@ import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
 import { Renderer } from './core/renderer.js';
+import { NX } from './core/next.js';
+import { coastOf } from './world/beach.js';
+import { Replay } from './game/replay.js';
 import { Input } from './core/input.js';
 import { TouchControls, shouldUseTouch, isTouchDevice } from './core/touch.js';
 import { mapTheme,
@@ -21,7 +25,7 @@ import { mapTheme,
 import { Level } from './world/level.js';
 import { MAP_LAYOUTS } from './world/maps.js';
 import { PaintSystem } from './world/paint.js';
-import { createLevelMaterial, setLevelLamps } from './world/levelMaterial.js';
+import { createLevelMaterial, setLevelLamps, stageLamps } from './world/levelMaterial.js';
 import { SwimWake } from './fx/swimWake.js';
 import { ContactShadows } from './fx/contactShadows.js';
 // graphics A/B switches for comparison shots: ?nostaticsh, ?nocontact
@@ -372,7 +376,7 @@ class Game {
     const pm = params.get('map') === 'sunset' ? 'tidewater' : params.get('map');
     let map = MAPS.find((m) => m.id === pm) || MAPS[0];
     if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[wr] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
-    this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
+    this.time = params.get('time') === 'night' ? 'night' : params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
     this.weather = this._pickWeather();
     const q = QUALITY[this.settings.quality] || QUALITY.high;
@@ -426,6 +430,8 @@ class Game {
     this._setPalette(this._pickPalette());
     this._bindEvents();
     initJuice(this);
+    this.aimMark = new AimMark();
+    this.comeback = new Comeback(this);
     this.events = initEvents(this);
     this._startAttract();
     // warm up: compile every shader now so the first shot/splat never hitches
@@ -538,7 +544,7 @@ class Game {
           if (r && r.colliders) { colliders.push(...r.colliders); if (it.ghost && it.stand !== false) stand.push(...r.colliders); }
         }
         // beach remodel: every prop whose look was swapped keeps its colliders, drawn here as beach pieces
-        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true, isle: layoutId === 'paraiso' });
+        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true, isle: layoutId === 'paraiso', kit: coastOf(layoutId)?.kit, acc: coastOf(layoutId)?.acc });
         this.props.build();
       } catch (e) { console.error('[wr] props failed', e); this.props = null; }
     }
@@ -766,7 +772,7 @@ class Game {
     this._fpBody = body || null;
     this.hud?.el?.classList.toggle('is-fp', k >= 0.5);
     this.hud?.el?.classList.toggle('is-ads', k >= 0.5 && this.rig.aiming);
-    this.touch?.el?.classList.toggle('is-fp', !!this.rig.firstPerson);
+    this.touch?.el?.classList.toggle('is-fp', !!this.rig.firstPerson && loc?.alive !== false);   // no aiming while soaked: the knockout card needs the room
   }
 
   _setSettings(partial) {
@@ -775,6 +781,7 @@ class Game {
     // quality says nothing about whether the player wants shadows.
     if ('quality' in partial) this.settings.qualityChosen = true;
     if ('shadows' in partial) this.settings.shadowsChosen = true;
+    if ('fpsCap' in partial) this.settings.fpsChosen = true;
     saveJSON('wr.settings', this.settings);
     if ('quality' in partial || 'shadows' in partial || 'bloom' in partial) this.R?.applySettings(this.settings);
     if ('fullscreen' in partial && window.wrNative) window.wrNative.setFullScreen(!!partial.fullscreen);
@@ -794,9 +801,15 @@ class Game {
     else if (s !== 'results') { if (this.showcase.mode === 'loadout') this.showcase.hide(); }
     if (G.mode === 'menu') {
       if (s === 'title' || s === 'main' || s === 'setup' || s === 'settings' || s === 'howto' || s === 'credits' || s === 'loadout' || s === 'locker' || s === 'online' || s === 'lobby') {
+        G.music?.setMenuLevel?.(s === 'setup' || s === 'loadout' || s === 'locker' || s === 'online' || s === 'lobby' ? 1 : 0);
         if (this._musicTrack !== (s === 'title' ? 'title' : 'menu')) this._playMusic(s === 'title' ? 'title' : 'menu');
       }
     }
+  }
+  // the stage's own music loads while the world does (Boss Battle keeps its score); without it, the old match songs
+  _loadMusic(map, mode) {
+    if (mode === 'boss') G.music?.loadMap?.(null);
+    else if (!G.music?.loadMap?.(map.id)) { G.music?.preload?.('battle'); G.music?.preload?.('battle_final'); }
   }
   _playMusic(t) {
     this._musicTrack = t;
@@ -1034,10 +1047,20 @@ class Game {
 
   _applyNight() {
     const k = G.env?.getSkyColors?.()?.night ?? 0;
-    this.props?.setNight?.(k); this.decor?.setNight?.(k);
+    this.props?.setNight?.(k); this.decor?.setNight?.(k); const lit = k > 0.5; this.props?.setLit?.(lit ? 1 : 0);   // dusk and night: windows and bulbs come on, and every lamp pools
+    if (this.theme === 'night' && this.props?.mat?.glow) this.props.mat.glow.color.setScalar(1.35);   // torches, signs and the lava carry the night
     // dusk: lanterns bright enough to bloom, and they pool warm light on the deck around them
     if (this.decor?.bulbMat) this.decor.bulbMat.emissiveIntensity *= 1 + 3.2 * k;
-    for (const m of [this.levelMat, this.grateMat]) setLevelLamps(m, G.level, k);
+    this._lamps = lit && G.level ? stageLamps(G.level, this.props?.lamps) : null; this._nlT = 0;
+    for (const m of [this.levelMat, this.grateMat]) setLevelLamps(m, G.level, k, this._lamps, this.theme === 'night' ? 1.5 : 1.2);
+  }
+
+  // After dark: only the lamps nearest the view light the ground (a stage has dozens), picked again a few times a second.
+  _nightLamps(dt) {
+    const L = this._lamps; if (!L || (this._nlT = (this._nlT || 0) - dt) > 0) return; this._nlT = 0.2;
+    const c = this.rig.camera.position, d = this.rig.camera.getWorldDirection(this._nlD ||= new THREE.Vector3()), x = c.x + d.x * 9, z = c.z + d.z * 9;
+    const k = L.slice().sort((a, b) => (a[0] - x) ** 2 + (a[2] - z) ** 2 - (b[0] - x) ** 2 - (b[2] - z) ** 2);
+    for (const m of [this.levelMat, this.grateMat]) { const u = m?.userData?.uniforms; if (u?.uLamps) for (let i = 0; i < u.uLampN.value; i++) u.uLamps.value[i].set(...k[i]); }
   }
 
   // "How to play": a solo match on the beach with a coach on top (ui/guide.js)
@@ -1071,8 +1094,6 @@ class Game {
     if (this.touchMode) try { localStorage.setItem('wr.run', opts.mapId); } catch (e) { /* private mode */ }
     await this._fade(1, 350);
     G.music?.stop?.(0.3); this._musicTrack = null;
-    // start buffering this round's match song and the final-minute song while the world loads
-    G.music?.preload?.('battle'); if (!practice) G.music?.preload?.('battle_final');
     this.showcase.hide();
     this.showcase.freePortraits?.();
     if (this.match) this.match.dispose();
@@ -1085,9 +1106,10 @@ class Game {
       map = OFFLINE_MAPS[0];
     }
     if (opts.mode === 'boss' && !mapBossOk(map.id)) opts.mode = 'turf';
+    this._loadMusic(map, opts.mode);
     await this._buildWorld(map, opts.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, opts.time);
-    this.time = opts.time === 'dusk' ? 'dusk' : 'day';
+    this.time = opts.time === 'dusk' || opts.time === 'night' ? opts.time : 'day';
     const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
     if (theme !== this.theme || weather !== this.weather) {
       this.theme = theme; this.weather = weather;
@@ -1179,6 +1201,7 @@ class Game {
     if (this.match) this.match.dispose();
     G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
     const map = MAPS.find((m) => m.id === cfg.map) || MAPS[0];
+    this._loadMusic(map, cfg.mode);
     await this._buildWorld(map, cfg.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, cfg.time);
     this.time = cfg.time === 'dusk' ? 'dusk' : 'day';
@@ -1388,6 +1411,7 @@ class Game {
   async _judge() {
     const m = this.match;
     if (m.result?.mode === 'boss') return this._bossResults();
+    if (this.replay?.ready()) { this.hud?.hideSplatted?.(); await this.replay.play(); if (this.match !== m) return; }
     this.hud?.hideSplatted?.();
     this.rig.overview();
     this.hud?.setVisible(true);
@@ -1439,8 +1463,9 @@ class Game {
     if (G.netm) data.online = true;   // the results screen builds its online variant (back-to-room countdown) from this
     this.menus?.showResults(data);
     this.menus?.show('results');
-    G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
-    setTimeout(() => this._playMusic(won ? 'results_win' : 'results_lose'), 2600);
+    const ownCue = G.music?.cue?.(won ? 'victoria' : 'derrota');   // the stage's own ending, else the shared jingle
+    if (!ownCue) G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
+    setTimeout(() => { if (this.match === m && m.state === 'results') this._playMusic(won ? 'results_win' : 'results_lose'); }, ownCue ? 4800 : 2600);
     // online: the host brings the room back to the lobby once everyone has seen the results
     if (G.netm) {
       if (G.net.isHost) this._netEndT = setTimeout(() => { G.netm?.sendEnd(); this.netMatchEnd(); }, 12000);
@@ -1464,7 +1489,7 @@ class Game {
   _loop(ts) {
     requestAnimationFrame((t) => this._loop(t));
     this._trackVsync(ts);
-    const cap = this.settings.fpsCap || 0;
+    const cap = this._capNow(ts);
     if (cap && ts !== undefined && this._lastTs !== undefined && ts - this._lastTs < 1000 / cap - 2) return;
     this._lastTs = ts;
     this.timer.update(ts); let dt = Math.max(0, this.timer.getDelta());
@@ -1474,6 +1499,23 @@ class Game {
     this._dynRes(dt);
     dt = Math.min(dt, 1 / 24);
     this._frame(dt);
+  }
+
+  // Phones are capped at 60 by default. On a 90 / 120 Hz screen that the browser really drives that fast, try the full
+  // rate during a live round: keep it while frames land on time, drop back to a steady 60 the moment they do not
+  // (two tries per match). Apple's in-app web view only ticks at 60, so the iPhone app stays there.
+  _capNow(ts) {
+    const cap = this.settings.fpsCap || 0;
+    if (cap !== 60 || this.settings.fpsChosen || !this.touchMode || !NX.value) { this._hi = null; return cap; }
+    const H = this._hi || (this._hi = { on: false, t0: ts, n: 0, tries: 2, match: null });
+    const m = this.match, live = m && !m.attract && m.state === 'playing' && !m.paused && !document.hidden;
+    if (H.match !== m) { H.match = m; H.tries = 2; H.on = false; H.t0 = ts; H.n = 0; }
+    const ms = this._vs?.ms || 1000 / 60;
+    if (!live || ms > 12) { H.on = false; H.t0 = ts; H.n = 0; return cap; }
+    if (!H.on) { if (H.tries > 0 && ts - H.t0 > 4000) { H.on = true; H.tries--; H.t0 = ts; H.n = 0; } return H.on ? 0 : cap; }
+    H.n++;
+    if (ts - H.t0 > 2000) { const avg = (ts - H.t0) / H.n; if (avg > ms * 1.2) { H.on = false; } H.t0 = ts; H.n = 0; }
+    return H.on ? 0 : cap;
   }
 
   // Display refresh estimate: 10th percentile of raw rAF intervals (rAF fires every vsync while frames keep up, and
@@ -1493,7 +1535,7 @@ class Game {
   }
   // the frame interval (ms) we pace and size the render for: the display's refresh, or the user's cap if that is lower
   _frameTarget() {
-    const cap = this.settings.fpsCap || 0;
+    const cap = this._hi?.on ? 60 : this.settings.fpsCap || 0;   // on a trial above 60 the picture is still sized for 60: it is never blurred to chase 120
     return Math.max(this._vs?.ms || 1000 / 60, cap ? 1000 / cap : 0);
   }
 
@@ -1523,8 +1565,28 @@ class Game {
   // the iPhone app keeps full-size surface textures and a 3/4 water layer (both halved elsewhere on touch to save memory)
   _hdTex() { return !this.lite && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
 
+  // Hit stop: the world almost freezes for `hold` seconds, then runs back up to speed over `ease`. Offline only (online
+  // everyone shares one clock), and off for players who turned the camera shake off or asked for less motion.
+  hitStop(hold, ease) {
+    if (G.netm || !(this.settings.cameraShake > 0) || (this._hsCd || 0) > 0) return;
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    this._hs = { t: 0, hold, ease }; this._hsCd = 0.5;
+  }
+  _hitStopK(dt) {
+    this._hsCd = Math.max(0, (this._hsCd || 0) - dt);
+    const h = this._hs; if (!h) return 1;
+    h.t += dt;
+    if (h.t < h.hold) return 0.05;
+    const k = (h.t - h.hold) / h.ease;
+    if (k >= 1 || G.netm) { this._hs = null; return 1; }
+    return 0.05 + 0.95 * k * k * (3 - 2 * k);
+  }
+
   _frame(dt) {
     const tA = performance.now();
+    dt *= this._hitStopK(dt);
+    const rp = this.replay || (G.fx && G.physics ? (this.replay = new Replay(this)) : null);
+    if (rp?.on) dt = rp.step(dt);   // the final replay runs the clip at its own speed
     G.renderer.info.reset();
     G.time += dt;
     this.input.pollPad();
@@ -1547,12 +1609,13 @@ class Game {
       m.updateController(dt);
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames
       for (let i = 0; i < sub; i++) m.update(dt / sub);
-      if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
-      this.events?.update(dt);
+      if (m.replaying) rp.apply(); else if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
+      this.events?.update(dt); this._nightLamps(dt);
       if (m.attract) this._updateAttract(dt);
       else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && (this.rig.mode !== 'path' || !m.boss)) this.rig.follow(m.local, true);
     }
     if (!m || !m.paused) G.fx.update(dt, G.camera);
+    rp?.record(dt);
     if (!m || !m.paused) this.fxHooks?.update?.(dt);
     if (m && !m.paused && !m.attract) this._ageDeathMarks(dt);
     this.screenfx?.update?.(dt, this);
@@ -1574,6 +1637,8 @@ class Game {
     this.rig.firstPerson = !!this.settings.firstPerson;
     this.rig.update(dt);
     this._firstPerson(dt, m);
+    this.aimMark?.update(m);
+    this.comeback?.update(m);
     this._dioFog();
     this.diorama?.update(dt, this.rig.mapK);
     // local player camera-dependent aim must use this frame's camera

@@ -51,7 +51,7 @@ function waddleBody(withLamp) {
   P.add(lathe([[0, 0.036 + L]].concat(bowlP, [[0, 0.094 + L]]), 32), C.cream, M.satin);
   P.add(lathe(lift([[0, 0.092], [0.0652, 0.092], [0.0668, 0.0955], [0.0668, 0.1005], [0.0652, 0.104], [0, 0.104]]), 32), C.dark, M.gloss);
   const domeP = smoothProfile(lift([[0.0645, 0.102], [0.0635, 0.118], [0.058, 0.138], [0.047, 0.157], [0.03, 0.171], [0, 0.1765]]), 10);
-  I.add(lathe([[0, 0.102 + L]].concat(domeP), 32));
+  I.add(lathe([[0, 0.102 + L]].concat(domeP), 32), C.white, M.gloss, true);
   for (let k = 0; k < 4; k++) { const az = Math.PI / 4 + k * Math.PI / 2; screw(P, new V3(Math.sin(az) * 0.0669, 0.098 + L, Math.cos(az) * 0.0669), new V3(Math.sin(az), 0, Math.cos(az)), 0.0026); }
   // visor + two green sensor eyes
   const vy = 0.132 + L, r0 = profR(domeP, vy);

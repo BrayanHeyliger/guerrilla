@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { CS, MC, PART } from './character-mats.js';
 import * as K from './character-geo.js';
 import { G } from '../core/ctx.js';
+import { addGarments } from './garments.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -475,7 +476,7 @@ function teeFold(p, lvF, micro) {
   return D;
 }
 
-function addTee(B, lv) {
+function addTee(B, lv, spec = null) {
   const R = RES[lv];
   const [nTh, nRows] = R.tee;
   const lvF = R.fold, micro = R.micro;
@@ -519,7 +520,7 @@ function addTee(B, lv) {
     weights: (p) => teeWeights(p),
   });
   addTeeCollar(B, lv, ringAt);
-  for (const s of ['L', 'R']) addSleeve(B, lv, s);
+  for (const s of ['L', 'R']) addSleeve(B, lv, s, spec);
 }
 
 /** Weight field of the tee body (also used by the sleeve tops so they stay hidden inside the lobes). */
@@ -574,8 +575,10 @@ function addTeeCollar(B, lv, ringAt) {
 
 // ---- sleeves ------------------------------------------------------------------------------------------------------
 const SLEEVE = { s0: -0.03, L: 0.098 };
-function addSleeve(B, lv, s) {
+function addSleeve(B, lv, s, spec = null) {
   const [nTh, nS] = RES[lv].sleeve;
+  if (spec?.sleeveless) return;
+  const long = !!spec?.arms;   // a long sleeve (garments.js) carries on from here: no rolled hem, no cuff
   const R = K.REST;
   const sx = s === 'L' ? 1 : -1;
   const sh = R['uArm' + s], el = R['fArm' + s];
@@ -618,7 +621,7 @@ function addSleeve(B, lv, s) {
   const rows = [], sv = [];
   for (const x of xs) { rows.push(Array.from({ length: nTh }, (_, i) => ringPt(x, (i / nTh) * TAU, 0))); sv.push(x); }
   // rolled hem + inner lip
-  for (const [dx, off] of [[0.0012, -0.0006], [0.0021, -0.0024], [0.0012, -0.0043], [-0.004, -0.0049], [-0.013, -0.0046]]) {
+  if (!long) for (const [dx, off] of [[0.0012, -0.0006], [0.0021, -0.0024], [0.0012, -0.0043], [-0.004, -0.0049], [-0.013, -0.0046]]) {
     rows.push(Array.from({ length: nTh }, (_, i) => ringPt(L + dx, (i / nTh) * TAU, off))); sv.push(L + Math.abs(dx) * 0.5 + (dx < 0 ? 0.002 : 0));
   }
   // set-in seam: a slim raised seam allowance along the line where the sleeve leaves the shoulder lobe (hero)
@@ -645,7 +648,7 @@ function addSleeve(B, lv, s) {
       }));
     }
     const sg = K.gridGeo(prow, { wrapU: true, outward: (p2, o) => { const k = p2.clone().sub(sh).dot(d); o.copy(sh).addScaledVector(d, k); }, uv: (i, j) => [i / nS2, 0.0] });
-    B.add(sg, { ex: CS.shirt, uv: true, v3: cl(PART.hem, MC.jersey), weights: (p2) => { const x = p2.clone().sub(sh).dot(d); const k = sstep(0.02, 0.065, x); const w = teeWeights(p2); for (const e of w) e[1] *= 1 - k; w.push(['uArm' + s, k]); return w; } });
+    B.add(sg, { ex: CS.shirt, uv: true, v3: cl(PART.hem, MC.jersey, 0.4), weights: (p2) => { const x = p2.clone().sub(sh).dot(d); const k = sstep(0.02, 0.065, x); const w = teeWeights(p2); for (const e of w) e[1] *= 1 - k; w.push(['uArm' + s, k]); return w; } });
   }
   const g = K.gridGeo(rows, {
     wrapU: true, poles: { start: sh.clone().addScaledVector(d, SLEEVE.s0 - 0.004) },
@@ -654,7 +657,7 @@ function addSleeve(B, lv, s) {
   });
   const uvA = g.attributes.uv;
   B.add(g, {
-    ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, L - SLEEVE.s0),
+    ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, long ? 0.4 : L - SLEEVE.s0),
     weights: (p, i) => {
       const x = uvA.getY(i) + SLEEVE.s0;
       const k = sstep(0.02, 0.065, x);                    // lobe weights at the top → rigid upper arm below the seam
@@ -787,6 +790,9 @@ const shB = (y) => (y < 0.58 ? 0.044 * Math.sqrt(clamp((y - SHX.yc) / (0.58 - SH
 /** Leg lobe / leg tube: centre on the (rest) thigh axis, flaring outward toward the hem; radius grows (A-line). */
 function shLegC(y, sx, out) { const t = (SHX.hipY - y) / 0.275; return out.set(sx * (0.078 + 0.003 * t + 0.0085 * sstep(0.6, SHX.yHem, y)), y, 0.012 * t - 0.004); }
 const shLegR = (y) => (y > 0.6 ? lerp(0.0605, 0.0, sstep(0.605, 0.69, y)) : lerp(0.0605, 0.0728, sstep(0.6, SHX.yHem, y)));
+/** the same leg under long trousers: no flare toward a short hem */
+const trouserC = (y, sx, out) => { shLegC(y, sx, out); out.x -= sx * 0.0075 * sstep(0.6, SHX.yHem, y); return out; };
+const trouserR = (y) => shLegR(y) - 0.0085 * sstep(0.58, SHX.yHem, y);
 function shSec(y) {
   const S = { a: SH_A(y), b: shB(y), n: 2.3, zc: SH_Z(y), lr: shLegR(y), lx: 0, lz: 0 };
   shLegC(y, 1, _lc); S.lx = _lc.x; S.lz = _lc.z;
@@ -893,8 +899,9 @@ function shortsLegFold(psi, y, sx, lvF) {
   return D * lvF;
 }
 
-function addShorts(B, lv) {
+function addShorts(B, lv, spec = null) {
   const R = RES[lv];
+  const full = !!spec?.legs && !spec.legs.under;
   let [nTh, nRows] = R.shorts; nTh = Math.round(nTh / 8) * 8;
   const lvF = R.fold;
   const nrm = new V3();
@@ -926,7 +933,7 @@ function addShorts(B, lv) {
     const nL = R.sLeg[1];
     const lys = K.densitySamples(nL, yEnd, SHX.yc, (y) => 1 + 1.4 * gauss(y - SHX.yc, 0.02) + 1.0 * gauss(y - SHX.yHem, 0.03)).reverse();
     const circ = (y, off) => {
-      const C = shLegC(y, sx, new V3()), r = shLegR(y);
+      const C = (full ? trouserC : shLegC)(y, sx, new V3()), r = full ? trouserR(y) : shLegR(y);
       return Array.from({ length: half }, (_, k) => {
         const psi = (k / half) * TAU;
         const rr = r + shortsLegFold(psi, y, sx, lvF) + off;
@@ -937,7 +944,7 @@ function addShorts(B, lv) {
     for (const y of lys) {
       const bl = Math.pow(sstep(SHX.yc, SHX.yc - 0.07, y), 0.8);
       const c = circ(y, 0);
-      const C0 = shLegC(SHX.yc, sx, new V3()), C1 = shLegC(y, sx, new V3());
+      const C0 = (full ? trouserC : shLegC)(SHX.yc, sx, new V3()), C1 = (full ? trouserC : shLegC)(y, sx, new V3());
       lrows.push(tear.map((t, k) => t.clone().add(C1).sub(C0).setY(y).lerp(c[k], bl)));
       lv2.push(SHX.hipY - y);
     }
@@ -965,6 +972,7 @@ function addShorts(B, lv) {
     // matches the pelvis weights along the shared crotch ring (no seam opening when the legs spread), then pure leg
     const legW = (p) => { const w = thighW(SHX.hipY - p.y) * lerp(sstep(0.012, 0.045, Math.abs(p.x)), 1, sstep(SHX.yc, SHX.yc - 0.03, p.y)); return [['hips', 1 - w], ['thigh' + lg.s, w]]; };
     B.add(lg.geo, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, SHX.hipY - SHX.yHem), weights: legW });
+    if (full) continue;   // trousers (garments.js) carry on from here
     // turned-up cuff: outer face (team), rolled bottom, tucked inside lip; proud of the leg by its own thickness
     const prof = lv >= 4 ? [[-0.0205, -0.0002], [-0.0196, 0.0026], [-0.017, 0.0036], [-0.004, 0.0038], [0.0045, 0.0034], [0.0061, 0.0016], [0.0064, -0.0006], [0.0052, -0.0024], [0.0028, -0.0032], [-0.004, -0.0034], [-0.014, -0.003]]
       : lv >= 3 ? [[-0.0205, -0.0002], [-0.0192, 0.0031], [-0.004, 0.0038], [0.0048, 0.0032], [0.0064, -0.0004], [0.004, -0.0029], [-0.004, -0.0034], [-0.014, -0.003]]
@@ -984,7 +992,7 @@ function addShorts(B, lv) {
     B.add(wg, { ex: CS.shorts, uv: true, v3: cl(PART.cuff, MC.rib, 0), weights: () => [['spine', 0.6], ['hips', 0.4]] });
   }
   // ---- drawcords peeking out under the tee hem: braided cord + metal aglets
-  if (lv >= 1) for (const sx of [1, -1]) {
+  if (lv >= 1 && !spec?.noCord) for (const sx of [1, -1]) {
     const x = 0.011 * sx;
     const pts = [new V3(x, 0.712, 0.0712), new V3(x, 0.7, 0.0748), new V3(x + 0.0018 * sx, 0.684, 0.0848), new V3(x + 0.0036 * sx, 0.668, 0.0932)];
     const sw = K.sweep(pts, { seg: lv >= 3 ? 12 : 7, radial: lv >= 3 ? 8 : 5, capSteps: 2, radius: () => 0.0021, outward: (P, o) => o.set(0, 0, 1) });
@@ -1458,15 +1466,18 @@ function addTankFrame(B, lv, add) {
 }
 
 /** Garments of the cloth mesh (tee, …) at a detail level. */
-export function addOutfit(B, level = 3) {
+export function addOutfit(B, level = 3, spec = null) {
   const lv = clamp(level | 0, 0, 4);
-  addTee(B, lv);
+  addTee(B, lv, spec);
   addHarness(B, lv);
-  addShorts(B, lv);
+  addShorts(B, lv, spec);
   if (!BARE) addSocks(B, lv);
-  addShoes(B, lv);
+  if (!spec?.shoe) addShoes(B, lv);
   addTank(B, lv);
+  if (spec) addGarments(B, lv, spec);
 }
+/** What garments.js builds on: surfaces, sections and weights of the body and the basic garments. */
+export const CUT = { RES, SHX, SK, SLEEVE, FOOT_K, table, tab, sstep, gauss, n1, pos, clamp, lerp, TAU, loftLimb, teeBase, teeNormal, teeFold, teeWeights, onTeeWeights, teeFrameAt, webbing, shRing, shNormal, shSec, shLegC, shLegR, trouserC, trouserR, shortsFold, thighW, skUpper, skUpperN, skOutline, skCollar, skMid, skSpring, ttZ, cl };
 
 // ------------------------------------------------------------------------------------------------
 // CONTACT AO — a point-cloud occlusion bake over skin + cloth at the rest pose (disc-to-point form factors from
@@ -1488,7 +1499,7 @@ function smoothOnMesh(g, v, iters, mask = null) {
     for (let i = 0; i < n; i++) if (cnt[i] > 0 && (!mask || mask[i])) v[i] = 0.5 * v[i] + 0.5 * acc[i] / cnt[i];
   }
 }
-export function bakeBodyAO(skin, cloth, level = 3) {
+export function bakeBodyAO(skin, cloth, level = 3, clothOnly = false) {
   const lv = clamp(level | 0, 0, 4);
   const cell = [0.016, 0.012, 0.0105, 0.0088, 0.0078][lv];
   const RAD = 0.04, R2 = RAD * RAD, GC = RAD / 2;
@@ -1570,6 +1581,7 @@ export function bakeBodyAO(skin, cloth, level = 3) {
     smoothOnMesh(cloth, ao, 3);
     cloth.setAttribute('aOcc', new THREE.BufferAttribute(ao, 1));
   }
+  if (clothOnly) return;
   {
     const P = skin.attributes.position, N = skin.attributes.normal, C = skin.attributes.color, H = skin.attributes.aHead;
     const occ = new Float32Array(P.count), use = new Uint8Array(P.count);

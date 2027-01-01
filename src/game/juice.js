@@ -1,6 +1,7 @@
 // Hit feel: a bigger splash, a damage drop, a "SOAKED!" stamp, camera kick and vibration for the local player's shots.
 import * as THREE from 'three';
 import { G, on } from '../core/ctx.js';
+import { NX } from '../core/next.js';
 
 const FOAM = new THREE.Color('#e9fbff');
 const UP = new THREE.Vector3(0, 1, 0);
@@ -55,7 +56,8 @@ export function initJuice(game) {
       const el = add('wr-dmg' + (damage >= 60 ? ' is-big' : ''), '<b>' + Math.round(damage) + '</b>', 650);
       el.style.left = p[0] + (Math.random() * 30 - 15) + 'px'; el.style.top = p[1] + 'px';
     }
-    if (G.time - lastBuzz > 0.12) { lastBuzz = G.time; buzz('LIGHT', 12); }
+    if (G.time - lastBuzz > 0.12) { lastBuzz = G.time; buzz(NX.value ? 'MEDIUM' : 'LIGHT', 12); }
+    if (NX.value && damage >= 60) game.hitStop(0.035, 0.1);
   });
 
   on('splatted', ({ victim, attacker }) => {
@@ -66,6 +68,11 @@ export function initJuice(game) {
     add('wr-soak', '<i></i><strong>SOAKED!</strong>', 1100);
     add('wr-edge', '', 600);
     game.rig?.addShake(0.22);
+    if (NX.value) {   // the knockout: a beat of near-freeze, the lens leans in, and the rival goes up in a crown of water
+      game.hitStop(0.07, 0.24);
+      game.rig?.punch(6.5);
+      G.fx.koSplash(v, attacker.color);
+    }
     G.audio?.play('swim_splash', { volume: 0.9 });
     buzz('HEAVY', [30, 40, 60]);
   });

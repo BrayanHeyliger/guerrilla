@@ -17,6 +17,7 @@ import { G, emit, clamp, damp, angleDiff, smoothstep } from '../core/ctx.js';
 import { PLAYER, WEAPONS, SPECIALS, SUBS } from '../config.js';
 import { makeContacts, Hit, GroundHit, WALKABLE } from './physics.js';
 import { WeaponRunner } from './weapons.js';
+import { wetStep } from './wet.js';
 import { MAIN_KITS } from './kits/registry.js';
 // ?foam=off (or G.noFoam = true at runtime): the old wake without the white foam trail, for before/after comparisons;
 // the light-graphics mode (wr.lite / ?lite, weak Android GPUs) never draws it
@@ -1101,6 +1102,7 @@ export class Actor {
     ch.root.position.y += this.smoothY + (this.specialActive?.seat || 0);   // riding the crab tank
     ch.root.rotation.y = this.yaw;
     ch.setHurt(Math.max(this.hurtFlash, 1 - this.hp / PLAYER.hp) * (this.hp < PLAYER.hp ? 1 : 0), G.teamColors[this.enemyTeam]);
+    wetStep(this, dt);
     ch.update(dt, a);
     this._events(a);
     // soaked players drip as they move; cosmetic drops only (no paint, so turf and score are untouched)

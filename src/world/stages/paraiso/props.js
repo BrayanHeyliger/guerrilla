@@ -38,8 +38,8 @@ export function register(D, H) {
   }
   // a shaggy thatch cone (tiki / palapa roof)
   function thatch(B, x, y, z, R, h) {
-    for (let i = 0; i < 4; i++) { const t = i / 4, r = R * (1 - t * 0.7); B.cyl('wood', i % 2 ? C.thatchDk : C.thatch, r, h * 0.34, x, y + h * (0.17 + t * 0.74), z, { r2: r * 0.5, seg: 14 }); }
-    for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU; B.box(ns('wood'), i % 2 ? C.thatch : C.thatchDk, R * 0.26, 0.4, 0.04, x + Math.cos(a) * R * 0.97, y - 0.1, z + Math.sin(a) * R * 0.97, { ry: HP - a, rx: 0.3, r: 0.01 }); }
+    for (let i = 0; i < 4; i++) { const t = i / 4, r = R * (1 - t * 0.7); B.cyl('thatch', i % 2 ? C.thatchDk : C.thatch, r, h * 0.34, x, y + h * (0.17 + t * 0.74), z, { r2: r * 0.5, seg: 14 }); }
+    for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU; B.box(ns('thatch'), i % 2 ? C.thatch : C.thatchDk, R * 0.26, 0.4, 0.04, x + Math.cos(a) * R * 0.97, y - 0.1, z + Math.sin(a) * R * 0.97, { ry: HP - a, rx: 0.3, r: 0.01 }); }
     B.sph('wood', C.woodDk, 0.16, x, y + h * 1.06, z, { ws: 8, hs: 5 });
   }
   const flower = (B, x, y, z, c) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; B.sph(ns('gloss'), c, 0.07, x + Math.cos(a) * 0.07, y, z + Math.sin(a) * 0.07, { ws: 6, hs: 4, sy: 0.45 }); } B.sph(ns('gloss'), '#ffe14a', 0.045, x, y + 0.03, z, { ws: 6, hs: 4 }); };
@@ -82,7 +82,7 @@ export function register(D, H) {
       const n = Math.max(1, Math.round(W / 2.6)), bay = W / n;
       const windowAt = (x, y, w, h) => {
         B.box('paint', trim, w + 0.2, h + 0.2, 0.07, x, y, 0.07, { r: 0.02 });
-        B.box(ns('gloss'), '#2a5874', w, h, 0.05, x, y, 0.1, { r: 0.01 });
+        B.box(ns('glass'), '#2a5874', w, h, 0.05, x, y, 0.1, { r: 0.01 });
         B.box(ns('paint'), trim, 0.05, h, 0.03, x, y, 0.13); B.box(ns('paint'), trim, w, 0.05, 0.03, x, y, 0.13);
         for (const k of [-1, 1]) { const sx = x + k * (w / 2 + 0.27); B.box('paint', acc, 0.4, h + 0.1, 0.06, sx, y, 0.11, { r: 0.02 }); for (let j = 0; j < 6; j++) B.box(ns('paint'), shade(acc, 0.72), 0.3, 0.045, 0.03, sx, y - h / 2 + 0.14 + j * (h - 0.2) / 5, 0.15, { rx: 0.5 }); }
         // flower box
@@ -104,6 +104,7 @@ export function register(D, H) {
         B.box('paint', roof, W + 0.1, 0.07, dp + 0.12, 0, y + 0.12, dp / 2, { rx: 0.22, r: 0.01 });
         for (let x = -W / 2 + 0.2; x <= W / 2 - 0.2; x += 0.34) B.box(ns('paint'), shade(roof, 0.82), 0.05, 0.04, dp + 0.12, x, y + 0.17, dp / 2, { rx: 0.22 });
         B.box('paint', trim, W + 0.1, 0.1, 0.07, 0, y - 0.04, dp, { r: 0.02 });
+        for (let x = -W / 2 + 0.3, i = 0; x <= W / 2 - 0.2; x += 0.62, i++) B.bulb(['#ffd88a', '#ff9fc4', '#8fe8ff', '#ffe9b8'][(i + s) % 4], 0.065, x, y - 0.27, dp + 0.05);
         for (let x = -W / 2 + 0.12; x <= W / 2 - 0.1; x += 0.24) { B.cyl(ns('paint'), trim, 0.085, 0.14, x, y - 0.15, dp, { r2: 0.01, seg: 3, rx: P }); B.sph(ns('paint'), trim, 0.035, x + 0.12, y - 0.12, dp, { ws: 5, hs: 4 }); }
         for (let i = 0; i <= n; i++) { const x = -W / 2 + 0.09 + (i / n) * (W - 0.18); B.cyl('paint', trim, 0.055, y, x, y / 2, dp, { seg: 8 }); for (const k of [-1, 1]) B.tor(ns('paint'), trim, 0.22, 0.025, x + k * 0.22, y - 0.28, dp, { ts: 8, rs: 4, arc: 0.25, rz: k > 0 ? HP : 0 }); }
       }
@@ -215,12 +216,15 @@ export function register(D, H) {
   D.paraiso_volcano = { desc: 'Island volcano far out at sea', params: {}, variants: 1, mount: 'ground',
     build(B) {
       B.aoBase = null;
-      B.lathe(ns('paint'), '#3d9b58', [[0, 0], [52, 0], [40, 6], [29, 14], [20, 21]], 0, 0, 0, { seg: 26 });
-      B.lathe(ns('paint'), '#7a5a5e', [[20, 21], [13, 30], [7.5, 38], [6, 39], [4.5, 36.5], [0, 36.5]], 0, 0, 0, { seg: 26 });
+      B.lathe(ns('paint'), '#3d9b58', [[0, 0], [52, 0], [40, 6], [29, 14], [20, 21]], 0, 0, 0, { seg: 26, kind: 4 });
+      B.lathe(ns('paint'), '#7a5a5e', [[20, 21], [13, 30], [7.5, 38], [6, 39], [4.5, 36.5], [0, 36.5]], 0, 0, 0, { seg: 26, kind: 4 });
       B.cyl(ns('glow'), C.lava, 4.6, 0.5, 0, 36.9, 0, { seg: 20 });
       for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.6; B.tube(ns('glow'), C.lava, [[Math.cos(a) * 6.3, 39, Math.sin(a) * 6.3], [Math.cos(a) * 10, 34.4, Math.sin(a) * 10], [Math.cos(a + 0.12) * 15, 28, Math.sin(a + 0.12) * 15]], (t) => 0.75 - t * 0.6, { radial: 6 }); }
       for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; B.sph(ns('foliage'), i % 2 ? C.jungle : C.jungleLt, 3.2 + (i % 3), Math.cos(a) * 46, 2, Math.sin(a) * 46, { ws: 8, hs: 6, sy: 0.6 }); }
-      for (let i = 0; i < 5; i++) B.sph(ns('paint'), '#e9e4ee', 2.2 + i * 0.9, i * 1.9, 43 + i * 3.6, i * 0.6, { ws: 10, hs: 8 });
+      for (let i = 0; i < 22; i++) {   // a leaning plume of overlapping puffs, darker at the crater
+        const t = i / 21, a = i * 2.4, r = 2.0 + t * 4.6;
+        B.sph(ns('paint'), t < 0.25 ? '#b9a9ac' : t < 0.5 ? '#d8ccd2' : '#f0ebf1', r * (0.8 + 0.35 * Math.abs(Math.sin(i * 1.7))), t * t * 14 + Math.cos(a) * (0.8 + t * 3), 40 + t * 21 + Math.sin(i * 3.1) * 0.8, Math.sin(a) * (0.8 + t * 3), { ws: 12, hs: 9, kind: 3 });
+      }
     } };
   // ------------------------------------------------------------------------------------------------ the tunnels
   // dressing for the west tunnel (pos = map centre, y 0; the mirrored copy dresses the east one)
@@ -242,9 +246,9 @@ export function register(D, H) {
         B.cyl(ns('glow'), c, 0.2, 0.03, x - 0.42, ceil - 0.08, z, { seg: 3 });
         B.sph(ns('gloss'), '#14303f', 0.04, x + 0.18, ceil - 0.12, z + 0.05, { ws: 6, hs: 4 });
       }
-      // glowing strips along the walls + neon arches over the doors and mouths
+      // glowing strips along the walls + neon waves over the doors and mouths
       for (const x of [x0 + 0.43, x1 - 0.43]) for (const [a, b] of [[z0, -5.4], [-1.4, 1.4], [5.4, z1]]) { B.box(ns('glow'), '#ff4fa0', 0.04, 0.09, b - a - 0.2, x, 2.55, (a + b) / 2, { r: 0.01 }); B.box(ns('glow'), '#4ff0d0', 0.04, 0.09, b - a - 0.2, x, 0.18, (a + b) / 2, { r: 0.01 }); }
-      for (const x of [x0 - 0.02, x1 + 0.02]) for (const z of [-3.4, 3.4]) { B.tube(ns('glow'), '#ffd23f', Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (i / 10); return [x, 1.95 + Math.sin(a) * 1.0, z - Math.cos(a) * 2.0]; }), 0.07, { radial: 6 }); }
+      for (const x of [x0 - 0.02, x1 + 0.02]) for (const z of [-3.4, 3.4]) { for (const [y, c] of [[2.84, '#4ff0d0'], [2.6, '#7fe8ff']]) B.tube(ns('glow'), c, Array.from({ length: 25 }, (_, i) => [x, y + Math.sin((i / 24) * Math.PI * 6) * 0.11, z - 1.95 + (i / 24) * 3.9]), 0.045, { radial: 6 }); }
       // on top: coping, a shallow pool down the middle, floats, ladder, parasols
       for (const x of [x0, x1]) B.box('paint', '#ff8a1f', 0.22, 0.18, L, x, top + 0.02, 0, { r: 0.05 });
       B.box(ns('gloss'), '#57d8f5', 2.1, 0.05, 9.5, cx + 0.55, top + 0.02, 0, { r: 0.01 });

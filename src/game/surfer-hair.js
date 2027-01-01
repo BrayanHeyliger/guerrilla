@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const C = new THREE.Vector3(0, 1.262, 0.004), A = [0.124, 0.128, 0.128];
+export const C = new THREE.Vector3(0, 1.262, 0.004), A = [0.124, 0.128, 0.128];
+let HD = null;                                        // the high-definition pieces (kid-hair.js) while one of its cuts is built
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const skull = (d) => 1 / Math.hypot(d.x / A[0], d.y / A[1], d.z / A[2]);
+export const skull = (d) => 1 / Math.hypot(d.x / A[0], d.y / A[1], d.z / A[2]);
 
 /** A shell over the skull. line(z) = how low the hair goes (direction y) facing z (+1 face, -1 back). */
 function cap({ line, thick = () => 0.012, flat = 9, cols = 72, rows = 22 }) {
+  if (HD) return HD.cap({ line, thick, flat });
   const pos = [], idx = [], d = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= cols; i++) {
     const az = (i / cols) * Math.PI * 2, cz = Math.cos(az), sx = Math.sin(az);
@@ -39,6 +41,7 @@ function cap({ line, thick = () => 0.012, flat = 9, cols = 72, rows = 22 }) {
 }
 
 function ball(x, y, z, rx, ry = rx, rz = rx, curl = 0) {
+  if (HD) return HD.ball(x, y, z, rx, ry, rz, curl);
   const g = new THREE.SphereGeometry(1, curl ? 28 : 18, curl ? 20 : 14), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i), b = p.getY(i), c = p.getZ(i);
@@ -52,6 +55,7 @@ function ball(x, y, z, rx, ry = rx, rz = rx, curl = 0) {
 
 /** A tapered lock along a curve through `pts`, from radius r0 to r1. */
 function lock(pts, r0, r1 = 0.003, sides = 10, steps = 18) {
+  if (HD) return HD.lock(pts, r0, r1);
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
   const g = new THREE.TubeGeometry(curve, steps, 1, sides, false), p = g.attributes.position, at = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= steps; i++) {
@@ -121,4 +125,10 @@ export function haircut(name) {
   if (!make) return null;
   const parts = make().map((g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; });
   return mergeGeometries(parts);
+}
+/** The same haircut made by other builders ({ cap, ball, lock }): they receive the measures above, piece by piece. */
+export function buildCut(name, pieces) {
+  if (!STYLES[name]) return false;
+  HD = pieces; try { STYLES[name](); } finally { HD = null; }
+  return true;
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HEAD_C } from './character-face.js';
 import { addShopHelmet } from './helmets-shop.js';
+import { headgearMesh } from './headgear.js';
 
 const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.15, ...o });
 const glass = (c = 0x0a1224) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.12, metalness: 0.75, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 2.2 });
@@ -306,6 +307,8 @@ export function buildHelmet(kind, c1 = 0x2f86ff, c2 = 0xffd23c, hooded = false) 
   const key = hooded ? 'soft:' + kind : kind;
   if (cached && _hoodCache.has(key)) return _hoodCache.get(key).clone();
   let g = new THREE.Group(); g.name = 'helmet:' + kind;
+  const made = (cached || shop) && headgearMesh(kind, c1, c2);
+  if (made) { g.add(made); g.scale.setScalar(0.8); g.position.copy(HEAD_C); g.position.y -= 0.03; g.position.z += 0.005; return g; }
   const body = std(c1), acc = std(c2), dk = std(0x10142a, { roughness: 0.5 });
   if (kind === 'moto') {          // full-face: egg shell, big curved visor, chin bar with vents, side pivots, rear spoiler
     g.add(egg(body));

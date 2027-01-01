@@ -8,6 +8,8 @@ import { CAST, CAST_IDS } from './cast.js';
 import { CAST_FACES } from './cast-data.js';
 import { SURFER_LOOKS } from './surfer-looks.js';
 import { haircut } from './surfer-hair.js';
+import { KHD, hdFace, hdMaterials, hdAfro, hdEars, warmFaces } from './kid-hd.js';
+import { hdHaircut } from './kid-hair.js';
 
 const S = 0.00217;                                   // model px → metres
 const CX = 462, CHIN_PY = 383, D0 = 453.5;           // model px: centre line, chin, head centre depth
@@ -67,10 +69,11 @@ function shortAfro() {
 }
 
 // a surfer's haircut, skinned to the head and sized with it
-function cutHair(name, hat = false) {
-  if (name === 'crop' && !hat) return shortAfro();
-  const src = haircut(hat && (name === 'crop' || name === 'bald') ? 'buzz' : name);
+function cutHair(name, hat = false, tier = null) {
+  if (name === 'crop' && !hat) { if (!tier) return shortAfro(); const g = headScale(hdAfro(tier, NECK_DROP)); g.computeBoundingSphere(); return g; }
+  const style = hat && (name === 'crop' || name === 'bald') ? 'buzz' : name, src = tier ? hdHaircut(style, tier, hat) : haircut(style);
   if (!src) return null;
+  if (tier && !src.index.count) return null;          // shaved: the scalp is painted on the head
   const P = src.attributes.position, n = P.count, pos = new Float32Array(P.array);
   if (hat) for (let i = 0; i < n; i++) {   // everything above the brim lies flat on the skull, under the hat
     const x = pos[i * 3], y = pos[i * 3 + 1] - 1.262, z = pos[i * 3 + 2] - 0.004;
@@ -79,6 +82,7 @@ function cutHair(name, hat = false) {
     pos.set([x * k, 1.262 + y * k, 0.004 + z * k], i * 3);
   }
   for (let i = 0; i < n; i++) pos[i * 3 + 1] -= NECK_DROP;
+  if (tier) { P.array.set(pos); headScale(src); src.computeBoundingSphere(); return src; }
   const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), head = BONE('head');
   for (let i = 0; i < n; i++) { si[i * 4] = head; sw[i * 4] = 1; }
   const g = new THREE.BufferGeometry();
@@ -132,7 +136,7 @@ function build(name, { shade = null } = {}) {
 }
 
 /** A cast kid's own head shape: gentle widths and lengths, so the painted face moves with it and never stretches. */
-function shaped(geo, C) {
+function shaped(geo, C, smooth = true) {
   const g = headScale(geo.clone(), 1 / HEAD_K), p = g.attributes.position, H = {};
   // half the difference the look asks for: faces differ, the approved head proportions stay
   for (const [k, v] of Object.entries(C.shape || {})) H[k] = k === 'chin' ? v * 0.5 : 1 + (v - 1) * 0.5;
@@ -144,28 +148,63 @@ function shaped(geo, C) {
     y = 1.06 + (y - 1.06) * (1 + ((H.h ?? 1) - 1) * head);
     p.setXYZ(i, x, y - NECK_DROP, z);
   }
-  headScale(g); g.computeVertexNormals(); g.computeBoundingSphere();
+  headScale(g); if (smooth) g.computeVertexNormals(); g.computeBoundingSphere();
   return g;
 }
 
+// every kid's close-up face is read shortly after the game opens, so a portrait never shows the plain one
+if (typeof window !== 'undefined') setTimeout(() => warmFaces(Object.keys(SURFER_LOOKS)), 600);
+
 let _geo = null, _own = null;
-const _cast = new Map();
+const _cast = new Map(), CAST_KEPT = 24;
+export const trimCast = () => { for (const k of _cast.keys()) if (k.endsWith('hero')) _cast.delete(k); };
 /** Shared meshes of the new head (`char` = a cast kid's own shape). */
-export function newKidGeometry(char) {
+export function newKidGeometry(char, tier = 'hero') {
   const L = SURFER_LOOKS[char];
+  if (!L && KHD.on) return hdOwn(tier);
   if (!L) return _own || (_own = { ...baseGeometry(), hair: shortAfro() });
-  let g = _cast.get(char);
+  const hd = KHD.on ? tier : null, key = hd ? char + hd : char;
+  let g = _cast.get(key);
+  if (g) { _cast.delete(key); _cast.set(key, g); }   // most recent last
   if (!g) {
-    const C = CAST[char] || L, b = baseGeometry();
+    const C = CAST[char] || L, b = hd ? { ...baseGeometry(), ears: hdEarGeometry(hd) } : baseGeometry();
+    const near = hd && _cast.get(char + '#');        // head and neck are the same at every distance
     g = {};
-    for (const k in b) if (k !== 'hair') g[k] = shaped(b[k], C);
-    const cut = cutHair(L.hair);
-    g.hair = cut && shaped(cut, C);                  // null = shaved
-    const under = cutHair(L.hair, true);
-    g.hatHair = under && shaped(under, C);
-    _cast.set(char, g);
+    for (const k in b) if (k !== 'hair') g[k] = (near && k !== 'ears' && near[k]) || shaped(b[k], C);
+    if (hd && (L.hair === 'long' || L.hair === 'lob')) { const p = g.ears.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * 0.88); }   // tucked under long hair
+    if (hd && !near) _cast.set(char + '#', { head: g.head, neck: g.neck });
+    // hair with and without a hat, each made when first worn; null = shaved
+    const once = (hat) => { let h; return () => { if (h === undefined) { const cut = cutHair(L.hair, hat, hd); h = cut && shaped(cut, C, !hd); } return h; }; };
+    Object.defineProperties(g, { hair: { get: once(false), enumerable: true }, hatHair: { get: once(true), enumerable: true } });
+    g.hdHair = !!hd;
+    _cast.set(key, g);
+    while (_cast.size > CAST_KEPT) _cast.delete(_cast.keys().next().value);   // kids on screen hold on to their own
   }
   return g;
+}
+/** Brayan's kid in high definition: same head and neck, welded ears with a real inner fold, coiled hair per tier. */
+const _hd = {};
+function hdOwn(tier) {
+  if (_hd[tier]) return _hd[tier];
+  const b = baseGeometry(), hair = hdAfro(tier, NECK_DROP); headScale(hair); hair.computeBoundingSphere();
+  return (_hd[tier] = { ...b, ears: hdEarGeometry(tier), hair, hdHair: true });
+}
+const _hdEar = {};
+function hdEarGeometry(tier) {
+  if (_hdEar[tier]) return _hdEar[tier];
+  const E = tier === 'hero' ? hdEars(16, 40) : tier === 'game' ? hdEars(8, 20) : hdEars(4, 10), n = E.c.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), head = BONE('head');
+  for (let i = 0; i < n; i++) {   // model px from the head centre (462, 320, 455) → metres, like build()
+    const px = 462 + E.p[i * 3], py = 320 - E.p[i * 3 + 1], d = 455 - E.p[i * 3 + 2];
+    pos.set([(px - CX) * S, CHIN_Y + (CHIN_PY - py) * S - NECK_DROP, Z0 + (D0 - d) * S], i * 3);
+    const q = E.c[i]; col.set([1.04 * (0.55 + 0.45 * q), 0.86 * q, 0.82 * q], i * 3);
+    si[i * 4] = head; sw[i * 4] = 1;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  g.setIndex(E.i); headScale(g); g.computeVertexNormals(); g.computeBoundingSphere();
+  return (_hdEar[tier] = g);
 }
 function baseGeometry() {
   return _geo || (_geo = {
@@ -201,8 +240,9 @@ export function hoodFit(geo, neck = false) {
 }
 
 /** The head's skin without the old procedural head (neck base, arms, legs, hands and feet stay). */
-const _body = new WeakMap();
+const _bodies = [new WeakMap(), new WeakMap()];
 export function stripOldHead(geo) {
+  const _body = _bodies[KHD.on ? 1 : 0];
   let out = _body.get(geo);
   if (out) return out;
   const P = geo.attributes.position, SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight, I = geo.index.array;
@@ -212,7 +252,7 @@ export function stripOldHead(geo) {
     let dom = 0, best = -1;
     for (let k = 0; k < 4; k++) if (SW.getComponent(i, k) > best) { best = SW.getComponent(i, k); dom = SI.getComponent(i, k); }
     // everything above the neck base goes (skin, lashes, ears), plus the mouth cavity, teeth and tongue below it
-    if (P.getY(i) > (face.has(dom) ? 1.035 : 1.07) || (face.has(dom) && dom !== BONE('neck'))) gone[i] = 1;
+    if (P.getY(i) > (face.has(dom) ? (KHD.on ? 1.0 : 1.035) : 1.07) || (face.has(dom) && dom !== BONE('neck'))) gone[i] = 1;
   }
   const keep = [];
   for (let t = 0; t < I.length; t += 3) if (!gone[I[t]] && !gone[I[t + 1]] && !gone[I[t + 2]]) keep.push(I[t], I[t + 1], I[t + 2]);
@@ -287,27 +327,42 @@ function mixFace(F, key) {
   return c;
 }
 
+// A face stays painted while a kid wears it; of those nobody wears any more only the last few are kept, so playing match
+// after match against new surfers does not pile them up.
+const IDLE = 4;
+function wearFace(T, mat) {
+  T.worn++; _tex.delete(T.key); _tex.set(T.key, T);   // most recent last
+  let on = true;
+  mat.addEventListener('dispose', () => {
+    if (!on) return;
+    on = false; T.worn--;
+    const idle = [..._tex.values()].filter((t) => t.worn <= 0);
+    for (const t of idle.slice(0, Math.max(0, idle.length - IDLE))) { t.open.dispose(); t.shut.dispose(); if (_tex.get(t.key) === t) _tex.delete(t.key); }
+  });
+}
+
 function faceTextures(skinHex, char) {
   const mix = SURFER_LOOKS[char]?.face;
-  const key0 = skinHex + (SURFER_LOOKS[char] ? char : '');
+  const key0 = skinHex + (SURFER_LOOKS[char] ? char + (KHD.on ? '+' : '') : '');
   let T = _tex.get(key0);
   if (T) return T;
   // the cast paints smaller on phones: up to twelve more faces may be alive at once
-  const W = isTouchDevice() ? (SURFER_LOOKS[char] ? 384 : 512) : 768, H = W / 2;
+  const W = hdFace(char && SURFER_LOOKS[char] ? char : undefined) && SURFER_LOOKS[char] ? 384 : isTouchDevice() ? (SURFER_LOOKS[char] ? 384 : 512) : 768, H = W / 2;   // the features come from the close-up file in HD
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, W, H); return c; };
   const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
   const k = tone.map((v, c) => v / [163, 83, 68][c]);
   const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
   const canvases = { open: mk(), shut: mk() };
-  T = { open: texOf(canvases.open), shut: texOf(canvases.shut) };
+  T = { open: texOf(canvases.open), shut: texOf(canvases.shut), key: key0, worn: 0 };
   _tex.set(key0, T);
   for (const key of ['open', 'shut']) {
-    const sources = mix ? [PLAIN, mix.eyes, mix.brows, mix.nose, mix.mouth] : [CAST[char] ? char : 'own'];
+    const plain = key === 'shut' && hdFace(SURFER_LOOKS[char] ? char : undefined) && SURFER_LOOKS[char];   // HD: only the closed lids are taken from it, so the unmarked one serves all
+    const sources = plain ? [PLAIN] : mix ? [PLAIN, mix.eyes, mix.brows, mix.nose, mix.mouth] : [CAST[char] ? char : 'own'];
     const need = [...new Set(sources)].map((id) => faceImage(id, key));
     const paint = () => {
       if (!need.every((i) => i?.complete && i.naturalWidth)) return;
       const g = canvases[key].getContext('2d', { willReadFrequently: true });
-      g.drawImage(mix ? mixFace(mix, key) : need[0], 0, 0, W, H);
+      g.drawImage(mix && !plain ? mixFace(mix, key) : need[0], 0, 0, W, H);
       const D = g.getImageData(0, 0, W, H), a = D.data;
       if (!CAST[char] && !mix) expression(a, W, H);    // Brayan's kid: bigger eyes and a half smile
       for (let p = 0; p < a.length; p += 4) {
@@ -392,13 +447,30 @@ function skinMat(skinHex, extra = {}) {
     sheen: 0.7, sheenRoughness: 0.85, sheenColor: new THREE.Color('#ffd2c0'), ...extra });
 }
 
-/** Per-kid materials. `blink` is the kid's own { value } (0 open … 1 shut). */
-export function newKidMaterials(skinHex, hairHex, blink, char) {
-  const T = faceTextures(skinHex, char);
+// hair colour for the strands: dark hair is lifted a little so they show, light hair kept from burning out in the sun
+const light = (c, k) => c.multiplyScalar(Math.min(k, 0.58 / Math.max(c.r, c.g, c.b)));
+
+// the shaved band in the hair's own hue: seen through short hair the sky greys it, so it is painted a little richer
+const stubble = (c) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 1 + 0.45 * (1 - Math.min(1, l / 0.25)); c.setRGB(Math.max(0, l + (c.r - l) * k), Math.max(0, l + (c.g - l) * k), Math.max(0, l + (c.b - l) * k)); return c.multiplyScalar(0.66); };
+
+/** Per-kid materials. `blink` is the kid's own { value } (0 open … 1 shut). `tier` = the detail it is first seen at: on a
+ *  phone, kids met in a match (never large on screen) use the half-size faces, a quarter of the memory. */
+export function newKidMaterials(skinHex, hairHex, blink, char, tier = 'hero') {
+  const T = faceTextures(skinHex, char), M = kidMaterials(T, skinHex, hairHex, blink, char, tier);
+  wearFace(T, M.nkFace);
+  return M;
+}
+function kidMaterials(T, skinHex, hairHex, blink, char, tier) {
   const head = skinMat(skinHex);
   const own = SURFER_LOOKS[char]?.color;
   const hair = new THREE.Color(own || hairHex).multiplyScalar(own ? 0.8 : 0.55);
   const crop = hair.clone().lerp(new THREE.Color('#2b100b'), 0.65);   // the cropped hair painted on the head
+  const F = hdFace(SURFER_LOOKS[char] ? char : undefined);
+  if (F) {
+    const c = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16)), k = c.map((v, i) => (v / [163, 83, 68][i]) ** 2.2);
+    const H = own || hairHex;
+    return hdMaterials({ F, small: tier !== 'hero' && isTouchDevice(), skinHex, hair: light(new THREE.Color(H), own ? 1.3 : 0.9), crop: own ? stubble(new THREE.Color(H)) : new THREE.Color(H).multiplyScalar(0.8).lerp(new THREE.Color('#17100d'), 0.55).multiplyScalar(0.6), tone: new THREE.Vector3(...k), blink, open: T.open, shut: T.shut, fade: fadeTexture() });
+  }
   head.onBeforeCompile = (sh) => {
     sh.uniforms.uFaceA = { value: T.open }; sh.uniforms.uFaceB = { value: T.shut }; sh.uniforms.uBlink = blink; sh.uniforms.uFade = { value: fadeTexture() }; sh.uniforms.uHairC = { value: crop };
     sh.vertexShader = 'attribute float aPaint; varying float vPaint; varying vec2 vFaceUv;\n' +
