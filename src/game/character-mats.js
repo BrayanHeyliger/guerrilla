@@ -775,7 +775,7 @@ vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
       vec2 g = vec2(uv.x * 10.0, p.y / 0.05); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
       c = mix(c, C, (1.0 - fr) * iwFill(length(f) * 0.05 - 0.011) * step(0.4, iwHash21(id)));
     } else c = mix(c, B, cuffK);
-  } else if (pat < 15.5) {                 // SUPERHERO: blue suit, yellow chest shield with a red star, red belt
+  } else if (pat < 15.5) {                 // SUPERHERO: violet suit, turquoise belt and cuffs, pearl buckle (the drop badge is modelled, garments.js)
     if (body) {
       c = mix(c, B, step(0.012, hy) * step(hy, 0.036));
       c = mix(c, C, fr * iwFill(iwSdBox(vec2(p.x, hy - 0.024), vec2(0.01, 0.008), 0.002)));

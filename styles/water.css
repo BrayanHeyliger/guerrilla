@@ -88,7 +88,6 @@
 .wr-buy__btn span { display: inline-flex; align-items: center; gap: 6px; }
 .wr-buy.is-short .wr-buy__btn { background: #5b6b86; }
 .iw-ltile .iw-ltile__art > svg { pointer-events: none; }
-.iw-locker .wr-wallet { right: auto; left: 44%; }   /* the name tag owns the top right corner */
 
 /* toy pictures where the flat weapon glyphs used to be */
 img.wr-ic { display: block; width: 100%; height: 100%; object-fit: contain; }

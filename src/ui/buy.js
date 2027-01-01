@@ -29,7 +29,7 @@ export function installBuy(Menus, { h }) {
         const price = priceOf(slot, i), missing = price - (G.game?.profile?.coins || 0);
         name.textContent = title;
         el.classList.toggle('is-short', missing > 0);
-        label.innerHTML = missing > 0 ? `NEED ${coin}${money(missing)} MORE` : `BUY ${coin}${money(price)}`;
+        label.innerHTML = missing > 0 ? `Need ${coin}${money(missing)} more` : `Buy ${coin}${money(price)}`;
         el.classList.add('is-on');
       };
       this._bind(btn, { id: 'buy', accept: () => {

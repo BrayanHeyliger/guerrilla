@@ -412,7 +412,10 @@ const LEG_W = 0.66, TOE_W = 0.3;
 const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.8, armRun: 1.05, elbowRun: 0.8,
   // whole-body posture: walking is tall and loose, running drives forward, running while shooting crouches behind the gun
   tall: 0.2, aimLean: 0.42, aimCrouch: 0.075, shoulders: 0.2, lowGun: 0.15, gunDown: 0.8,
-  halfWalk: 0.25, armWalk: 0.55, elbowWalk: 0.38, yawWalk: 0.15, rollWalk: 0.07, swayWalk: 0.028, liftWalk: 0.065 };
+  halfWalk: 0.25, armWalk: 0.75, elbowWalk: 0.38, yawWalk: 0.19, rollWalk: 0.085, swayWalk: 0.034, liftWalk: 0.065,
+  // the upper body answers the legs: shoulders turn against the hips and tip over the standing leg, the chest drives
+  // into each step and the gun hand swings with them. Turns and tilts only — no up-and-down bounce.
+  yawRun: 0.34, rollRun: 0.11, swayRun: 0.033, twist: 1.1, tilt: 1, drive: 0.055, gunSwing: 0.1 };
 const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
@@ -991,7 +994,7 @@ export class Character {
 
   _buildBoard() {
     // (Water Rumble: no surfboard under the feet any more; the twin-tank propulsors carry the kid instead)
-    this.skate = false; this.skateW = 0; this.boardRoll = 0;
+    this.skate = false; this.skateW = 0; this.boardRoll = 0; this.leapW = 0;
   }
 
   _buildSquid() {
@@ -1004,6 +1007,8 @@ export class Character {
     pivot.add(body, ghost, dark, eyes);
     this.squid = { pivot, body, ghost, dark, eyes };
     this.shark = makeSharkFin(this.color); this.squidRoot.add(this.shark.group);
+    // the same fin on the back while the shark is in the air (see _poseShark)
+    this.backFin = new THREE.Mesh(this.shark.fin.geometry, this.shark.mat); this.backFin.rotation.x = -Math.PI / 2; this.backFin.visible = false; this.kid.add(this.backFin);
     this.squidRoot.visible = false;
   }
 
@@ -1939,7 +1944,7 @@ export class Character {
     const F = this.feet, R = this.root.position;
     // ---- skating: on the water board the feet stay planted on it (one ahead of the other); no stride cycle
     {
-      const on = globalThis.__SKATE !== false && this.kidForm && (this.grounded || this.skate) && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
+      const on = globalThis.__SKATE !== false && this.kidForm && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
       // propulsors: the kid hovers on the two water jets, feet hanging side by side, a slow float bob
@@ -2133,9 +2138,9 @@ export class Character {
       const bk = sstep(0.1, -0.7, this.mdz), rn = this.runW;
       const FL = globalThis.__FLOW === true ? 1 : 0;   // "fluid" gait: longer hip/shoulder waves, softer bounce, more drive
       const gk = this.gait || GAIT;
-      const yawOsc = -lerp(gk.yawWalk, 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
-      const rollOsc = lerp(gk.rollWalk, 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
-      const swayX = lerp(gk.swayWalk, 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
+      const yawOsc = -lerp(gk.yawWalk, gk.yawRun ?? 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
+      const rollOsc = lerp(gk.rollWalk, gk.rollRun ?? 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
+      const swayX = lerp(gk.swayWalk, gk.swayRun ?? 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
       // vertical: a run compresses through each stance (lowest ~45 % into it) and floats through the flight; a walk
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
@@ -2148,6 +2153,13 @@ export class Character {
       P[SPINE + 1] -= this.hipTwist * 0.45 + yawOsc * (0.65 + 0.2 * FL);
       P[CHEST + 1] -= this.hipTwist * 0.55 + yawOsc * 0.8;
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
+      // torso (spread over spine, chest and neck so it reads as one body; held back while aiming so the gun stays true)
+      const ub = 1 - 0.6 * this.wAim, tw = yawOsc * (gk.twist || 0) * ub, tl = rollOsc * (gk.tilt || 0) * ub;
+      P[SPINE + 1] -= tw * 0.45; P[CHEST + 1] -= tw * 0.55; P[NECK + 1] += tw * 0.5;
+      P[SPINE + 2] -= tl * 0.5; P[CHEST + 2] -= tl * 0.5; P[NECK + 2] += tl * 0.4;
+      const dr = (gk.drive || 0) * Math.cos(TAU * 2 * (ph - duty * 0.2)) * gw * lerp(0.5, 1, rn) * ub;
+      P[SPINE] += dr * 0.5; P[CHEST] += dr * 0.5; P[NECK] -= dr * 0.6;
+      P[CLAVL + 2] += tl * 0.6; P[CLAVR + 2] += tl * 0.6;      // the shoulder over the standing leg drops, the other rides up
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
       const lean = gw * (lerp(0.07, g.lean, rn) * (1 - bk * 1.3) * (1 - (g.aimLean ?? 0.55) * this.wAim) + 0.14 * this.wGoo);
@@ -2227,6 +2239,8 @@ export class Character {
 
     // ---------------- air
     if (air > 0.001) this._poseAir(P, dt, air);
+    // (going into the floor the body keeps its dive until the water closes over it: it never stands up in between)
+    if (s.leap || this.kidForm) this.leapW = damp(this.leapW, s.leap ? 1 : 0, s.leap ? 15 : 12, dt);
 
     // ---------------- weapon holds + aim
     this._poseWeapon(dt, s);
@@ -2251,6 +2265,8 @@ export class Character {
     if (tr[T_DODGE] < this.dodgeDur + 0.3) this._poseDodge(P, tr[T_DODGE]);
     else { this.tumble = 0; this.tumbleDrop = 0; }
     if (this.weaponKind === 'mitts') this._poseMitts(P, dt, s);   // Sponge Mitts: punches, leap charge, leap, wall cling
+
+    if (this.leapW > 0.002) this._poseShark(P, this.leapW);
 
     // ---------------- head look + face
     this._poseLook(dt, s);
@@ -2326,6 +2342,22 @@ export class Character {
     poseLerp(P, P, X, air);
   }
 
+  // Shark leap: the whole body lies along its path, nose first (up on the way up, down on the way into the floor), free
+  // arm ahead, legs together and beating like a tail; the fin stands on the back.
+  _poseShark(P, w) {
+    const X = this.PX; X.set(P);
+    const path = Math.atan2(this.vyS, Math.max(this.hs, 2)), beat = Math.sin(this.t * 15);
+    X[MODELR] = 1.45 - clamp(path, -1.15, 0.95); X[MODELR + 2] = clamp(-this.yawRate * 0.12, -0.5, 0.5); X[MODEL + 1] -= 0.12;
+    setE(X, FOOTL, 0.045, 0.1, -0.05 - 0.05 * beat); setE(X, FOOTLR, 1.25, 0.05, 0);
+    setE(X, FOOTR, -0.045, 0.1, -0.05 - 0.05 * beat); setE(X, FOOTRR, 1.25, -0.05, 0);
+    X[WPL] = 0; X[WPR] = 0; X[KNEEL] = 0; X[KNEER] = 0;
+    X[HIPS] = -0.08 + 0.1 * beat; X[HIPS + 1] = 0; X[HIPS + 2] = 0; X[SPINE] = -0.06 - 0.05 * beat; X[SPINE + 1] = 0; X[SPINE + 2] = 0; X[CHEST] = -0.1; X[CHEST + 1] = 0; X[CHEST + 2] = 0;
+    X[NECK] = -0.45; X[STAB] = 0; X[HEAD] = -0.5; X[HEAD + 1] = 0; X[HEAD + 2] = 0;
+    X[IKL] = 0; X[UARML] = -2.75; X[UARML + 1] = 0; X[UARML + 2] = 0.12; X[FARML] = -0.12; X[HANDPL] = 0.2;
+    setE(X, ANC, -0.17, 0.98, 0.16); setE(X, ANCR, -1.25, 0, 0); X[AFOLT] = 1; X[AFOLR] = 1;
+    poseLerp(P, P, X, w);
+  }
+
   // Weapon anchor (rest-torso kid space) blended over carry / aim / roll + follow weights, stance yaw, recoil, charge.
   // Kinds are data (HOLD): dual wield mirrors the anchor into the left fist; lock / spin / slosh are generic layers.
   _poseWeapon(dt, s) {
@@ -2349,6 +2381,13 @@ export class Character {
       else { P[ANC + 1] += 0.025 * rk; P[ANC + 2] += 0.04 * rk; P[ANCR] -= 0.18 * rk; }
     }
     if (rk > 0.001 && !H.twoCarry) { P[ANC + 2] -= 0.035 * rk * (1 - wAim); P[ANC + 1] += 0.035 * rk * (1 - wAim); }   // sprinting: the gun rides close
+    // the gun hand keeps time with the stride, opposite the free arm; a gun held in both hands swings across the body
+    const gs = (this.gait || GAIT).gunSwing || 0, sw = gw * (1 - wAim) * gs;
+    if (sw > 0.001) {
+      const q = Math.cos(TAU * (frac(this.phase) - 0.06));
+      if (H.twoCarry) { P[ANC] += q * sw * 0.3; P[ANCR + 1] -= q * sw * 2.8; P[ANCR + 2] -= q * sw * 0.8; P[ANC + 1] += Math.abs(q) * sw * 0.15; }   // (its weight holds it back against the shoulders)
+      else if (!dual) { P[ANC + 2] += q * sw * (q > 0 ? 0.5 : 1); P[ANC + 1] += q * sw * 0.45; P[ANCR] -= q * sw * 3; }
+    }
     // walking and not shooting: the gun hangs low beside the hip, muzzle down
     const gp = this.gait || GAIT, low = gw * (1 - this.runW) * (1 - wAim) * one;
     if (low > 0.001) { P[ANC + 1] -= (gp.lowGun || 0) * low; P[ANCR] += (gp.gunDown || 0) * low; }
@@ -4107,7 +4146,8 @@ export class Character {
   }
 
   _updateTank(dt) {
-    const sp = this.sp, T = this.tank;
+    const sp = this.sp, T = this.tank, lw = this.leapW;
+    if ((this.backFin.visible = lw > 0.05)) { this.backFin.position.set(0, 0.84, -0.2); this.backFin.scale.setScalar(1.35 * lw); }
     // slosh driven by body acceleration (kid space), lagging and ringing like a liquid
     const tx = spr(sp, S_TANKX, clamp(this.kax * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
     const tz = spr(sp, S_TANKZ, clamp(-this.kaz * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
@@ -4129,7 +4169,8 @@ export class Character {
       if (!on) continue;
       const rk = Math.min(1, this.gv / 6), fl = Math.sin(this.t * 41 + i * 2.1) * 0.06 + Math.sin(this.t * 23 + i) * 0.04;
       // vapour: the plume swirls round its own axis, breathes and stretches with speed
-      const L = (0.6 + 0.2 * rk) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
+      const up = this.jetAir = damp(this.jetAir || 0, this.grounded ? 0 : 1, 5, dt);   // in the air they carry all your weight: longer and wider
+      const L = (0.6 + 0.2 * rk + 0.75 * up) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw + 0.35 * up) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
       j.scale.set(w + fl, L, w - fl); j.rotation.y = this.t * 2.4 + i * 1.9;
     }
     if (this._jetMat) this._jetMat.opacity = Math.min(1, jw * 1.2);

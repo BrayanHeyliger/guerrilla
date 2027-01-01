@@ -55,9 +55,6 @@
 .wr-price--lv { background: #fff; color: #0b2a55; }
 .is-touchui .iw-ltile .iw-ltile__name ~ .wr-price { top: 2px; font-size: 8.5px !important; line-height: 11px; padding: 0 4px; letter-spacing: 0; }
 .is-touchui .iw-ltile .iw-ltile__name ~ .wr-price .wr-coin { width: 7px; height: 7px; margin-right: 2px; }
-html:not(.is-touchui) .iw-locker .wr-buy { bottom: 68px; }
-html:not(.is-touchui) .iw-locker:has(.wr-buy.is-on) .iw-lspin { visibility: hidden; }
-html.is-touchui .iw-locker .wr-buy { bottom: max(8px, env(safe-area-inset-bottom)); }   /* under the surfer, not over the legs */
 .iw-ltile.is-locked, .iw-wcard.is-locked { opacity: .72; }
 .iw-wcard .wr-price { bottom: 4px; }
 

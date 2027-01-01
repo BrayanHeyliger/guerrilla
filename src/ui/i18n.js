@@ -255,6 +255,12 @@ SKIN TONE|Piel
 NAME|Nombre
 WEARING|Llevas
 SHUFFLE|Al azar
+Your surfer|Tu surfista
+Nothing|Nada
+More|Más
+The one you have now.|El que tienes ahora.
+You are wearing it.|Lo llevas puesto.
+This is how it looks on you.|Así te queda puesto.
 Shuffle|Al azar
 Wear|Poner
 Tabs|Pestañas
@@ -375,7 +381,7 @@ Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes clo
 Show FPS counter|Mostrar FPS
 Displays frames per second in the corner during matches.|Muestra los cuadros por segundo en una esquina.
 Frame rate limit|Límite de cuadros
-Max|Máx.
+Max.|Máx.
 Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.|Máx. sigue tu pantalla. Con 60 va más estable y gasta menos batería.
 Fullscreen|Pantalla completa
 Fill the whole display. Also ⌃⌘F or F11.|Ocupa toda la pantalla.
@@ -439,7 +445,7 @@ Soak the ground in your team’s color. When time runs out, the team with the mo
 Dive to refill|Bucea para recargar
 Hold SURF on your own water: you become a drop, move fast, hide and refill your tank.|Mantén SURF en tu agua: te haces gota, vas rápido, te escondes y recargas.
 Surf over the rest|Surfea lo demás
-Hold SURF anywhere else to ride your board — and shoot from it. It lasts 4 seconds, then recharges.|Mantén SURF en otro suelo para ir en la tabla y disparar. Dura 4 segundos y se recarga.
+Hold SURF anywhere else and your propulsor carries you, over gaps too. Jump and hold SURF to dive into the floor as a shark. 4 seconds, then it recharges.|Mantén SURF en otro suelo y el propulsor te lleva, también sobre los huecos. Salta y mantén SURF para meterte en el piso como tiburón. Dura 4 segundos y se recarga.
 Climb soaked walls|Sube paredes mojadas
 Soak a wall, then glide straight up it as a drop to reach high ground.|Moja una pared y súbela en forma de gota.
 Take the zone|Toma la zona
@@ -1051,11 +1057,12 @@ const PATTERNS = [
   [/^(\d+) LOOKS$/i, '$1 estilos'],
   [/^NEED (.*) MORE$/i, 'Faltan $1'],
   [/^Swipe to see all (\d+) weapons ›$/i, 'Desliza para ver las $1 armas ›'],
-  [/^([\d.,]+) MORE$/i, '$1 más'],
+  [/^([\d.,]+) MORE$/i, '$1'],
   [/^BUY$/i, 'Comprar'],
   [/^BUY (.+)$/i, 'Comprar $1'],
   [/^LV\.? (\d+)$/i, 'Niv. $1'],
   [/^LEVEL (\d+)$/i, 'Nivel $1'],
+  [/^Opens at level (\d+)$/i, 'Se abre en el nivel $1'],
   [/^Reach level (\d+) to unlock$/i, 'Llega al nivel $1 para desbloquearlo'],
   [/^(\d+) 4 V 4$/i, '$1 4 contra 4'],
   [/^(.*?)\s*Uses (\d+)% of your water\.$/i, (m, a, n) => `${es(a) ?? a} Gasta ${n}% del agua.`.trim()],

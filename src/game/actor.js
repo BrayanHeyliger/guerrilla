@@ -89,6 +89,8 @@ export class Actor {
     this.submerged = false;
     this.surfing = false; this.surfE = 1;               // surf charge: dry squid = surfing, a few seconds then it recharges
     this.surfLock = false;
+    this.dive = false; this.carving = false;            // the swim button is a dive (shark) until you let go · cutting into dry ground
+    this.gap = 0; this._ownT = 0; this.flowT = 0; this.subT = 99; this.takeoffY = 0; this._carveX = NaN;
     this.trapT = 0; this.slipT = 0;       // held by a clam · sliding on soap (traps.js)
     this.climbing = false;
     this.grounded = false;
@@ -174,7 +176,7 @@ export class Actor {
 
   // Drop in from above the spawn pad (respawn), landing with a splash.
   respawn() {
-    this.surfing = false; this.surfE = 1; this.surfLock = false;
+    this.surfing = false; this.surfE = 1; this.surfLock = false; this.dive = false; this.carving = false;
     const pad = G.level.spawnPads[this.team];
     const a = (this.slot / 4) * Math.PI * 2 + 0.6;
     const p = _v.set(pad.x + Math.cos(a) * 1.1, pad.y + 4.5, pad.z + Math.sin(a) * 1.1);
@@ -271,6 +273,7 @@ export class Actor {
     const jumpPressed = intent.jump && !prev.jump;
     const subReleased = !intent.sub && prev.sub;
     const specialPressed = intent.special && !prev.special;
+    const squidPressed = intent.squid && !prev.squid;
     if (intent.squid && !prev.squid) this._squidPressT = G.time;
     if (firePressed) this._firePressT = G.time;
     prev.fire = intent.fire; prev.jump = intent.jump; prev.sub = intent.sub; prev.special = intent.special; prev.squid = intent.squid;
@@ -296,33 +299,63 @@ export class Actor {
     // ---- form: squid while the swim button is held. Swim + fire both held → the most recent press wins, so diving
     // mid-spray and popping out of the ink to shoot both work instantly (the pop-out shot is buffered, never lost).
     const fireWins = (intent.fire || this.fireBuffer > 0) && this._firePressT >= this._squidPressT;
-    // propulsor charge (the right-hand tank; dry ground only): it lights only on a FULL tank, burns ~4 s, then refills
-    // (~5 s from empty) before the next boost. Letting go early keeps what is left, but the next light needs it full again.
-    const sfOk = intent.squid && (this.surfing || !this.surfLock) && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
-    // start: on the ground, on anything but your own water (there you dive instead — unless you are shooting)
-    const sfStart = this.grounded && this.form === 'kid' && (this.groundTeam !== 1 || fireWins);
-    const surfing = sfOk && (this.surfing || sfStart) && !this._wetWallAhead();
+    // Three ways to go fast share the swim button and one charge (the right-hand tank), and hand over to each other
+    // without a stop: the propulsor (pressed on dry ground), the shark (pressed in the air, or over your own water) and,
+    // over a gap, the propulsor again, which holds you up until there is floor under you.
+    const hold = intent.squid, noSquid = !!(spx && spx.noSquid), busy = this.weaponRunner.busy();
+    if (this.grounded) this.takeoffY = this.pos.y;
+    const canJet = hold && !this.climbing && !noSquid && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
+    const fuel = this.surfE > 0 && (this.surfing || this.carving || !this.surfLock);
+    this.gap = canJet && !this.grounded ? this._overGap() : 0;
+    this._ownT = this.surfing && this.grounded && this.groundTeam === 1 ? this._ownT + dt : 0;
+    if (!hold || fireWins || noSquid) this.dive = false;
+    else if (this.grounded) { if (this.groundTeam === 1 && (!this.surfing || this._ownT > 0.18)) this.dive = true; }
+    else if (squidPressed && this.coyote <= 0) this.dive = true;
+    else if (jumpPressed && this.surfing && !this.gap && this.coyote <= 0) {   // jump again off the propulsor: nose down, into the floor
+      this.dive = true; this.jumpBuffer = 0; this.vel.y = Math.min(this.vel.y, -P.plungeVel);
+    }
+    const wet = hold && this._wetWallAhead();   // your own water on a wall: you climb it
+    let surfing = false, carving = false;
+    if (canJet && fuel && !wet) {
+      if (this.grounded) {
+        const own = this.groundTeam === 1;
+        if (this.dive && !busy && (own || this._soft())) carving = !own || this.carving;
+        else surfing = this.surfing || !own || fireWins;
+      } else surfing = this.gap > 0 || (this.surfing && !this.dive);
+    }
     if (surfing !== this.surfing) {
       this.surfing = surfing;
       if (this.isLocal || this._nearCamera()) G.audio?.play(surfing ? 'swim_splash' : 'squid_out', { pos: this.pos, volume: this.isLocal ? 0.7 : 0.4 });
-      if (surfing) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 12, speed: 3.4, size: 0.08 });
+      if (surfing) {
+        G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 12, speed: 3.4, size: 0.08 });
+        const mv = intent.move, mh = Math.hypot(mv.x, mv.z), sp = Math.hypot(this.vel.x, this.vel.z);   // it kicks in: you feel it light
+        if (mh > 0.3 && sp < P.surfSpeed) { const k = Math.min(P.surfKick, P.surfSpeed - sp) / mh; this.vel.x += mv.x * k; this.vel.z += mv.z * k; }
+        if (this.isLocal) rumble(this, 0.3, 0.45, 110);
+      }
     }
-    if (surfing) this.surfE = Math.max(0, this.surfE - dt / P.surfTime); else this.surfE = Math.min(1, this.surfE + dt / P.surfRecharge);
-    this.surfLock = this.surfing ? this.surfE <= 0 : this.surfE < 1;
-    // dive (the drop): own water, walls and the air — a drained board just drops you back to running
-    const wantSquid = intent.squid && !surfing && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid)
-      && (this.groundTeam === 1 || !this.grounded || this.climbing || this._wetWallAhead());
+    this.carving = carving;
+    const burn = surfing ? (this.gap ? P.jetBurn : 1) : carving && (this._cutT > 0 || this.groundTeam !== 1) ? 1 : 0;
+    this._cutT = Math.max(0, (this._cutT || 0) - dt);
+    if (burn) this.surfE = Math.max(0, this.surfE - burn * dt / P.surfTime); else this.surfE = Math.min(1, this.surfE + dt / P.surfRecharge);
+    if (this.surfE <= 0) this.surfLock = true; else if (this.surfE >= P.surfRelight) this.surfLock = false;
+    // dive (the shark): own water, walls, the air, and dry ground while the charge lasts — empty, you come up running
+    const wantSquid = hold && !surfing && !fireWins && !busy && !noSquid
+      && (this.groundTeam === 1 || carving || !this.grounded || this.climbing || wet);
     if (wantSquid !== (this.form === 'squid')) {
       this.form = wantSquid ? 'squid' : 'kid';
       if (!wantSquid) this.kidT = 0;
       if (this.isLocal || this._nearCamera()) G.audio?.play(wantSquid ? 'squid_in' : 'squid_out', { pos: this.pos, volume: this.isLocal ? 0.8 : 0.5 });
-      if (wantSquid && this.groundTeam === 1) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 8, speed: 2.5, size: 0.07 });
+      if (wantSquid && this.grounded) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 8, speed: 2.5, size: 0.07 });
     }
     const isSquid = this.form === 'squid';
 
     // ---- surface under feet (from last frame's ground probe; position hasn't moved since)
     this._surface();
-    this.submerged = isSquid && this.grounded && this.groundTeam === 1;
+    if (carving && isSquid) this._carve();
+    this.submerged = isSquid && this.grounded && (this.groundTeam === 1 || carving);
+    // speed you carry out of the water or off the propulsor fades slowly (the clock waits while you are in the air)
+    if (this.submerged || surfing) this.flowT = P.flowTime; else if (this.grounded) this.flowT = Math.max(0, this.flowT - dt);
+    this.subT = this.submerged ? 0 : this.subT + dt;
     // enemy ink: slows and hurts — unless a special makes you ink-proof (kraken, crab tank, force field)
     const onEnemy = this.grounded && this.groundTeam === 2 && !this.submerged && !(spx && spx.inkProof);
     this.onEnemy = onEnemy;
@@ -354,7 +387,7 @@ export class Actor {
     this.coyote = this.grounded ? P.coyoteTime : this.coyote - dt;
     let jumped = false;
     if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0) && !this.climbing) {
-      let jv = this.submerged ? P.swimJumpVel : P.jumpVel;
+      let jv = this.submerged || this.subT < 0.3 ? P.swimJumpVel : P.jumpVel;   // (let go of the dive and jump: still a leap out of the water)
       if (this.surfing) jv *= P.surfJumpVel;
       if (this.buffs?.jump > 0) jv *= 1.5;   // life ring
       if (onEnemy) jv *= 0.72;
@@ -449,6 +482,42 @@ export class Actor {
     else this.groundTeam = 0;
   }
 
+  // What is under you in the air: 0 floor at about the height you left, 1 a gap (the sea, or a hole with the far side
+  // ahead), 2 a drop onto a lower floor.
+  _overGap() {
+    const P = PLAYER, L = G.level, y0 = this.takeoffY, x = this.pos.x, z = this.pos.z;
+    const under = L.groundHeight(x, z, Math.max(this.pos.y, y0) + 0.4);
+    const sea = under === -Infinity || under < P.fallDeathY - 2;
+    if (!sea && (under > y0 - P.jetGap || this.pos.y - under < 0.9)) return 0;
+    if (sea) return 1;
+    const sp = Math.hypot(this.vel.x, this.vel.z);
+    if (sp > 1) for (let d = 1; d <= P.jetReach; d += 1.5) {
+      const h = L.groundHeight(x + this.vel.x / sp * d, z + this.vel.z / sp * d, y0 + 0.6);
+      if (h > y0 - 0.6) return 1;
+    }
+    return 2;
+  }
+
+  // Ground a shark can cut into: anything that takes water (not a grate, a rail or a dry-only surface).
+  _soft() {
+    const g = this.ground;
+    return g.hit && g.face >= 0 && !g.grate && !!G.level.faces[g.face]?.atlas;
+  }
+
+  // The shark on dry ground: open your own water just ahead of the nose, one patch per carveStep.
+  _carve() {
+    const P = PLAYER, hs = Math.hypot(this.vel.x, this.vel.z), first = !(Math.hypot(this.pos.x - this._carveX, this.pos.z - this._carveZ) < 4);
+    if (!first && Math.hypot(this.pos.x - this._carveX, this.pos.z - this._carveZ) < (hs > 1 ? P.carveStep : 0.3)) return;
+    if (!first && hs < 0.5 && this.groundTeam === 1) return;
+    const k = hs > 1 && !first ? 0.55 / hs : 0;
+    _v.set(this.pos.x + this.vel.x * k, this.pos.y + 0.12, this.pos.z + this.vel.z * k);
+    this._carveX = this.pos.x; this._carveZ = this.pos.z;
+    const got = G.paint.splat(_v, first ? P.plungeRadius : P.carveRadius, this.team, { seed: Math.random(), kind: 'trail' });
+    this.addTurf(got);
+    if (got > 0.12) this._cutT = 0.12;   // new water costs charge; gliding over your own is free
+    this._surface();
+  }
+
   // ------------------------------------------------------------------ horizontal movement model
   _horizontal(dt, isSquid, onEnemy) {
     const P = PLAYER;
@@ -464,7 +533,10 @@ export class Actor {
     if (!this.grounded) {
       let target, accel, decel;
       if (isSquid) { target = Math.max(P.squidDrySpeed, sp); accel = P.squidAirAccel; decel = P.squidAirDecel; }
-      else { target = Math.max(this.surfing ? P.surfSpeed : 0, this.specialActive?.speed ?? this.weaponRunner.moveSpeed(), P.airMinSpeed); accel = P.airAccel; decel = P.airDecel; }
+      else {
+        target = Math.max(this.surfing ? (this.gap && !this.weaponRunner.firingPose() ? P.jetSpeed : P.surfSpeed) : this.flowT > 0 ? Math.min(sp, P.swimSpeed) : 0, this.specialActive?.speed ?? this.weaponRunner.moveSpeed(), P.airMinSpeed);
+        accel = this.surfing && this.gap ? P.jetAccel : P.airAccel; decel = P.airDecel;
+      }
       const tvx = mh > 0.01 ? (mv.x / mh) * target * mag : 0, tvz = mh > 0.01 ? (mv.z / mh) * target * mag : 0;
       const dvx = tvx - vx, dvz = tvz - vz, dl = Math.hypot(dvx, dvz);
       const rate = (mh > 0.01 ? accel : decel) * dt;
@@ -474,7 +546,7 @@ export class Actor {
     // ---- grounded: speed + heading model
     let vt, A, aIn, inKnee, outKnee, D, dMin, dKnee, W;
     if (isSquid && this.submerged) {
-      vt = P.swimSpeed; A = P.swimAccel; aIn = P.swimAccelIn; inKnee = 3; outKnee = P.swimOutKnee; D = P.swimDecel; dMin = 0.5; dKnee = 4; W = P.swimTurn;
+      vt = this.carving && this.groundTeam !== 1 ? P.carveSpeed : P.swimSpeed; A = P.swimAccel; aIn = P.swimAccelIn; inKnee = 3; outKnee = P.swimOutKnee; D = P.swimDecel; dMin = 0.5; dKnee = 4; W = P.swimTurn;
     } else if (isSquid) {
       vt = P.squidDrySpeed; A = P.squidAccel; aIn = 0.6; inKnee = 1; outKnee = 0.3; D = P.squidDecel; dMin = 0.5; dKnee = 2; W = P.squidTurn;
     } else {
@@ -483,7 +555,7 @@ export class Actor {
       if (this.surfing) {
         vt = this.weaponRunner.firingPose() ? P.surfFireSpeed : P.surfSpeed; A = P.surfAccel; aIn = 0.7; inKnee = 2; outKnee = 0.4;
         D = 9; dMin = 0.4; dKnee = 5; W = P.surfTurn;   // long glide, wide carves
-      } else if (this.hardLand > 0) vt *= 1 - (1 - P.hardLandSlow) * this.hardLand;
+      } else if (this.hardLand > 0 && this.flowT <= 0) vt *= 1 - (1 - P.hardLandSlow) * this.hardLand;
     }
     const spx = this.specialActive;
     if (spx && spx.speed != null) { vt = spx.speed; if (spx.accel) { A = spx.accel; aIn = 1; D = Math.max(D, spx.accel); } }
@@ -527,6 +599,7 @@ export class Actor {
       ns = Math.min(vts, sp + a * dt);
     } else {
       // over speed (swim exit glide, entering enemy ink, starting to fire): shed it at the brake rate
+      if (this.flowT > 0 && !isSquid && !onEnemy && cosA > 0.5) D = P.flowDecel;   // out of a dive or a boost: run it off, never brake
       ns = Math.max(vts, sp - D * (dMin + (1 - dMin) * smoothstep(0, dKnee, sp - vts)) * dt);
     }
     this.vel.x = dx * ns; this.vel.z = dz * ns;
@@ -565,6 +638,14 @@ export class Actor {
       if (this.vel.y < 0) g *= P.fallGravityMul;
       if (Math.abs(this.vel.y) < P.apexBand) g *= P.apexGravityMul;
       this.vel.y = Math.max(-P.maxFall, this.vel.y - g * dt);
+      // the propulsor carries you: over a gap it brings you back to the height you left from and holds it
+      if (this.surfing && this.gap && this.vel.y < P.jetRise) {
+        if (this.gap === 2) this.vel.y += clamp(-P.jetFall - this.vel.y, 0, P.jetLift * dt);
+        else {
+          const want = clamp((this.takeoffY + 0.12 - this.pos.y) * 7, -P.jetSink, P.jetRise);
+          if (this.vel.y < want || want > 0) this.vel.y += clamp(want - this.vel.y, -P.gravity * dt, P.jetLift * dt);
+        }
+      }
     }
     const prevY = this.pos.y;
     this.pos.addScaledVector(this.vel, dt);
@@ -614,7 +695,7 @@ export class Actor {
     const wasGrounded = this.grounded;
     let grounded = false;
     if (stick) {
-      G.physics.groundProbe(this.pos.x, this.pos.y, this.pos.z, up, P.stepDown, P.footRadius, gh, isSquid);
+      G.physics.groundProbe(this.pos.x, this.pos.y, this.pos.z, up, P.stepDown, P.footRadius, gh, false);
       if (!isSquid) this._railFeet(gh, this.pos.y - P.stepDown, this.pos.y + up);
       if (gh.hit) {
         const dy = gh.y - this.pos.y;
@@ -627,7 +708,7 @@ export class Actor {
       // landing: probe from the highest point this frame passed through (never tunnels), with ledge assist
       const top = Math.max(prevY, this.pos.y);
       const assist = isSquid ? P.squidStepUp : P.ledgeAssist;
-      G.physics.groundProbe(this.pos.x, this.pos.y, this.pos.z, (top - this.pos.y) + assist, 0.02, P.footRadius, gh, isSquid);
+      G.physics.groundProbe(this.pos.x, this.pos.y, this.pos.z, (top - this.pos.y) + assist, 0.02, P.footRadius, gh, false);
       if (!isSquid) this._railFeet(gh, this.pos.y - 0.02, top + assist);
       if (gh.hit && gh.y >= this.pos.y - 0.02 && (this.vel.y <= 0 || gh.y - this.pos.y < 0.02)) {
         // touching down from above is continuous; only a ledge-assist pop (feet were already below the top last
@@ -753,7 +834,13 @@ export class Actor {
     if (mh < 0.2) return false;
     _fwd.set(mv.x / mh, 0, mv.z / mh); _v.copy(this.pos); _v.y += 0.3;
     const h = G.physics.raycast(_v, _fwd, PLAYER.radius + 0.35, this.wallHit);
-    return !!(h.hit && Math.abs(h.normal.y) < 0.5 && h.face >= 0 && G.paint.sample(h.face, h.u, h.v) - 1 === this.team);
+    return !!(h.hit && Math.abs(h.normal.y) < 0.5 && h.face >= 0 && G.paint.sample(h.face, h.u, h.v) - 1 === this.team) && this._wetAbove(_fwd);
+  }
+  // … and it goes on above you (or the wall ends there). Water splashed only on its foot isn't a climb: you would hang there.
+  _wetAbove(dir) {
+    _v.copy(this.pos); _v.y += 0.85;
+    const h = G.physics.raycast(_v, dir, PLAYER.radius + 0.45, this._ledgeHit);
+    return !(h.hit && Math.abs(h.normal.y) < 0.5) || (h.face >= 0 && G.paint.sample(h.face, h.u, h.v) - 1 === this.team);
   }
 
   _updateClimb(dt, isSquid) {
@@ -773,7 +860,7 @@ export class Actor {
     const inked = isWall && h.face >= 0 && G.paint.sample(h.face, h.u, h.v) - 1 === this.team;
     const into = isWall && mh > 0.01 ? -(mv.x * h.normal.x + mv.z * h.normal.z) / mh : 0;
     if (!this.climbing) {
-      if (!(inked && into > P.climbAttachDot)) return;
+      if (!(inked && into > P.climbAttachDot && this._wetAbove(dir))) return;
       this.wallN.copy(h.normal);
       this.climbV = Math.max(0, this.vel.y);
       this._setClimb(true);
@@ -1078,9 +1165,11 @@ export class Actor {
     a.rolling = this.weaponRunner.rolling;
     a.subAim = !!this.weaponRunner.aimingSub || !!(this.specialActive && this.specialActive.raise);      // bomb cocked / orb held up
     a.form = !isSquid ? 'kid' : this.climbing ? 'climb' : this.submerged ? 'swim' : 'squid';
-    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid riding the twin-tank propulsors (character.js)
+    const body = !!this.superJumpState || !!this.specialActive?.body;
+    a.leap = a.form === 'squid' && !this.grounded && !body;      // a shark in the air: nose first, fin up (character.js)
+    a.surf = this.remote ? ((a.form === 'squid' && this.grounded) || (a.form === 'kid' && !body && hs > (this.grounded ? 7.8 : 8.6) && this.vel.y > -5)) : ((this.surfing || (a.form === 'squid' && this.grounded)) && !body);               // dry "squid" is shown as the kid riding the twin-tank propulsors (character.js)
     a.surfE = this.surfE;
-    if (a.surf) a.form = 'kid';
+    if (a.surf || a.leap) a.form = 'kid';
     if (this.specialActive && (this.specialActive.body || this.specialActive.noSquid)) a.form = 'kid';
     a.specialId = this.specialActive ? this.specialActive.id : null;
     a.ink = this.ink / PLAYER.inkMax;
@@ -1125,6 +1214,11 @@ export class Actor {
         this._trailT = (this._trailT || 0) + dt;
         if (this._trailT > 0.09) { this._trailT = 0; _v.set(this.pos.x - this.vel.x / hs * 0.8, this.pos.y + 0.15, this.pos.z - this.vel.z / hs * 0.8); this.addTurf(G.paint.splat(_v, PLAYER.surfTrail, this.team, { seed: Math.random(), kind: 'trail' })); }
       }
+    }
+    // over a gap: the jets' water falls away under you
+    if (this.surfing && this.gap && G.fx && (this.isLocal || this._nearCamera())) {
+      this._jetT = (this._jetT || 0) + dt;
+      if (this._jetT > 0.07) { this._jetT = 0; _v.copy(this.pos); _v.y += 0.15; G.fx.burst(_v, _v2.set(0, -1, 0), this.color, { count: 3, speed: 5, size: 0.07, paint: false }); }
     }
     // swim wake
     if (a.form === 'swim' && hs > 2 && G.fx) {

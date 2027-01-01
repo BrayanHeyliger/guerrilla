@@ -385,8 +385,10 @@ const DRESS = {
     const cv = new THREE.CatmullRomCurve3(T); for (let i = 0; i < 6; i++) { const t = 0.12 + i * 0.15, g = K.lathe([[0, -0.03 * (1 - t * 0.5)], [0.013 * (1 - t * 0.5), 0.006], [0, 0.006]], X.q(7)); g.scale(0.5, 1, 1); const p = cv.getPoint(t); K.alongAxis(g, p.add(new V3(0, r(t) * 0.9, 0)), new V3(0, 1, -0.35)); X.put(g, '#ffb02e', MC.fur, { bone: 'hips' }); }
     stand(X, c.c, { mc: MC.fur, h: 0.018, t: 0.013 });
   },
-  16(X, c) {   // superhero: raised emblem, belt, gloves
-    const g = new THREE.Shape(); g.moveTo(0, -0.036); g.lineTo(0.034, 0.006); g.lineTo(0.024, 0.024); g.lineTo(-0.024, 0.024); g.lineTo(-0.034, 0.006); g.closePath(); badge(X, 0, 0.836, K.finalize(new THREE.ExtrudeGeometry(g, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.0016, bevelSize: 0.0016, bevelSegments: 1 })), c.c, MC.plastic, 0); badge(X, 0, 0.838, starGeo(0.0185, 0.0035), c.b, MC.plastic, 0.0065);
+  16(X, c) {   // superhero of the water: a round badge with a drop on it, belt, gloves
+    const drop = new THREE.Shape(); drop.moveTo(0, 0.021); drop.bezierCurveTo(0.004, 0.012, 0.0135, 0.003, 0.0135, -0.0055); drop.absarc(0, -0.0055, 0.0135, 0, -PI, true); drop.bezierCurveTo(-0.0135, 0.003, -0.004, 0.012, 0, 0.021);
+    const disc = new THREE.Shape(); disc.absarc(0, 0, 0.0285, 0, TAU, false); const solid = (s, depth) => K.finalize(new THREE.ExtrudeGeometry(s, { depth, curveSegments: X.q(10), bevelEnabled: true, bevelThickness: 0.0016, bevelSize: 0.0016, bevelSegments: 1 }));
+    badge(X, 0, 0.836, solid(disc, 0.004), c.c, MC.plastic, 0); badge(X, 0, 0.836, solid(drop, 0.003), c.b, MC.plastic, 0.0062);
     belt(X, c.c, { y: 0.71, h: 0.0115, t: 0.005, mc: MC.plastic, buckle: null }); X.box(0, 0.71, 0.021, 0.0155, 0.006, c.c, MC.metal, 0.003, 0, 0.6); for (const a of [0.7, -0.7, 1.3, -1.3]) X.box(a, 0.708, 0.0105, 0.0125, 0.006, c.c, MC.plastic, 0.004); stand(X, c.b, { mc: MC.satin, h: 0.014, t: 0.008 });
     for (const s of ['L', 'R']) { glove(X, s, c.b, c.c); }
   },

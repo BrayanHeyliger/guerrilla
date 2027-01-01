@@ -214,7 +214,7 @@ export class Traps {
         u.pearl.material.emissiveIntensity = 0.12 + close * (0.55 + 0.35 * Math.sin(T * 14));
         if (it.cd > 0) return;
         const a = this._touching(it.pos, 0.95);
-        if (!a) return;
+        if (!a || a.pos.y > it.pos.y + 0.5) return;   // it bites feet: jump (or fly) over it and it can't reach you
         it.cd = RESPAWN.clam;
         this._sound('splat_big', it.pos, 0.6, 0.7);
         if (!a.remote) { a.trapT = 2; a.pos.x = it.pos.x; a.pos.z = it.pos.z; a.vel.set(0, 0, 0); if (a === G.local) G.hud?.jumpNote('The clam got you!'); }

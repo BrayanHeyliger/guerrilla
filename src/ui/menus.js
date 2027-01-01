@@ -4,8 +4,6 @@
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
 // Additive extras (optional for the engine): menus.setAccent(a, b), menus.setInputMode('kbm'|'pad'),
 // nav('tab_prev'|'tab_next') for LB/RB tab switching, menus.timeScale (debug slow-motion for JS-driven motion).
-import { castPresets } from '../game/cast.js';
-import { cardLook, pickLook } from './tile-look.js';
 import {
   h, clamp, Spring, colorVars, toHex, splatSVG, fmtInt, fmtTime, pct, safeCall, restartAnim,
   prefersReducedMotion, easeOutCubic, easeInOutCubic, esc, blobPath,
@@ -23,18 +21,19 @@ import * as LOOK from '../game/character-style.js';
 import { G } from '../core/ctx.js';
 import {
   computeAwards, medalMarkup, awardBadge, awardIcon, rankEmblem, rankTier, RANK_TIERS, inkBurst, InkWipe, createPreview,
-  sweepEdge, sweepClip, splatClip, splatCover, skinSwatch, irisSwatch, outfitIcon, tagArt, inkBand, dripsSVG, computeBossAwards,
+  sweepEdge, sweepClip, splatClip, splatCover, tagArt, inkBand, dripsSVG, computeBossAwards,
 } from './menu-art.js';
 import { bossSilhouette, bossEmblem, BOSS_GLYPH, BOSS_NAME, BOSS_EPITHET } from './boss-art.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
 import { installHome } from './home.js';
+import { installLocker } from './locker-screen.js';
+import { installWeapons } from './weapons-screen.js';
 import { installMissions } from './missions-screen.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
-import { GARMENTS } from './garment.js';
-import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS, wearable, priceOf, levelNeeded } from '../game/shop.js';
+import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS, priceOf } from '../game/shop.js';
 import { installLoading } from './loading.js';
 import { installResults } from './results.js';
 import { installPlay } from './play.js';
@@ -173,15 +172,6 @@ const BOSS_DURATIONS = [180, 240, 300];
 const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Area']];
 const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Duo', slosher: 'Bucket', splatling: 'Hydrant', bucket: 'Bucket', spinner: 'Spinner', twins: 'Pistols', brush: 'Brush' };
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
-const LOCKER_TABS = [
-  { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
-  // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
-  { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
-  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
-  { id: 'helm', label: 'HELMETS', icon: 'hanger', sections: ['helm'] },
-  { id: 'gorro', label: 'HATS', icon: 'hanger', sections: ['gorro'] },
-  { id: 'mask', label: 'MASKS', icon: 'hanger', sections: ['mask'] },
-];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
   online: 'Private rooms for up to 8 friends — create one or join with a room code',
@@ -218,7 +208,7 @@ const SETTINGS_TABS = [
     { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright water and specials.' },
     { key: 'weather', label: 'Weather', type: 'seg', options: [['random', 'Mix'], ['clear', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain']], help: 'Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes cloudy or rainy. Looks only, the game plays the same.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
-    { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
+    { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max.'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
     // desktop app only (the Electron preload provides window.wrNative)
     ...(typeof window !== 'undefined' && window.wrNative ? [{ key: 'fullscreen', label: 'Fullscreen', type: 'toggle', help: 'Fill the whole display. Also ⌃⌘F or F11.' }] : []),
   ] },
@@ -277,15 +267,6 @@ const PZ_ICON = {
 };
 
 // one short line per sub and special, so the two buttons in Armas say what they do
-// a clothes card is a close-up of the piece on the real 3D surfer: [x, y, width, height] of the body picture
-const GARMENT_CROP = { top: [0.32, 0.33, 0.36, 0.3], pants: [0.32, 0.5, 0.36, 0.26], shoe: [0.29, 0.77, 0.42, 0.22] };
-const cropGarment = (cv, key) => {
-  const [x, y, w, ht] = GARMENT_CROP[key];
-  const out = document.createElement('canvas');
-  out.width = Math.round(cv.width * w); out.height = Math.round(cv.height * ht);
-  out.getContext('2d').drawImage(cv, x * cv.width, y * cv.height, out.width, out.height, 0, 0, out.width, out.height);
-  return out;
-};
 const KIT_LINES = {
   bomb: 'Bounces, then bursts.', sticky: 'Sticks, then blows up.', burst: 'Pops on impact.', seeker: 'Chases the nearest rival.',
   scan: 'Marks rivals for your team.', curtain: 'A wall that stops shots.', sprinkler: 'Sprays all around.', mine: 'A hidden trap.',
@@ -1083,568 +1064,6 @@ export class Menus {
     return nameRow;
   }
 
-  _scr_locker() {
-    const slots = this._lockerSlots();
-    const presets = [...castPresets(), ...(Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : [])].filter((p) => p && p.style);
-    const resolve = (st) => { try { return LOOK.resolveStyle({ ...st }, 0); } catch (e) { return { ...st }; } };
-    const same = (a, b) => { for (const k in a) if (a[k] !== b[k]) return false; for (const k in b) if (a[k] !== b[k]) return false; return true; };
-    let style = this._style();
-    const tabs = LOCKER_TABS.map((t) => ({ ...t, sections: t.sections.filter((k) => (k === '_presets' ? presets.length : slots[k] && slots[k].count > 0)) })).filter((t) => t.sections.length);
-    let tabIdx = clamp(this._lockerTab || 0, 0, tabs.length - 1);
-    const sc = G.game && G.game.showcase;
-    const teamColor = () => (G.teamColors && G.teamColors[0]) || this._accent()[0];
-    const reduced = prefersReducedMotion();
-
-    const nameRow = this._nameRow();
-
-    // ---- tabs
-    const tabsEl = h('div', { class: 'iw-tabs iw-ltabs' });
-    const pill = h('span', { class: 'iw-tabs__hl' });
-    const tabBtns = tabs.map((t, i) => {
-      const b = h('button', { class: 'iw-tab' }, h('i', { html: GLYPHS[t.icon] || GLYPHS.star }), h('span', null, t.label));
-      this._bind(b, { id: 'ltab-' + t.id, type: 'tab', accept: () => selectTab(i, true), adjust: (d) => { if (selectTab(i + d, true)) this._setFocus(tabBtns[tabIdx]); } });
-      return b;
-    });
-    tabsEl.append(h('span', { class: 'iw-tabs__hint' }, this._hint('Q', 'LB')), pill, ...tabBtns, h('span', { class: 'iw-tabs__hint' }, this._hint('E', 'RB')));
-
-    // ---- grid + info
-    const gridWrap = h('div', { class: 'iw-lgrids' });
-    const infoSub = h('small'), infoName = h('b'), infoText = h('span', { class: 'iw-linfo__text' });
-    const infoEq = h('em', { class: 'iw-linfo__eq' }, h('i', { html: GLYPHS.check }), 'WEARING');
-    const info = h('div', { class: 'iw-linfo' }, h('div', { class: 'iw-linfo__head' }, h('div', { class: 'iw-linfo__names' }, infoSub, infoName), infoEq), infoText);
-    const panel = this._panel('iw-lpanel iw-in', gridWrap, info);
-
-    // ---- footer: shuffle + done
-    const shuffle = this._btn({ id: 'shuffle', label: 'SHUFFLE', icon: GLYPHS.dice, cls: 'iw-btn--ghost iw-lbtn iw-lbtn--dice', sound: null, accept: () => randomise() });
-    shuffle.appendChild(h('span', { class: 'iw-lbtn__key' }, this._hint('R', null)));
-    const done = this._btn({ id: 'done', label: 'DONE', icon: GLYPHS.check, cls: 'iw-btn--primary iw-lbtn', sound: 'ui_confirm', accept: () => this._back() });
-    const saved = h('span', { class: 'iw-lsaved' }, h('i', { html: GLYPHS.check }), h('span', null, 'Saves automatically'));
-    const foot = h('div', { class: 'iw-lfoot iw-in iw-in--up' }, shuffle, saved, done);
-    const body = h('div', { class: 'iw-locker__body' }, tabsEl, panel, foot);
-
-    // ---- right side: the kid's name tag (editable) above the pedestal, drag hint below, the current look as chips
-    const spinHint = h('div', { class: 'iw-lspin iw-in iw-in--up' }, h('i', { html: GLYPHS.rotate }),
-      h('span', { class: 'iw-kbm' }, 'DRAG TO SPIN'), h('span', { class: 'iw-padg', html: padGlyph('RS') + '<b>SPIN</b>' }));
-    const sheet = h('div', { class: 'iw-lsheet' });
-    const tag = h('div', { class: 'iw-ltag iw-in iw-in--down' }, h('span', { class: 'iw-ltag__blob', html: splatSVG({ seed: 44, cls: 'iw-fa', r: 60, arms: 9, drops: 3 }) }), nameRow, sheet);
-
-    const el = h('div', { class: 'iw-screen iw-locker' },
-      h('div', { class: 'iw-scrim-left' }),
-      this._header('LOCKER', { sub: 'Choose your surfer' }),
-      body, tag, spinHint,
-      this._prompts([['Enter', 'A', 'Wear'], [['Q', 'E'], null, 'Tabs'], ['R', null, 'Shuffle'], ['Esc', 'B', 'Done']]));
-    el.querySelector('.iw-prompts').children[1].querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
-
-    // ---- tiles
-    let tiles = [];
-    let gen = 0;
-    const handles = [];
-    // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0,
-      // a bare-headed surfer keeps no hood; picking a hooded one gives that surfer's own hood back
-      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0, gorro: style.gorro | 0, mask: style.mask | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, top: 0, pants: 0, shoe: 0, hood: presets[t._i].style.hood || 0, helm: 0, gorro: 0, mask: 0 }) : cardLook(t._sec.key, t._i, style));
-    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
-    const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
-    const fallbackArt = (sec, i) => {
-      if (sec.art === 'hairc') return skinSwatch(LOOK.HAIR_COLORS[i]);
-      if (sec.art === 'skin') return skinSwatch(LOOK.SKIN_TONES[i]);
-      if (sec.art === 'iris') return irisSwatch(LOOK.IRIS[i]);
-      if (sec.art === 'garment') return GARMENTS[sec.key](i);
-      if (sec.key === 'outfit') return outfitIcon(LOOK.OUTFITS[i]);
-      return `<span class="iw-ltile__squid">${SQUID}</span>`;
-    };
-    const makeTile = (sec, i, n) => {
-      const t = h('button', { class: `iw-ltile iw-ltile--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : sec.art === 'hairc' ? 'skin' : sec.art} iw-rowin`, style: { '--i': n, '--tilt': `${[-1.4, 1, -0.6, 1.3, -1, 0.7][n % 6]}deg` } },
-        h('span', { class: 'iw-ltile__blob', html: splatSVG({ seed: 90 + n * 7, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-ltile__art', html: fallbackArt(sec, i) }),
-        sec.art === 'portrait' || sec.art === 'garment' || sec.key === '_presets' ? h('span', { class: 'iw-ltile__name' }, optName(sec, i)) : null,
-        h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
-      t._sec = sec; t._i = i;
-      t.dataset.cur = 'own';
-      if (sec.art === 'garment') t.classList.add('wr-garment');
-      if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
-      if (sec.key === '_presets') {
-        const toon = presets[i].style.toon;
-        if (!this._owns('surfer', toon)) {
-          const lv = levelNeeded(G.game?.profile, toon);
-          t.classList.add('is-locked');
-          t.appendChild(lv ? h('span', { class: 'wr-price wr-price--lv' }, `LEVEL ${lv}`) : this._priceTag(priceOf('surfer', toon)));
-        }
-      }
-      this._fx(t, { tilt: 12 });
-      this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
-      return t;
-    };
-    // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' || sec.key === 'gorro' || sec.key === 'mask' || sec.art === 'garment' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
-    const buildTab = (dirSign) => {
-      if (tiles.length) untry();
-      for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-      gridWrap.innerHTML = '';
-      tiles = [];
-      const tab = tabs[tabIdx];
-      for (const k of tab.sections) {
-        const sec = k === '_presets' ? { key: '_presets', title: 'CHOOSE YOUR SURFER', count: presets.length, art: 'portrait', kind: 'bust', cause: 'preset' } : slots[k];
-        const grid = h('div', { class: `iw-lgrid iw-lgrid--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : 'swatch'}`, style: { '--cols': cols(sec) } });
-        for (let i = 0; i < sec.count; i++) { const t = makeTile(sec, i, tiles.length); tiles.push(t); grid.appendChild(t); }
-        gridWrap.appendChild(h('section', { class: 'iw-lsec', style: { '--dir': dirSign } },
-          h('div', { class: 'iw-lsec__title' }, h('span', null, sec.title), h('small', null, `${sec.count} ${sec.key === '_presets' ? 'LOOKS' : 'OPTIONS'}`)), grid));
-      }
-      refresh();
-      requestPortraits();
-    };
-    const refresh = () => {
-      for (const t of tiles) t.classList.toggle('is-on', isOn(t));
-      if (this._focus && this._focus._sec) showInfo(this._focus);
-      renderSheet();
-    };
-    // live 3D portraits: every tile shows *your* kid wearing that option (presets show the preset look)
-    const requestPortraits = (retry = 0) => {
-      if (!sc || !sc.portrait) return;
-      const g = ++gen;
-      for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-      const col = teamColor();
-      for (const t of tiles) {
-        const sec = t._sec;
-        if (sec.art !== 'portrait' && sec.art !== 'garment') continue;
-        const cloth = sec.art === 'garment';
-        // clothes: your surfer without hood, helmet or costume, so nothing hides or cuts the piece
-        const look = cloth ? { ...tileStyle(t), char: undefined, toon: 99, hood: 0, helm: 0, gorro: 0, mask: 0, suit: 0 } : tileStyle(t);
-        const hd = safeCall(() => sc.portrait({ style: look, color: col, kind: sec.kind, size: cloth ? 512 : sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
-          if (!cv || g !== gen || !t.isConnected) return;
-          if (cloth) cv = cropGarment(cv, sec.key);
-          const art = t.querySelector('.iw-ltile__art');
-          const wrap = h('span', { class: 'iw-ltile__pic' + (t.classList.contains('has-pic') ? ' is-swap' : '') });
-          wrap.appendChild(cv);
-          const old = art.querySelector('.iw-ltile__pic');
-          art.appendChild(wrap);
-          t.classList.add('has-pic');
-          if (old) setTimeout(() => old.remove(), 260);
-        }));
-        handles.push(hd);
-      }
-      // a card still showing the droplet after a few seconds asks again (twice at most)
-      if (retry < 2) setTimeout(() => {
-        if (g !== gen || !tiles.some((t) => t.isConnected && (t._sec.art === 'portrait' || t._sec.art === 'garment') && !t.classList.contains('has-pic'))) return;
-        requestPortraits(retry + 1);
-      }, 6000);
-    };
-    const showInfo = (t) => {
-      const sec = t._sec, i = t._i;
-      infoSub.textContent = sec.key === '_presets' ? 'SURFER' : sec.title;
-      infoName.textContent = optName(sec, i);
-      infoText.textContent = sec.key === '_presets' ? (presets[i].blurb || '') : `${i + 1} of ${sec.count}`;
-      info.classList.toggle('is-on', isOn(t));
-      restartAnim(info, 'is-swap');
-    };
-    // the current look as a sticker sheet (one chip per slot)
-    const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'HELMET'], ['gorro', 'HAT'], ['mask', 'MASK'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
-      sheet.innerHTML = '';
-      for (const [k, label] of rows) {
-        const sec = slots[k], i = style[k] | 0;
-        const dot = sec.art === 'hairc' ? `<i class="iw-lsheet__dot" style="background:${LOOK.HAIR_COLORS[i]}"></i>` : sec.art === 'skin' ? `<i class="iw-lsheet__dot" style="background:${LOOK.SKIN_TONES[i]}"></i>`
-          : sec.art === 'iris' ? `<i class="iw-lsheet__dot" style="background:linear-gradient(${LOOK.IRIS[i][0]},${LOOK.IRIS[i][1]})"></i>`
-            : k === 'outfit' ? `<i class="iw-lsheet__dot" style="background:linear-gradient(135deg,${LOOK.OUTFITS[i].shirt} 50%,${LOOK.OUTFITS[i].shorts} 50%)"></i>` : '';
-        sheet.appendChild(h('div', { class: 'iw-lsheet__row', html: `<small>${label}</small>${dot}<b>${esc(optName(sec, i))}</b>` }));
-      }
-    };
-
-    // ---- actions
-    const wallet = this._coinsPill();
-    const bar = this._buyBar(wallet);
-    el.append(wallet, bar.el);
-    // back to what is really worn (after trying something on)
-    let peek = false;   // trying on a surfer that is still locked by level (no BUY bar to remember it)
-    const untry = () => { if (!bar.item && !peek) return; peek = false; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
-    const apply = (next, cause, fromEl) => {
-      bar.hide(); peek = false;
-      next = resolve(next);
-      if (same(next, style)) { this._sfx('ui_click'); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause)); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
-      style = next;
-      this._saveStyle(style);
-      if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause));
-      this._sfx('ui_confirm'); this._sfx('splat_small', 0.06);
-      if (fromEl) { restartAnim(fromEl, 'is-pick'); this._burstAt(fromEl, { count: 10, dist: 6, size: 0.9 }); }
-      restartAnim(saved, 'is-on');
-      refresh();
-      requestPortraits();
-      return true;
-    };
-    const wear = (t) => {
-      if (t._sec.key === '_presets') {
-        const look = dressed(presets[t._i].style), toon = presets[t._i].style.toon;
-        if (this._owns('surfer', toon)) { apply(look, 'preset', t); return; }
-        // locked: show it on the big surfer; coins are spent only with the BUY button
-        this._sfx('ui_click'); restartAnim(t, 'is-pick');
-        if (sc && sc.setStyle) safeCall(() => sc.setStyle(resolve(look), 'preset'));
-        const lv = levelNeeded(G.game?.profile, toon);
-        if (lv) { bar.hide(); peek = true; this.toast(`Reach level ${lv} to unlock`); return; }
-        bar.show('surfer', toon, presets[t._i].name, () => { apply(look, 'preset', t); t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove(); });
-      }
-      else if (!this._owns(t._sec.key, t._i)) {
-        // try it on the big surfer; the BUY bar does the spending
-        const { key, cause } = t._sec, i = t._i;
-        this._sfx('ui_click'); restartAnim(t, 'is-pick');
-        if (sc && sc.setStyle) safeCall(() => sc.setStyle(pickLook(key, i, style), cause));
-        bar.show(key, i, optName(t._sec, i), () => {
-          apply(pickLook(key, i, style), cause, t);
-          t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove();
-        });
-      }
-      else apply(pickLook(t._sec.key, t._i, style), t._sec.cause, t);
-    };
-    const randomise = () => {
-      const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
-      this._sfx('ui_toggle');
-      restartAnim(shuffle, 'is-roll');
-      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // water-gun colours are not part of the Locker: keep them
-      if (style.guns) roll.guns = style.guns;
-      // shuffle only ever puts on what you own
-      const mine = (st) => wearable(G.game?.profile, st);
-      if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
-      if (!reduced) this._burstAt(shuffle.querySelector('.iw-btn__icon'), { count: 12, dist: 7, size: 1 });
-    };
-
-    // ---- tab switching (keeps the equipped tile under the cursor when switching from the grid)
-    const movePill = (instant) => {
-      const b = tabBtns[tabIdx];
-      if (!b || !b.offsetWidth) return;
-      if (instant) pill.classList.add('is-instant');
-      pill.style.transform = `translateX(${b.offsetLeft}px)`;
-      pill.style.width = `${b.offsetWidth}px`;
-      if (instant) { void pill.offsetWidth; pill.classList.remove('is-instant'); } // eslint-disable-line no-void
-    };
-    const selectTab = (i, sound) => {
-      if (i < 0 || i >= tabs.length) { if (sound) this._sfx('ui_error', 0.15); return false; }
-      if (i === tabIdx && tiles.length) return false;
-      const dirSign = i >= tabIdx ? 1 : -1;
-      tabIdx = i; this._lockerTab = i;
-      tabBtns.forEach((b, k) => b.classList.toggle('is-sel', k === i));
-      restartAnim(pill, 'is-move');
-      movePill(false);
-      if (sound) this._sfx('ui_toggle');
-      buildTab(dirSign);
-      return true;
-    };
-    tabBtns.forEach((b, k) => b.classList.toggle('is-sel', k === tabIdx));
-    buildTab(1);
-    const equippedTile = () => tiles.find((t) => t.classList.contains('is-on')) || tiles[0];
-
-    return {
-      el,
-      initial: () => equippedTile(),
-      afterMount: () => {
-        movePill(true);
-        if (sc && sc.showLocker) safeCall(() => sc.showLocker(style, teamColor(), this._loadout().weapon));
-      },
-      onFocus: (f) => { if (f._sec) showInfo(f); },
-      onNav: (dir) => {
-        if (dir === 'tab_prev' || dir === 'tab_next') {
-          const onTab = this._focus && this._focus.dataset.nav === 'tab';
-          if (selectTab(tabIdx + (dir === 'tab_next' ? 1 : -1), true)) this._setFocus(onTab ? tabBtns[tabIdx] : equippedTile(), { snap: false });
-          else restartAnim(tabsEl, dir === 'tab_next' ? 'is-edge-r' : 'is-edge-l');
-          return true;
-        }
-        if (dir === 'alt') { randomise(); return true; }
-        return false;
-      },
-      destroy: () => {
-        untry();
-        gen++;
-        for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-        const inp = nameRow._input;
-        if (document.activeElement === inp) inp.blur();
-        // the loadout / online hub keep the kid on the pedestal (camera glides over); the lobby takes the stage back
-        // itself; anything else sends it back into the ink
-        if (sc && !['loadout', 'online', 'lobby'].includes(this.current)) safeCall(() => sc.hide());
-      },
-    };
-  }
-
-
-  // ================================================================ SCREEN: loadout
-  _scr_loadout(opts = {}) {
-    const inPractice = !!safeCall(() => this.api.isPractice && this.api.isPractice());
-    const Ws = this._weapons();
-    const order = this._weaponOrder().filter((id) => Ws[id]);
-    let equipped = this._loadout().weapon;
-    let shown = equipped;
-    const specials = this._specials();
-    const classOf = (w) => w.class || KIND_LABEL[w.kind] || (w.kind ? w.kind[0].toUpperCase() + w.kind.slice(1) : '');
-    // "NEW" stickers for weapons the player hasn't looked at yet (the original four count as seen)
-    const s0 = this._settings();
-    const seen = new Set(Array.isArray(s0.seenWeapons) ? s0.seenWeapons : ['shooter', 'roller', 'charger', 'blaster']);
-    const markSeen = (id) => { if (seen.has(id)) return; seen.add(id); this._setSetting('seenWeapons', [...seen]); };
-    const prof = this._profile();
-
-    // ---- weapon cards (grid scales 4 → 9+: 4 columns up to 8, then 5, compact past one screen)
-    const n = order.length;
-    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 7;   // 9–12 weapons: two rows of six
-    const compact = n > cols;
-    const cards = order.map((id, i) => {
-      const w = Ws[id];
-      const isNew = !seen.has(id);
-      const c = h('button', { class: 'iw-wcard iw-in iw-in--pop' + (id === equipped ? ' is-equipped' : '') + (isNew ? ' is-new' : ''), style: { '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
-        h('span', { class: 'iw-wcard__ink' }),
-        h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
-        h('span', { class: 'iw-wcard__name' }, w.name),
-        h('span', { class: 'iw-wcard__kind' }, classOf(w)),
-        h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }),
-        isNew ? h('span', { class: 'iw-wcard__new' }, 'NEW!') : null,
-        h('span', { class: 'iw-wcard__glare' }));
-      c.dataset.cur = 'own';
-      if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
-      this._fx(c, { tilt: 14 });
-      this._bind(c, { id: 'w-' + id, accept: () => {
-        if (!this._owns('weapon', id)) {
-          this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id);
-          safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style));
-          bar.show('weapon', id, Ws[id].name, () => { c.classList.remove('is-locked'); c.querySelector('.wr-price')?.remove(); c.click(); });
-          return;
-        }
-        bar.hide();
-        if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id); safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style)); return; }
-        equipped = id;
-        safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
-        this._sfx('ui_confirm'); this._sfx('splat_small');
-        cards.forEach((x) => x.classList.toggle('is-equipped', x === c));
-        restartAnim(c, 'is-pick');
-        this._burstAt(c, { count: 14, dist: 8, size: 1.1 });
-        render(id);
-      } });
-      c._wid = id;
-      return c;
-    });
-
-    // ---- detail panel
-    const kind = h('span', { class: 'iw-wd__kind' });
-    const nm = h('span', { class: 'iw-wd__name iw-display' });
-    const eqBadge = h('span', { class: 'iw-wd__eq' }, h('i', { html: GLYPHS.check }), 'EQUIPPED');
-    const cmpBadge = h('span', { class: 'iw-wd__cmp' }, h('i', { class: 'iw-wd__cmpdot' }), 'vs ', h('b'));
-    const blurb = h('p', { class: 'iw-wd__blurb' });
-    const statEls = STAT_LABELS.map(([k, label], i) => {
-      const bar = h('span', { class: 'iw-stat__bar' }, h('i', { class: 'iw-stat__ghost' }), h('i', { class: 'iw-stat__fill' }), h('i', { class: 'iw-stat__ticks' }));
-      const num = h('b', { class: 'iw-stat__num' }, '0');
-      const delta = h('em', { class: 'iw-stat__delta' });
-      const row = h('div', { class: 'iw-stat', style: { '--i': i } }, h('span', { class: 'iw-stat__label' }, h('i', { html: STAT_ICONS[k] || GLYPHS.star }), label), bar, num, delta);
-      return { k, row, bar, num, delta, cur: 0, target: 0, shownInt: -1 };
-    });
-    // sub picker: Enter / click cycles, ← → steps through every sub (saved to the profile)
-    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span'), subLine = h('em', { class: 'wr-kit__line' });
-    const subChip = h('div', { class: 'iw-kit iw-kit--pick' }, subIcon,
-      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subLine, subBlurb));
-    const subOrder = this.api.subOrder || ['bomb'];
-    const renderSub = () => {
-      const sb = this._sub();
-      subIcon.innerHTML = SUB_ICONS[sb.id] || SUB_ICONS.bomb;
-      subName.textContent = sb.name;
-      subLine.textContent = KIT_LINES[sb.id] || '';
-      subBlurb.textContent = `${sb.blurb || ''} Uses ${Math.round(sb.inkCost)}% of your water.`;
-    };
-    const cycleSub = (d) => {
-      const i = subOrder.indexOf(this._sub().id);
-      safeCall(() => this.api.setLoadout && this.api.setLoadout({ sub: subOrder[(i + d + subOrder.length) % subOrder.length] }));
-      this._sfx('ui_toggle');
-      renderSub();
-      restartAnim(subChip, 'is-swap');
-    };
-    this._bind(subChip, { id: 'subpick', type: 'row', accept: () => cycleSub(1), adjust: (d) => cycleSub(d) });
-    renderSub();
-    const spIcon = h('span', { class: 'iw-kit__icon' });
-    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' }), spLine = h('em', { class: 'wr-kit__line' });
-    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spLine, spBlurb));
-    const spOrder = this.api.specialOrder || Object.keys(specials);
-    const renderSp = () => {
-      const sp = this._special();
-      spIcon.innerHTML = specialIcon(sp.id);
-      spName.textContent = sp.name;
-      spLine.textContent = KIT_LINES[sp.id] || '';
-      spBlurb.textContent = sp.blurb || '';
-    };
-    const cycleSp = (d) => {
-      const i = spOrder.indexOf(this._special().id);
-      safeCall(() => this.api.setLoadout && this.api.setLoadout({ special: spOrder[(i + d + spOrder.length) % spOrder.length] }));
-      this._sfx('ui_toggle');
-      renderSp();
-      restartAnim(spChip, 'is-swap');
-    };
-    this._bind(spChip, { id: 'specialpick', type: 'row', accept: () => cycleSp(1), adjust: (d) => cycleSp(d) });
-    const detail = this._panel('iw-wd iw-in is-enter',
-      h('div', { class: 'iw-wd__head' }, h('div', null, kind, nm), h('div', { class: 'iw-wd__badges' }, cmpBadge, eqBadge)),
-      blurb,
-      h('div', { class: 'iw-wd__stats' }, statEls.map((s) => s.row)),
-      );
-    const kitsEl = h('div', { class: 'iw-wd__kits' }, subChip, spChip);
-
-    // ---- colour of the weapon on show: every weapon remembers its own (style.guns)
-    const COLS = LOOK.GUN_SKINS, COL_NAMES = LOOK.GUN_SKIN_NAMES;
-    const swatchOf = (i) => (COLS[i] ? COLS[i].a : '#f3e7c9');
-    const colorOf = (id) => { const st = this._style(); return (st.guns?.[id] ?? st.gun) | 0; };
-    const paintSwatches = () => swatches.forEach((b, i) => b.classList.toggle('is-on', i === colorOf(shown)));
-    const toggleColors = (open) => {
-      detail.classList.toggle('is-coloring', open);
-      colorBtn.lastChild.textContent = open ? 'DONE' : 'COLOR';
-      if (open) paintSwatches();
-    };
-    const swatches = COLS.map((_, i) => {
-      const b = h('button', { class: 'iw-wsw' }, h('i', { style: { background: swatchOf(i) } }), h('span', null, COL_NAMES[i]));
-      this._bind(b, { id: 'col-' + i, accept: () => {
-        const st = this._style();
-        const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
-        this._saveStyle(next);
-        this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
-        paintSwatches(); paintGun(shown);
-        safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
-      } });
-      return b;
-    });
-    const colorBtn = h('button', { class: 'iw-wcolor' }, h('span', { class: 'iw-wcolor__dots' }, [1, 2, 3, 4].map((i) => h('i', { style: { background: swatchOf(i) } }))), h('b', null, 'COLOR'));
-    this._bind(colorBtn, { id: 'colorbtn', accept: () => { this._sfx('ui_click'); toggleColors(!detail.classList.contains('is-coloring')); } });
-    detail.append(h('div', { class: 'iw-wswatches' }, swatches), colorBtn);
-
-    const wallet = this._coinsPill();
-    const bar = this._buyBar(wallet);
-    // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
-    const word = h('div', { class: 'wr-mod__word' });
-    const heroEl = h('div', { class: 'wr-mod__hero' });
-    // the surfer in that column is the live 3D one (showcase). The big gun is one in-engine picture for every colour,
-    // so changing colour never moves, resizes or restyles it; the old picture stays up until the new one is ready
-    const gunTint = h('div', { class: 'wr-mod__gun wr-mod__gun--tint' });
-    let tintFor = null, tintSeq = 0, onScreen = null;
-    const paintGun = (id) => {
-      const key = `${id}|${colorOf(id)}`;
-      if (key === tintFor) return;
-      tintFor = key;
-      const seq = ++tintSeq;
-      safeCall(() => G.game.showcase.portrait({ style: this._style(), color: this._accent()[0], kind: 'gun', size: 512, weapon: id }, (cv) => {
-        if (!cv || seq !== tintSeq) return;
-        gunTint.replaceChildren(h('span', { class: 'iw-portrait' }, cv));
-        if (onScreen !== id) { onScreen = id; restartAnim(gunTint, 'is-in'); }
-      }));
-    };
-    let entered = false;
-    const render = (id) => {
-      const first = shown === id && !entered;
-      shown = id;
-      const w = Ws[id], eqW = Ws[equipped];
-      kind.textContent = classOf(w).toUpperCase();
-      nm.textContent = w.name;
-      word.textContent = w.name.split(' ')[0].toUpperCase();
-      paintGun(id);
-      blurb.textContent = w.blurb || '';
-      detail.classList.toggle('is-equipped', id === equipped);
-      detail.classList.toggle('is-compare', id !== equipped);
-      cmpBadge.lastChild.textContent = eqW.name;
-      for (const s of statEls) {
-        const v = clamp((w.stats && w.stats[s.k]) || 0);
-        const g = clamp((eqW.stats && eqW.stats[s.k]) || 0);
-        s.target = v * 100;
-        if (entered) s.bar.style.setProperty('--v', v.toFixed(3));
-        s.bar.style.setProperty('--g', (id === equipped ? 0 : g).toFixed(3));
-        const up = id !== equipped && v > g + 0.01, down = id !== equipped && v < g - 0.01;
-        s.bar.classList.toggle('is-up', up); s.bar.classList.toggle('is-down', down);
-        s.num.classList.toggle('is-up', up); s.num.classList.toggle('is-down', down);
-        const d = Math.round((v - g) * 100);
-        s.delta.textContent = up ? `+${d}` : down ? `${d}` : '';
-        s.delta.className = 'iw-stat__delta' + (up ? ' is-up' : down ? ' is-down' : '');
-      }
-      renderSp();
-      renderSub();
-      spCost.textContent = w.specialCost ? `${Math.round(w.specialCost)}p` : '';
-      spCost.title = 'Ground points to fill the special gauge';
-      colorBtn.hidden = !this._owns('weapon', id);
-      toggleColors(false);
-      markSeen(id);
-      if (!first) restartAnim(detail, 'is-swap');
-    };
-    render(equipped);
-
-    // practice: from the lobby it starts a solo session on a random stage; mid-practice it drops you back in (whatever
-    // you equip here is already in your hands)
-    const goPractice = () => {
-      if (this._starting) return;
-      if (inPractice) { this._resume(); return; }
-      this._starting = true;
-      this._burstAt(practiceBtn, { count: 16, dist: 10, size: 1.3, ring: true });
-      this._sfx('splat_big');
-      this._runWipe(() => {
-        this._starting = false;
-        safeCall(() => this.api.startPractice && this.api.startPractice());
-        if (this.current === 'loadout') this.show(null, { instantLeave: true });
-      });
-    };
-    const practiceBtn = this._btn({
-      id: 'practice', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary iw-loadout__practice iw-in iw-in--down', sound: 'ui_confirm', tilt: -1.2,
-      label: inPractice ? 'BACK TO PRACTICE' : 'PRACTICE',
-      sub: inPractice ? 'Your picks are already equipped' : 'Try this loadout on a random stage',
-      accept: goPractice,
-    });
-    // ---- your squidkid (→ locker)
-    const lookAv = h('span', { class: 'iw-lchip__av' }, h('span', { class: 'iw-lchip__blob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-lchip__squid', html: SQUID }));
-    const lookChip = inPractice ? null : h('button', { class: 'iw-wchip iw-lchip iw-lchip--sm iw-in iw-in--down' }, lookAv,
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'SURFER'), h('b', null, prof.name)),
-      h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.hanger }), 'LOCKER'));
-    if (lookChip) {
-      this._fx(lookChip);
-      this._bind(lookChip, { id: 'look', accept: () => { this._sfx('ui_click'); this._go('locker'); } });
-      this._portraitInto(lookAv, { kind: 'head', size: 128 });
-    }
-    const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
-    // there are more weapons than fit: arrows at both ends of the bar and a note that goes once you have scrolled
-    const slide = (d) => { this._sfx('ui_click'); grid.scrollBy({ left: d * grid.clientWidth * 0.8, behavior: 'smooth' }); };
-    const arrow = (d, cls, glyph, label) => h('button', { class: 'wr-warrow ' + cls, 'aria-label': label, onclick: () => slide(d) }, glyph);
-    const more = h('button', { class: 'wr-wmore', onclick: () => slide(1) }, `Swipe to see all ${n} weapons ›`);
-    grid.addEventListener('scroll', () => { if (grid.scrollLeft > 40) more.classList.add('is-gone'); }, { passive: true });
-    const arrows = [arrow(-1, 'wr-warrow--l', '‹', 'Previous weapons'), arrow(1, 'wr-warrow--r', '›', 'More weapons'), more];
-    const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl, ...arrows,
-      this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
-      practiceBtn, kitsEl,
-      h('div', { class: 'iw-loadout__body' },
-        h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: WEAPON_ICONS.shooter }), 'WEAPON', h('span', { class: 'iw-seclabel__count' }, `${order.indexOf(equipped) + 1} / ${n}`)),
-        grid,
-        detail),
-      lookChip ? h('div', { class: 'iw-loadout__look' }, lookChip) : null,
-      this._prompts(opts.quick ? [['Enter', 'A', 'Equip'], ['Esc', 'B', 'Resume']] : [['Enter', 'A', 'Equip'], ['P', 'Y', inPractice ? 'Resume' : 'Practice'], ['Esc', 'B', 'Back']]));
-    el.append(wallet, bar.el);
-    const countEl = el.querySelector('.iw-seclabel__count');
-    let enterT = 0;
-    return {
-      el,
-      initial: cards[order.indexOf(equipped)] || cards[0],
-      onNav: (dir) => { if (dir === 'alt') { this._sfx('ui_confirm'); this._press(practiceBtn); goPractice(); return true; } return false; },
-      // opened straight from practice play (L / View): back goes back into the game
-      onBack: opts.quick ? () => { if (performance.now() - this._shownAt > 200) this._resume(); } : undefined,
-      onFocus: (f) => {
-        if (f._wid && f._wid !== shown) render(f._wid);
-        if (f._wid) { countEl.textContent = `${order.indexOf(f._wid) + 1} / ${n}`; if (f.classList.contains('is-new')) { f.classList.remove('is-new'); f.classList.add('was-new'); } }
-      },
-      afterMount: () => {
-        // stat bars grow in from zero once the panel has popped in
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          entered = true;
-          for (const s of statEls) s.bar.style.setProperty('--v', (s.target / 100).toFixed(3));
-        }));
-      },
-      tick: (dt) => {
-        enterT += dt;
-        if (enterT > 1.6 && detail.classList.contains('is-enter')) detail.classList.remove('is-enter');
-        for (const s of statEls) {
-          if (!entered) continue;
-          const delay = detail.classList.contains('is-enter') ? 0.3 + s.row.style.getPropertyValue('--i') * 0.07 : 0;
-          if (enterT < delay) continue;
-          s.cur += (s.target - s.cur) * (1 - Math.exp(-dt * 9));
-          if (Math.abs(s.target - s.cur) < 0.4) s.cur = s.target;
-          const n = Math.round(s.cur);
-          if (n !== s.shownInt) { s.shownInt = n; s.num.textContent = String(n); }
-        }
-      },
-      destroy: () => {},
-    };
-  }
 
   // ================================================================ controls: segmented / slider / toggle
   _seg(options, value, onChange) {
@@ -1939,7 +1358,7 @@ export class Menus {
     const rules = [
       ['turf', 'Soak the ground', 'Soak the ground in your team’s color. When time runs out, the team with the most ground wins.'],
       ['swim', 'Dive to refill', 'Hold SURF on your own water: you become a drop, move fast, hide and refill your tank.'],
-      ['enemy', 'Surf over the rest', 'Hold SURF anywhere else to ride your board — and shoot from it. It lasts 4 seconds, then recharges.'],
+      ['enemy', 'Surf over the rest', 'Hold SURF anywhere else and your propulsor carries you, over gaps too. Jump and hold SURF to dive into the floor as a shark. 4 seconds, then it recharges.'],
       ['climb', 'Climb soaked walls', 'Soak a wall, then glide straight up it as a drop to reach high ground.'],
     ];
     const zoneRules = [
@@ -3606,6 +3025,8 @@ export class Menus {
 installApp(Menus, { h, GLYPHS, fmtInt });
 installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon });
 installMissions(Menus, { h, fmtInt });
+installLocker(Menus, { h, clamp, safeCall, restartAnim, prefersReducedMotion });
+installWeapons(Menus, { h, clamp, safeCall, restartAnim, KIT_LINES, SUB_ICONS, specialIcon });
 installBuy(Menus, { h });
 installResults(Menus, { MODE_INFO, ZONE_REASON });
 installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS });

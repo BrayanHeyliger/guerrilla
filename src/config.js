@@ -23,8 +23,16 @@ export const PLAYER = {
   height: 1.45,          // kid form standing height (feet -> top of head)
   squidHeight: 0.55,
   runSpeed: 6.0,
-  // SURF: the board. Fast on anything that isn't your own water, and you keep shooting from it. Limited by a charge.
-  surfSpeed: 9.4, surfFireSpeed: 8.2, surfAccel: 26, surfTurn: 5.2, surfTime: 4, surfRecharge: 5, surfJumpVel: 1.16, surfTrail: 0.42,
+  // SURF: the propulsor on your back. Fast on anything that isn't your own water, and you keep shooting from it. Limited by a charge.
+  surfSpeed: 10.2, surfFireSpeed: 8.2, surfAccel: 40, surfTurn: 5.2, surfTime: 4, surfRecharge: 5, surfJumpVel: 1.16, surfTrail: 0.42,
+  surfRelight: 0.35,     // an empty tank lights again from this much charge; one you let go of early, straight away
+  surfKick: 2.5,         // m/s thrown in the moment it lights
+  // over a gap it carries you: it holds the height you left from (jetRise / jetSink = how fast it gets back to it) and
+  // burns jetBurn× faster; off a ledge onto a lower floor it lets you down gently (jetFall)
+  jetSpeed: 11, jetAccel: 34, jetLift: 75, jetRise: 6, jetSink: 3.2, jetFall: 4.5, jetBurn: 1.4, jetGap: 1.5, jetReach: 16,
+  // SHARK: diving into dry ground opens its own water as it goes, on the same charge
+  carveSpeed: 11, carveRadius: 0.74, carveStep: 0.8, plungeRadius: 1.05, plungeVel: 11,
+  flowTime: 0.8, flowDecel: 7,   // out of the water or off the propulsor you run on from that speed, easing down instead of braking
   squidDrySpeed: 2.9,    // squid hopping on unpainted ground
   swimSpeed: 11.8,       // squid submerged in own ink
   enemyInkSpeed: 1.9,
@@ -74,10 +82,10 @@ export const PLAYER = {
   hardLandSlow: 0.72, hardLandTime: 0.16,
   // character controller
   footRadius: 0.24,       // flat footprint for the ground probe (ledge hold / lips)
-  stepUp: 0.35,           // curbs/lips a kid walks straight onto (body capsule is lifted by this much)
-  stepDown: 0.45,         // ground stick range while grounded (ramps, steps down)
-  squidStepUp: 0.24, squidBodyLift: 0.16,
-  ledgeAssist: 0.35,      // falling feet this far below a ledge top still land on it (pop-up, visually smoothed)
+  stepUp: 0.55,           // curbs/lips a kid walks straight onto (body capsule is lifted by this much); 0.35 left knee-high edges that stopped you dead
+  stepDown: 0.6,         // ground stick range while grounded (ramps, steps down)
+  squidStepUp: 0.42, squidBodyLift: 0.36,
+  ledgeAssist: 0.57,      // (never less than stepUp: the body would rest on the edge with the feet hanging below it) falling feet this far below a ledge top still land on it (pop-up, visually smoothed)
   // facing (angular spring with a rate cap: smooth ease-in/out turns, never a snap)
   faceOmega: 20, faceMaxRate: 12.5, faceMaxAcc: 170, squidFaceOmega: 26, squidFaceMaxRate: 17, swimFaceMaxRate: 14, squidFaceMaxAcc: 260,
   aimFaceOmega: 36, aimFaceMaxRate: 24, aimFaceMaxAcc: 380,
@@ -603,6 +611,7 @@ export const TOUCH = {
   edgeSteps: 1.4,           // keep this far (in steps) off the screen edge …
   edgeMin: 34,              // … but never closer than this in px: Android's back gesture owns the edge and cancels touches
   stickR: 4.6,              // movement stick radius, in steps
+  stickDead: 0.05, stickFull: 0.45,   // share of that radius where you start to walk / run at full speed
   topGuard: 0.16,           // the stick never starts above this fraction of the screen height
   // Camera gain for touch look. The mouse path is calibrated for pointer-lock counts, which are unbounded; a drag is
   // bounded by the screen, so a full-width swipe has to be able to turn you around. Scaled by settings.touchSensitivity.
