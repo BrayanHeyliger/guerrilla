@@ -67,6 +67,7 @@ const EDGE_CODES = { cheer: 'KeyC', view: 'KeyV' };
 // Controls that are NOT levels, so lifting the finger must not clear them: `map` is a latch (nobody has a thumb free
 // to hold a map button while dragging) and `pause` is a one-shot action. Every other button is hold-to-use.
 const GESTURES = ['touchstart', 'touchmove', 'gesturestart', 'gesturechange'];
+const TOUCH_COUNT = ['touchstart', 'touchend', 'touchcancel'];
 const NOT_LEVEL = new Set(['map', 'pause', 'aim']);   // aim is a latch: tap to raise the sight, tap to lower it
 
 // Is the PRIMARY pointer a finger? A touchscreen laptop reports maxTouchPoints > 0 but `pointer: fine`, and it wants
@@ -88,7 +89,8 @@ export class TouchControls {
     this.input = input;
     this.roles = new Map();        // pointerId -> 'move' | 'look' | 'fire' | 'btn:<name>'
     this.aimAt = new Map();        // pointerId -> last position, for each finger that aims (look and fire at once)
-        this.move = { id: null, ox: 0, oy: 0 };
+    this.move = { id: null, ox: 0, oy: 0 };
+    this.retired = new Set();       // fingers another finger took over from: never adopt those again
     this.buttons = [];             // { name, el, ux, uy, ur, top, cx, cy, r }
     this.u = TOUCH.minStep;
     this.stickR = 1;
@@ -136,6 +138,7 @@ export class TouchControls {
     window.removeEventListener('pointermove', this._onMove, true);
     window.removeEventListener('pointerup', this._onUp, true);
     window.removeEventListener('pointercancel', this._onUp, true);
+    for (const n of TOUCH_COUNT) window.removeEventListener(n, this._onCount, true);
     for (const n of GESTURES) window.removeEventListener(n, this._onGesture, true);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('orientationchange', this._onOrient);
@@ -155,6 +158,8 @@ export class TouchControls {
     window.addEventListener('pointermove', this._onMove, true);
     window.addEventListener('pointerup', this._onUp, true);
     window.addEventListener('pointercancel', this._onUp, true);
+    this._onCount = (e) => this._count(e);
+    for (const n of TOUCH_COUNT) window.addEventListener(n, this._onCount, { passive: true, capture: true });
     // In a live match a finger on the game view belongs to the game: no long-press loupe, selection, callout or pinch
     // zoom, any of which would cancel the other fingers. Real HTML buttons (map list, briefcase) keep their taps.
     this._onGesture = (e) => {
@@ -211,15 +216,13 @@ export class TouchControls {
     // The controls are invisible unless the layer is live, so they must be untouchable too — a hidden control that
     // still fires is how a tap lands on a button nobody can see (and, for the map latch, one that then gets wiped).
     if (!this.enabled) return;
-    // A primary touch means no other finger is on the glass: anything still held lost its pointerup (iOS can swallow
-    // it), and would leave the new finger inert. Drop it.
-    if (e.isPrimary && this.roles.size) this.releaseAll();
+    this.retired.delete(e.pointerId);
     const x = e.clientX, y = e.clientY;
     const b = this._btnAt(x, y);
     if (b) {
       const role = b.name === 'fire' ? 'fire' : 'btn:' + b.name;
       // a control still marked as held by another finger lost its release somewhere: the new finger takes it over
-      for (const [id, r] of this.roles) if (r === role) this._drop(id);
+      for (const [id, r] of this.roles) if (r === role) { this.retired.add(id); this._drop(id); }
       this.roles.set(e.pointerId, role);
       b.el.classList.add('is-down');
       // every button of the right-thumb cluster also turns the camera when the finger drags from it (fire at once,
@@ -234,7 +237,7 @@ export class TouchControls {
     // other finger, anywhere on the screen, turns the camera.
     const nearStick = this.move.id !== null && Math.hypot(x - this.move.ox, y - this.move.oy) < this.stickR * 2.2;
     if (inLeft && (this.move.id === null || nearStick)) {
-      if (this.move.id !== null) this.roles.delete(this.move.id);
+      if (this.move.id !== null) { this.retired.add(this.move.id); this.roles.delete(this.move.id); }
       this.input.touch.mx = 0; this.input.touch.mz = 0;
       this.roles.set(e.pointerId, 'move');
       this.move.id = e.pointerId;
@@ -247,9 +250,31 @@ export class TouchControls {
     e.preventDefault();
   }
 
+  // The touch list says how many fingers are really on the glass. A finger whose release iOS swallowed is dropped from
+  // that count, never from isPrimary: a wrong flag there froze the look finger when the walking thumb came back down.
+  _count(e) {
+    const n = e.touches.length;
+    if (n > 1 || this.roles.size <= n) return;
+    for (const id of [...this.roles.keys()].slice(0, this.roles.size - n)) this._drop(id);   // oldest first
+  }
+
+  // A moving finger with no job (its role was wiped, say by a menu opening and closing under it) gets one again,
+  // instead of staying dead until it is lifted.
+  _adopt(e) {
+    const id = e.pointerId;
+    if (e.pointerType !== 'touch' || !this.enabled || !this.input.touch.active || this.retired.has(id)) return;
+    if (e.target?.closest?.('button')) return;   // dragging a list or a menu button is not aiming
+    const x = e.clientX, y = e.clientY;
+    if (x < innerWidth * MOVE_ZONE && y > innerHeight * TOUCH.topGuard && this.move.id === null) {
+      this.roles.set(id, 'move'); this.move.id = id; this.move.ox = x; this.move.oy = y;
+      this._showStick(x, y, x, y);
+    } else { this.roles.set(id, 'look'); this.aimAt.set(id, [x, y, true]); }
+    this.input.touch.fingers = this.roles.size;
+  }
+
   _move(e) {
     const role = this.roles.get(e.pointerId);
-    if (role === undefined) return;
+    if (role === undefined) { this._adopt(e); return; }
     if (role !== 'move') {
       // Raw pixels into the field the camera and both map cursors read. The camera applies the touch gain itself
       // (see player.js), which keeps the map cursors' existing screen-normalized feel intact.
@@ -276,7 +301,7 @@ export class TouchControls {
     }
   }
 
-  _up(e) { this._drop(e.pointerId); }
+  _up(e) { this.retired.delete(e.pointerId); this._drop(e.pointerId); }
 
   _drop(pointerId) {
     const role = this.roles.get(pointerId);

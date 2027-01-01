@@ -1510,6 +1510,9 @@ export class Character {
     for (const m of this._ownMats) m.dispose();
     for (const D of this.matsD) for (const k in D) D[k].dispose();
     for (const k in this.weapons) for (let w = this.weapons[k]; w; w = w.left) { for (const m of w.lamps) m.dispose(); w.coil?.dispose(); }
+    // Free every shape this kid was drawn with. Hats, helmets, hair and props built for one kid were never released, so
+    // each match left more behind until iOS closed the game. A shape shared with another kid just uploads again.
+    this.root.traverse((o) => o.geometry?.dispose());
     this.toon?.dispose();
     this.skeleton.dispose();
   }
