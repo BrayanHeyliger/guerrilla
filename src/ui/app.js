@@ -106,7 +106,8 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
     },
 
     _scr_privacy() {
-      const back = this._btn({ id: 'back', label: T('BACK', 'VOLVER'), cls: 'wr-pill', accept: () => this.show('main', { back: true }) });
+      const leave = () => this._leave();   // to Settings, where its button is
+      const back = this._btn({ id: 'back', label: T('BACK', 'VOLVER'), cls: 'wr-pill', accept: leave });
       const p = (en, es) => h('p', null, T(en, es));
       const el = h('div', { class: 'iw-screen wr-app wr-sub wr-privacy' }, h('div', { class: 'wr-top' }, back),
         h('div', { class: 'wr-card' }, h('h2', null, T('PRIVACY', 'PRIVACIDAD')),
@@ -114,7 +115,7 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
           p('Your settings and progress are saved on your device.', 'Tus ajustes y tu progreso se guardan en tu dispositivo.'),
           p('If you use Apple Game Center, your nickname and scores are shown to other players and Apple handles that data.', 'Si usas Game Center de Apple, tu apodo y tus puntos se muestran a otros jugadores y Apple gestiona esos datos.'),
           p('Contact: heyligermedia@gmail.com', 'Contacto: heyligermedia@gmail.com')));
-      return { el, initial: back, onBack: () => this.show('main', { back: true }) };
+      return { el, initial: back, onBack: leave };
     },
   });
 }

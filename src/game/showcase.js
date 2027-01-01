@@ -68,13 +68,13 @@ const SLOTS = [
   { x: 2.55, z: -0.36, R: 0.56, top: 0.22, yaw: -0.34 },
 ];
 const CHAR_H = 1.62; // squidkid height incl. hair
+const HOME_CAM = { dist: 6.45, lift: 1.14 };   // the eye of the main menu: metres from the float, and above its deck
 const LOAD_FOCUS_Y = 0.76; // camera aims here on the loadout character (feet at 0)
 const PEDESTAL = new Set(['loadout', 'locker', 'home']); // modes that stand one squidkid on the ink pedestal
 const OVERLAY = new Set(['loadout', 'locker', 'home', 'results']); // studio modes drawn over the live world (or the beach)
 const STREET = new Set(['locker', 'loadout']);       // on the float in front of the beach huts (cabins.js)
 const BEACH = new Set(['home', 'results']); // studio modes with the beach backdrop (beach.js) behind them
 // Online hub + room: staged in the LobbySet (src/game/lobbySet.js), drawn full-frame (see the lobby set section).
-// the two other stands a surfer can be on: planks and a blue light ring (main menu), a low float in the water (locker).
 // The deck the feet rest on stays at y = 0, like the drum's.
 const flat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
 function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
@@ -82,54 +82,7 @@ function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
   m.position.set(x, (y0 + y1) / 2, z); m.receiveShadow = true; m.visible = false;
   return m;
 }
-// Sand piled round the foot of the barrel: painted colours (it has to match the beach picture behind it, not the studio
-// lights), a shaded ring where the wood goes in, and a rim that fades into the picture.
-function sandMound(R) {
-  const rings = [[0.99, -0.34, 0.55, 1], [1.07, -0.355, 0.74, 1], [1.18, -0.385, 1.12, 1], [1.32, -0.43, 1.18, 1], [1.48, -0.475, 1.02, 1], [1.62, -0.495, 0.9, 0.6], [1.82, -0.5, 0.96, 0]];
-  const N = 96, pos = [], col = [], idx = [], c = new THREE.Color(), sand = new THREE.Color('#dcb570');
-  const rnd = (i, j) => Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
-  rings.forEach(([r, y, shade, alpha], j) => {
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * Math.PI * 2, lump = 0.55 * Math.sin(a * 3 + 1) + 0.3 * Math.sin(a * 7 + 2) + 0.15 * Math.sin(a * 13);
-      const rr = R * r * (1 + (j > 1 ? 0.07 * lump : 0.008 * lump)), yy = y + (j < 5 ? 0.028 * lump : 0.006 * lump);
-      pos.push(Math.sin(a) * rr, yy, Math.cos(a) * rr);
-      c.copy(sand).multiplyScalar(shade * (1 + (rnd(i, j) - 0.5) * 0.12 + 0.05 * Math.sin(a - 0.8)));
-      col.push(c.r, c.g, c.b, alpha);
-    }
-  });
-  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < N; i++) {
-    const a = j * N + i, b = j * N + ((i + 1) % N);
-    idx.push(a, a + N, b, b, a + N, b + N);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide }));
-  m.visible = false;
-  return m;
-}
-function woodStand(R) {
-  const side = flat('#8a5a33'), top = flat('#c9955f'), dark = flat('#6b4122'), wave = flat('#2f9fd6'), foam = flat('#eafaff'), rope = flat('#d8b57a'), red = flat('#e8473f'), white = flat('#f6f2ea'), shell = flat('#f3dcc0');
-  // a barrel planted in the beach: all of it above y = -0.45, so it is whole on every screen
-  const out = [disc(R * 1.1, R * 1.1, -0.2, -0.05, side), disc(R * 1.01, R * 1.1, -0.5, -0.2, side), disc(R * 1.12, R * 1.12, -0.09, -0.04, top), disc(R * 0.98, R * 0.98, -0.05, PED.ink, top)];
-  const ringMesh = (r, tube, y, mat) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 48), mat);
-    m.rotation.x = Math.PI / 2; m.position.y = y; m.visible = false; return m;
-  };
-  out.push(ringMesh(R * 0.64, 0.006, PED.ink, dark), ringMesh(R * 0.34, 0.006, PED.ink, dark), ringMesh(R * 1.11, 0.032, -0.14, wave), ringMesh(R * 1.115, 0.01, -0.108, foam), ringMesh(R * 1.11, 0.026, -0.23, rope), ringMesh(R * 1.09, 0.018, -0.285, dark));
-  out.push(sandMound(R));
-  for (const [a, r, s] of [[-0.95, 1.38, 0.04], [-0.35, 1.52, 0.026], [1.35, 1.36, 0.034], [-1.5, 1.3, 0.024]]) {   // shells
-    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 6), shell);
-    m.scale.set(1.3, 0.45, 1); m.position.set(Math.sin(a) * R * r, -0.45, Math.cos(a) * R * r); m.visible = false; out.push(m);
-  }
-  for (let k = 0; k < 4; k++) {   // the lifebuoy leans on the front, its foot in the sand
-    const q = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 10, 14, Math.PI / 2), k % 2 ? white : red);
-    q.rotation.set(-0.22, 0.55, k * Math.PI / 2 + 0.6, 'YXZ'); q.position.set(Math.sin(0.55) * R * 1.2, -0.23, Math.cos(0.55) * R * 1.24); q.visible = false; out.push(q);
-  }
-  return out;
-}
-// the Locker's stage: a low navy drum floating in front of the huts, with a coral band and a light round its deck
+// the stage of the main menu, the Locker and Weapons: a low navy drum floating in front of the huts, with a coral band and a light round its deck
 const FLOAT = 0.226;   // how far its deck is above the water (cabins.js STAGE)
 function floatStage(R) {
   const navy = flat('#15274d', { roughness: 0.45 }), deck = flat('#22365f', { roughness: 0.5 }), line = flat('#2c4473', { roughness: 0.5 });
@@ -992,13 +945,21 @@ function makeSparkMaterial() {
 // (three injects toneMapping()/linearToOutputTexel for the default framebuffer), then premultiplied-over the frame.
 function makeCompositeMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { tMap: { value: null }, uOpacity: { value: 1 }, uSat: { value: 1.06 } },
+    uniforms: { tMap: { value: null }, uOpacity: { value: 1 }, uSat: { value: 1.06 }, uWave: { value: -1 }, uT: { value: 0 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */`
-      uniform sampler2D tMap; uniform float uOpacity; uniform float uSat; varying vec2 vUv;
+      uniform sampler2D tMap; uniform float uOpacity, uSat, uWave, uT; varying vec2 vUv;
       void main() {
-        vec4 t = texture2D(tMap, vUv);
-        float a = clamp(t.a, 0.0, 1.0) * uOpacity;
+        // a wave that climbs the screen: below its crest is the new picture, seen through water near the edge
+        vec2 at = vUv; float crest = 1.0, sheet = 0.0, foam = 0.0;
+        if (uWave >= 0.0) {
+          float h = uWave * 1.44 - 0.12 + 0.050 * sin(vUv.x * 5.2 + uT * 3.1) + 0.022 * sin(vUv.x * 13.0 - uT * 4.3) + 0.008 * sin(vUv.x * 37.0 + uT * 6.0), d = h - vUv.y;
+          crest = smoothstep(0.0, 0.006, d); sheet = crest * smoothstep(0.34, 0.0, d);
+          foam = crest * max(smoothstep(0.030 + 0.012 * sin(vUv.x * 61.0 + uT * 5.0), 0.004, d), 0.55 * smoothstep(0.010, 0.0, abs(d - 0.075 - 0.014 * sin(vUv.x * 23.0 - uT * 3.0))));
+          at += sheet * vec2(0.012 * sin(vUv.y * 46.0 + uT * 5.0), 0.016 * sin(vUv.x * 21.0 + uT * 4.0));
+        }
+        vec4 t = texture2D(tMap, at);
+        float a = clamp(t.a, 0.0, 1.0) * uOpacity * crest;
         if (a < 0.002) discard;
         vec3 c = max(t.rgb, 0.0) / max(t.a, 1e-4);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -1008,6 +969,7 @@ function makeCompositeMaterial() {
         #include <colorspace_fragment>
         float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         gl_FragColor.rgb = clamp(gl_FragColor.rgb + (n - 0.5) / 255.0, 0.0, 1.0);
+        gl_FragColor.rgb = mix(mix(gl_FragColor.rgb, vec3(0.13, 0.66, 0.86), sheet * 0.62), vec3(0.95, 0.99, 1.0), foam);
         gl_FragColor = vec4(gl_FragColor.rgb * a, a);
       }`,
     blending: THREE.CustomBlending,
@@ -1056,6 +1018,9 @@ export class Showcase {
     this.inkMat = new THREE.MeshPhysicalMaterial({ color: this.color.clone(), roughness: 0.17, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.045, sheen: 0.3, sheenRoughness: 0.32, sheenColor: new THREE.Color(1, 1, 1) });
     this.bodyMat = makeBodyMaterial(this.glowU);
     this.fx = new InkFX(this.fxRoot, this.inkMat, this.rand);
+    // on the beach the splash round the surfer's feet is plain clear water, whatever colour the squad wears
+    this.wetMat = Object.assign(this.inkMat.clone(), { transparent: true, opacity: 0.4, depthWrite: false });
+    this.wetMat.color.set('#bfeaff'); this.wetMat.sheenColor.set('#ffffff');
     this.confetti = new Confetti(this.scene, this.rand);
     this.sparks = new Sparkles(this.fxRoot, makeSparkMaterial(), this.rand);
     // soft contact shadows under the feet (one instanced draw)
@@ -1073,6 +1038,9 @@ export class Showcase {
 
     this.stageL = null; this.stageR = null; // built lazily (first show)
     this.beach = typeof Image === 'function' && typeof document.createElementNS === 'function' ? new Beach() : null;
+    this.calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (this.beach) this.beach.still = this.calm;
+    this.lookTo = 0;   // a mouse over the menu: -1 left, 1 right
     this.cabins = new Cabins(renderer);   // the Locker's street of huts
     this.cabins.target = () => this._target();
     this.beachK = 0; this.beachMode = null; this._anchor = { x: 0, y: 0, k: 0 };
@@ -1160,9 +1128,9 @@ export class Showcase {
     const group = new THREE.Group();
     const parts = this._sunsetDrum(PED.R, PED);
     group.add(...parts);
-    for (const m of parts) m.visible = false;   // the old drum: the loadout now stands on the barrel
-    const stands = { home: woodStand(PED.R), locker: floatStage(PED.R) };
-    group.add(...stands.home, ...stands.locker);
+    for (const m of parts) m.visible = false;   // the old drum: everyone stands on the float now
+    const stands = { float: floatStage(PED.R) };
+    group.add(...stands.float);
     const water = createMenuWater();
     water.group.position.y = PED.ink;
     water.group.visible = false;
@@ -1200,10 +1168,11 @@ export class Showcase {
         else if (this.cabins.list && !this.cabins.aside) { this.walk = { x: e.clientX, x0: e.clientX, far: 0, t: performance.now() }; this.cabins.press(); }
         return;
       }
-      const edge = this.ui.s ? this.ui.s.panelR : innerWidth * 0.52;
+      const edge = this.mode === 'home' ? innerWidth * 0.56 : this.ui.s ? this.ui.s.panelR : innerWidth * 0.52;
       if (e.clientX > edge) { this.drag = { x: e.clientX, t: performance.now() }; this.spinVel = 0; }
     });
     addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && this.mode === 'home' && !this.calm) this.lookTo = (e.clientX / innerWidth) * 2 - 1;
       const w = this.walk;
       if (w) {
         const now = performance.now(), dx = e.clientX - w.x;
@@ -1322,10 +1291,11 @@ export class Showcase {
 
   // the 3D stand of this screen; on the beach the results towers are pictures instead
   _showStands() {
-    const mode = this._lastMode, beach = !!this.beach?.ready(mode);
-    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === (STREET.has(mode) ? 'locker' : mode) && !(beach && mode === 'home');   // that picture paints its own stand
+    const mode = this._lastMode, beach = !!this.beach?.ready(mode), on = STREET.has(mode) || mode === 'home';
+    if (this.stageL) for (const meshes of Object.values(this.stageL.stands)) for (const m of meshes) m.visible = on;
+    for (const m of [this.fx.mesh, this.fx.splats, this.fx.rings]) m.material = on ? this.wetMat : this.inkMat;
     const w = this.stageL?.water?.group;
-    if (w) { const on = STREET.has(mode); w.visible = mode === 'home' || on; w.position.y = on ? -FLOAT - 0.01 : PED.ink; w.scale.setScalar(on ? 0.9 : 1); }
+    if (w) { w.visible = on; w.position.y = -FLOAT - 0.01; w.scale.setScalar(0.9); }
     if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
@@ -1448,6 +1418,7 @@ export class Showcase {
     dt = Math.min(dt || 0, 0.1);
     this._ffFrame = this.fullFrame;   // what main.js saw at the top of this frame (it didn't draw the world if true)
     if (!this._warmState && G.env) this._warmup();
+    this.beachT = (this.beachT || 0) + dt;   // the sea keeps its own time: it does not start over with each screen
     this._updateSet(dt);
     let mode = OVERLAY.has(this.mode) ? this.mode : null;
     if (!mode && this._out > 0) {
@@ -1464,7 +1435,9 @@ export class Showcase {
     const beach = BEACH.has(mode) && !!this.beach?.ready(mode);
     // the street of huts fades in over whatever was there, and out again over the next screen
     const street = STREET.has(mode) && this.cabins.ready && !!this.cabins.list, was = this.cabins.k01;
-    this.cabins.k01 = street ? Math.min(1, was + dt / 0.25) : Math.max(0, was - dt / 0.25);
+    const swell = this.beachMode === 'home' && this.beachK > 0 && !this.calm ? 0.62 : 0.25;   // from the menu and back: as long as its wave takes
+    this.cabins.k01 = street ? Math.min(1, was + dt / swell) : Math.max(0, was - dt / swell);
+    if (this.beach) { this.beach.push = eInOut(this.cabins.k01); this.beach.look += (this.lookTo - this.beach.look) * (1 - Math.exp(-4 * dt)); }
     if (!street && was > 0 && this.cabins.k01 <= 0 && this.cabins.closing) { this.cabins._drop(); this.cabins.list = null; }
     this.cabins.update(dt);
     if (beach) { this.beachMode = mode; if (was >= 1) this.beachK = 1; }
@@ -3017,10 +2990,10 @@ export class Showcase {
       return o;
     }
     if (mode === 'home') {
-      // feet on the painted stand, at the size the picture was drawn for
-      const hf = 24, F = sceneFrame(mode, W, H), k = F.tall / CHAR_H, e = eOut3(t / 1.45);
-      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = F.x; o.sy = F.y - LOAD_FOCUS_Y * k; o.roll = 0;
-      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.08;
+      // on the float, seen from where the picture of the huts was taken (tools/cabins/home.py)
+      const F = sceneFrame(mode, W, H), e = eOut3(t / 1.45);
+      o.fy = LOAD_FOCUS_Y; o.dist = HOME_CAM.dist * (1 + 0.16 * (1 - e)); o.fov = (Math.atan(H / (2 * F.k * HOME_CAM.dist)) * 360) / Math.PI; o.sx = F.x; o.sy = F.y - LOAD_FOCUS_Y * F.k; o.roll = 0;
+      o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e + 0.035 * (this.beach?.look || 0); o.pitch = -Math.asin((HOME_CAM.lift - LOAD_FOCUS_Y) / HOME_CAM.dist);
       return o;
     }
     const fov = 25, tanH = Math.tan((fov * Math.PI) / 360);
@@ -3454,10 +3427,20 @@ export class Showcase {
     const L = this.lob, setA = L && L.ready && L.set ? L.k : 0;
     const om = OVERLAY.has(this.mode) ? this.mode : this._out > 0 ? this._lastMode : null;
     const ov = !!(om && this.chars.length);
-    if (setA <= 0 && !ov) return;
+    // the menus stand on the beach of the main menu, never on the stage of a match: its picture is the ground of every
+    // screen that lets something show through (main.js sets this while no match is on)
+    const ground = this.ground && !this.fullFrame && !!this.beach?.ready('home');
+    if (setA <= 0 && !ov && !ground) return;
     const prevRT = r.getRenderTarget(), prevAuto = r.autoClear, prevAlpha = r.getClearAlpha();
     r.getClearColor(this._clr);
     r.autoClear = false;
+    if (ground) {
+      r.setRenderTarget(prevRT); r.setClearColor(0x3aa9dc, 1); r.clear(true, false, false);
+      const push = this.beach.push; this.beach.push = 0;
+      this.beach.render(r, 'home', W, H, this.beachT, 1, null);
+      this.beach.push = push;
+      if (setA <= 0 && !ov) { r.setClearColor(this._clr, prevAlpha); r.autoClear = prevAuto; return; }
+    }
     const target = this._target();
     if (setA > 0) {
       this._lobCamera(W, H);
@@ -3480,7 +3463,7 @@ export class Showcase {
       const C = this.cabins, street = C.ready && C.list ? C.k01 : 0;   // 1 = the huts fill the screen and share the surfer's pass
       if (this.beachMode && this.beachK > 0) {
         r.setRenderTarget(prevRT);
-        this.beach.render(r, this.beachMode, W, H, this.t, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
+        this.beach.render(r, this.beachMode, W, H, this.beachT, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
       }
       if (STREET.has(om) && !C.ready && !this.beachK) { r.setRenderTarget(prevRT); this._loadoutBackdrop(r, opacity); }
       if (street > 0 && street < 1) {
@@ -3488,8 +3471,10 @@ export class Showcase {
         r.setRenderTarget(target); r.setClearColor(0x000000, 0); r.clear(true, true, false);
         C.render();
         r.setRenderTarget(prevRT);
-        this.compMat.uniforms.tMap.value = target.texture; this.compMat.uniforms.uOpacity.value = street * opacity;
+        const wave = this.beachMode === 'home' && this.beachK > 0 && !this.calm, u = this.compMat.uniforms;
+        u.tMap.value = target.texture; u.uOpacity.value = wave ? opacity : street * opacity; u.uWave.value = wave ? street : -1; u.uT.value = this.t;
         r.render(this.compScene, this.compCam);
+        u.uWave.value = -1;
       }
       this.scene.environment = G.env?.envMap || null;
       this.scene.environmentIntensity = (this.mood || MOODS.loadout).env;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1a0d2e">
+<meta name="theme-color" content="#1b95d1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,6 +11,7 @@
 <meta name="description" content="WATER RUMBLE: a 4v4 water-gun war. Soak the plaza, glide through your water, drench the other team.">
 <link rel="icon" type="image/png" href="assets/brand/icon-64.png">
 <link rel="apple-touch-icon" href="assets/brand/icon-180.png">
+<link rel="preload" href="assets/fonts/Baloo2-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/WRDisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/TitanOne-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -38,28 +39,49 @@
     if (window.visualViewport) visualViewport.addEventListener('resize', set);
   })();
 </script>
-<link rel="stylesheet" href="styles/ui.css">
-<link rel="stylesheet" href="styles/mobile.css">
-<link rel="stylesheet" href="styles/app.css">
-<link rel="stylesheet" href="styles/sunset.css">
-<link rel="stylesheet" href="styles/water.css">
-<link rel="stylesheet" href="styles/results.css">
-<link rel="stylesheet" href="styles/home.css">
-<link rel="stylesheet" href="styles/locker.css">
-<link rel="stylesheet" href="styles/play.css">
-<link rel="stylesheet" href="styles/boot.css">
+<link rel="preload" href="assets/boot/sea.webp" as="image">
 <link rel="preload" href="assets/menu/logo.webp" as="image">
-<link rel="preload" href="assets/brand/boot-beach.webp" as="image">
+<link rel="preload" href="assets/menu/home.webp" as="image">
 <style>
   /* touch-action: none is a prerequisite, not polish: Android Chrome ignores user-scalable=no, so without it the second
      finger of a look+fire gesture is read as a pinch and BOTH pointers get cancelled. overscroll-behavior stops a
      downward drag near the top from turning into pull-to-refresh mid-round. */
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1020; user-select: none; -webkit-user-select: none;
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b95d1; user-select: none; -webkit-user-select: none;
     touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; }
   #app { position: fixed; inset: 0; }
   #app canvas { display: block; width: 100%; height: 100%; outline: none; }
   #ui-root { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
-  #fade { position: fixed; inset: 0; background: #0d1020; opacity: 1; pointer-events: all; z-index: 50; transition: opacity 600ms ease; }
+  #fade { position: fixed; inset: 0; background: #0b3f60; opacity: 0; pointer-events: none; z-index: 50; transition: opacity 600ms ease; }
+  /* ---- opening the game: you start under the sea and come up to the beach of the main menu. Written here so it is the very
+     first thing on screen; src/ui/dive.js moves the waterline (.bo-level, and .bo-in the other way so the sea floor stays put). */
+  @font-face { font-family: 'Baloo 2'; src: url('assets/fonts/Baloo2-latin.woff2') format('woff2'); font-weight: 400 800; font-display: swap; }
+  @font-face { font-family: 'Rubik'; src: url('assets/fonts/Rubik-latin.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+  #boot { position: fixed; inset: 0; z-index: 45; overflow: hidden; color: #fff; line-height: 1; font-family: 'Baloo 2', system-ui, sans-serif;
+    --q: clamp(.86px, min(100vw / 956, 100vh / 440), 1.62px); --e: max(14px, 24 * var(--q)); --l: max(var(--e), env(safe-area-inset-left, 0px)); --t: max(12px, 12 * var(--q), env(safe-area-inset-top, 0px)); --b: max(14px, 16 * var(--q), env(safe-area-inset-bottom, 0px)); }
+  #boot img { display: block; -webkit-user-drag: none; }
+  .bo-sky { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; background: #7cc4ea; transform-origin: 0 0; transition: opacity .18s; }
+  .bo-level { position: absolute; inset: 0; transform: translate3d(0, -6%, 0); will-change: transform; }
+  .bo-clip { position: absolute; inset: 0 0 -12%; overflow: hidden; background: linear-gradient(#37dafb, #27a9df 45%, #2f9dbd); }
+  .bo-in { position: absolute; left: 0; right: 0; top: 0; height: calc(100% / 1.12); transform: translate3d(0, 6%, 0); will-change: transform; }
+  .bo-in img { position: absolute; left: 0; top: 0; width: 100%; height: 110%; object-fit: cover; object-position: 50% 100%; }
+  .bo-in::after { content: ''; position: absolute; inset: 0 0 -20%; background: radial-gradient(ellipse 46% 62% at 12% 88%, rgba(4, 62, 120, .62), rgba(4, 62, 120, 0)); }
+  .bo-top { position: absolute; left: 0; right: 0; top: 0; height: 15vh; background: linear-gradient(#2b9ddb, rgba(43, 157, 219, .5) 38%, rgba(43, 157, 219, 0)); }
+  .bo-wave { position: absolute; left: 0; bottom: 100%; margin-bottom: -1px; width: 200%; height: max(20px, 6.4vh); animation: bo-run 9s linear infinite; }
+  .bo-wave.is-far { opacity: .55; animation: bo-run 14s linear infinite reverse; height: max(25px, 8vh); }
+  .bo-in i { position: absolute; bottom: 6%; border-radius: 50%; background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .95) 0 9%, rgba(255, 255, 255, .18) 22%, rgba(200, 245, 255, .1) 55%, rgba(235, 255, 255, .65) 92%, rgba(255, 255, 255, 0)); animation: bo-rise 6s linear infinite both; }
+  .bo-logo { position: absolute; left: calc(var(--l) - 8 * var(--q)); top: var(--t); height: min(112 * var(--q), 100vh - var(--b) - max(50px, 58 * var(--q)) - 13vh - 86 * var(--q) - var(--t) - 4px); filter: drop-shadow(0 4px 8px rgba(6, 40, 90, .25)); }
+  .bo-num { position: absolute; left: var(--l); bottom: calc(var(--b) + max(50px, 58 * var(--q)) + 12 * var(--q)); text-shadow: 0 1px 3px rgba(4, 50, 100, .5), 0 2px 12px rgba(4, 50, 100, .5); }
+  .bo-num b { display: block; opacity: 0; transition: opacity .25s; margin-left: calc(-4 * var(--q)); font: italic 900 calc(74 * var(--q))/.92 'Rubik', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .bo-num b i { font-size: .5em; margin-left: .08em; }
+  .has-n .bo-num b { opacity: 1; }
+  .bo-to { display: block; font-size: max(14px, 17 * var(--q)); font-weight: 800; line-height: 1.15; }
+  .bo-tip { position: absolute; left: var(--l); bottom: var(--b); box-sizing: border-box; min-height: max(50px, 58 * var(--q)); max-width: min(calc(452 * var(--q)), 100vw - 2 * var(--l)); display: flex; flex-direction: column; justify-content: center; padding: calc(5 * var(--q)) calc(18 * var(--q)) calc(3 * var(--q)); border-radius: calc(17 * var(--q)); background: linear-gradient(180deg, rgba(44, 82, 136, .74), rgba(18, 42, 84, .8)); border: 1.5px solid rgba(190, 230, 255, .5); box-shadow: 0 4px 12px rgba(6, 24, 60, .25), inset 0 1px 0 rgba(255, 255, 255, .28); }
+  .bo-tip em { font: 800 max(11.5px, 12.5 * var(--q))/1.15 'Baloo 2', sans-serif; color: #a9ecff; } .bo-tip p { margin: 0; font-size: max(13px, 15 * var(--q)); font-weight: 700; line-height: 1.15; }
+  #boot.is-out { pointer-events: none; } #boot.is-out .bo-sky, #boot.is-out .bo-logo { opacity: 0; } #boot.is-out .bo-num, #boot.is-out .bo-tip { transition: opacity .22s; opacity: 0; }
+  @keyframes bo-run { to { transform: translateX(-50%); } }
+  @keyframes bo-rise { from { transform: translateY(0); opacity: 0; } 12% { opacity: 1; } 85% { opacity: .9; } to { transform: translate(14px, -96vh); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .bo-wave, .bo-in i { animation: none !important; } .bo-in i { opacity: 0; } #boot.is-out .bo-level { transition: opacity .3s !important; opacity: 0; } }
+  /* the menu waits for the water to go before its buttons come in */
+  .is-boot .hm, .is-boot .hm *, .is-boot .hm *::before, .is-boot .hm *::after { animation-play-state: paused !important; }
   /* Wide enough to read on a phone, scrollable so a long message is never clipped, and selectable so the text can be
      copied off the device. */
   #boot-error { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 60; color: #fff;
@@ -72,14 +94,53 @@
 </script>
 </head>
 <body>
+<div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Water Rumble">
+<img class="bo-sky" src="assets/menu/home.webp" alt="">
+<div class="bo-level"><svg class="bo-wave is-far" viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="M0 20.8 12.5 20.2 25 19.8 37.5 19.4 50 19.1 62.5 18.7 75 18.3 87.5 17.6 100 16.8 112.5 15.8 125 14.6 137.5 13.2 150 11.8 162.5 10.3 175 9.0 187.5 7.9 200 7.1 212.5 6.8 225 6.9 237.5 7.5 250 8.7 262.5 10.3 275 12.3 287.5 14.6 300 17.0 312.5 19.5 325 21.8 337.5 23.9 350 25.7 362.5 27.0 375 27.9 387.5 28.2 400 28.2 412.5 27.7 425 26.9 437.5 25.9 450 24.8 462.5 23.6 475 22.6 487.5 21.6 500 20.8 512.5 20.2 525 19.8 537.5 19.4 550 19.1 562.5 18.7 575 18.3 587.5 17.6 600 16.8 612.5 15.8 625 14.6 637.5 13.2 650 11.8 662.5 10.3 675 9.0 687.5 7.9 700 7.1 712.5 6.8 725 6.9 737.5 7.5 750 8.7 762.5 10.3 775 12.3 787.5 14.6 800 17.0 812.5 19.5 825 21.8 837.5 23.9 850 25.7 862.5 27.0 875 27.9 887.5 28.2 900 28.2 912.5 27.7 925 26.9 937.5 25.9 950 24.8 962.5 23.6 975 22.6 987.5 21.6 1000 20.8V41H0Z" fill="#8fe6fb"/></svg><svg class="bo-wave" viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="M0 25.3 12.5 26.6 25 27.4 37.5 27.7 50 27.5 62.5 26.9 75 26.0 87.5 24.9 100 23.6 112.5 22.4 125 21.2 137.5 20.1 150 19.2 162.5 18.6 175 18.0 187.5 17.6 200 17.3 212.5 16.9 225 16.5 237.5 15.9 250 15.2 262.5 14.2 275 13.1 287.5 11.9 300 10.5 312.5 9.2 325 8.0 337.5 7.0 350 6.3 362.5 6.1 375 6.3 387.5 7.0 400 8.3 412.5 9.9 425 12.0 437.5 14.3 450 16.8 462.5 19.2 475 21.6 487.5 23.6 500 25.3 512.5 26.6 525 27.4 537.5 27.7 550 27.5 562.5 26.9 575 26.0 587.5 24.9 600 23.6 612.5 22.4 625 21.2 637.5 20.1 650 19.2 662.5 18.6 675 18.0 687.5 17.6 700 17.3 712.5 16.9 725 16.5 737.5 15.9 750 15.2 762.5 14.2 775 13.1 787.5 11.9 800 10.5 812.5 9.2 825 8.0 837.5 7.0 850 6.3 862.5 6.1 875 6.3 887.5 7.0 900 8.3 912.5 9.9 925 12.0 937.5 14.3 950 16.8 962.5 19.2 975 21.6 987.5 23.6 1000 25.3V41H0Z" fill="#2b9ddb"/><path d="M0 25.3 12.5 26.6 25 27.4 37.5 27.7 50 27.5 62.5 26.9 75 26.0 87.5 24.9 100 23.6 112.5 22.4 125 21.2 137.5 20.1 150 19.2 162.5 18.6 175 18.0 187.5 17.6 200 17.3 212.5 16.9 225 16.5 237.5 15.9 250 15.2 262.5 14.2 275 13.1 287.5 11.9 300 10.5 312.5 9.2 325 8.0 337.5 7.0 350 6.3 362.5 6.1 375 6.3 387.5 7.0 400 8.3 412.5 9.9 425 12.0 437.5 14.3 450 16.8 462.5 19.2 475 21.6 487.5 23.6 500 25.3 512.5 26.6 525 27.4 537.5 27.7 550 27.5 562.5 26.9 575 26.0 587.5 24.9 600 23.6 612.5 22.4 625 21.2 637.5 20.1 650 19.2 662.5 18.6 675 18.0 687.5 17.6 700 17.3 712.5 16.9 725 16.5 737.5 15.9 750 15.2 762.5 14.2 775 13.1 787.5 11.9 800 10.5 812.5 9.2 825 8.0 837.5 7.0 850 6.3 862.5 6.1 875 6.3 887.5 7.0 900 8.3 912.5 9.9 925 12.0 937.5 14.3 950 16.8 962.5 19.2 975 21.6 987.5 23.6 1000 25.3" fill="none" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+<div class="bo-clip"><div class="bo-in"><img src="assets/boot/sea.webp" alt=""><i style="left:44%;width:16px;height:16px;animation-delay:0s;animation-duration:6.8s"></i><i style="left:46%;width:9px;height:9px;animation-delay:-2.6s;animation-duration:6.0s"></i><i style="left:43%;width:22px;height:22px;animation-delay:-4.4s;animation-duration:7.4s"></i><i style="left:70%;width:14px;height:14px;animation-delay:-1.3s;animation-duration:6.6s"></i><i style="left:80%;width:26px;height:26px;animation-delay:-3.4s;animation-duration:7.9s"></i><i style="left:77%;width:10px;height:10px;animation-delay:-5.1s;animation-duration:6.1s"></i><i style="left:62%;width:8px;height:8px;animation-delay:-0.7s;animation-duration:5.9s"></i><i style="left:91%;width:12px;height:12px;animation-delay:-2.9s;animation-duration:6.3s"></i><i style="left:30%;width:8px;height:8px;animation-delay:-3.9s;animation-duration:5.9s"></i></div><div class="bo-top"></div></div></div>
+<img class="bo-logo" src="assets/menu/logo.webp" alt="Water Rumble">
+<div class="bo-num"><b><span class="bo-n">0</span><i>%</i></b><span class="bo-to"></span></div>
+<div class="bo-tip"><em></em><p></p></div>
+</div>
+<script>
+  (function () {
+    var d = document, b = d.getElementById('boot'), es = /^es/i.test(navigator.language || ''), $ = function (q) { return b.querySelector(q); };
+    d.documentElement.classList.add('is-boot');
+    var tips = es ? ['Deslízate por tu agua para ir más rápido y recargar el tanque.', 'Muévete y juega en equipo para mojar más suelo.', 'En Guerra de agua gana el equipo que moje más suelo.', 'En Control de zona la zona se mueve: no la pierdas.']
+      : ['Ride your own water to move faster and refill your tank.', 'Keep moving and work as a team to soak more ground.', 'In Soak War, the team that soaks more ground wins.', 'In Zone Control the zone moves: keep up with it.'];
+    $('.bo-to').textContent = es ? 'Subiendo a la playa' : 'Coming up to the beach'; $('.bo-tip em').textContent = es ? 'Consejo' : 'Tip'; $('.bo-tip p').textContent = tips[Math.random() * tips.length | 0];
+    // the picture sits exactly where the menu will draw it (src/game/beach.js sceneFrame)
+    var fit = function () {
+      var W = innerWidth, H = innerHeight, s = Math.max(H / 1180, W / 1920), k = Math.min(H * 0.73, W * 0.37) / 1.62, f = function (v, m) { return Math.min(0, Math.max(m, v)); }, sky = $('.bo-sky').style;
+      sky.width = 1920 * s + 'px'; sky.height = 1180 * s + 'px'; sky.maxWidth = 'none';
+      sky.left = f(W * 0.715 - 1375 * s, W - 1920 * s) + 'px'; sky.top = f(H - k * 0.43 - 4 + H * 0.085 - 977 * s, H - 1180 * s) + 'px';
+    };
+    fit(); addEventListener('resize', fit);
+    // the water starts coming down at once, at the pace of the last time; dive.js takes over when the game arrives
+    var t = { page: 900, parts: 500, stage: 2600, sea: 500, water: 500, menu: 1200 }, all = 0, k;
+    try { var was = (JSON.parse(localStorage.getItem('wr.loadT')) || {}).boot; for (k in was) if (k in t) t[k] = was[k]; } catch (e) { /* private mode */ }
+    for (k in t) all += t[k];
+    if (!/introp=/.test(location.search)) requestAnimationFrame(function () {
+      var y = -6 + 80 * t.page / all, l = $('.bo-level').style, n = $('.bo-in').style;
+      l.transition = n.transition = 'transform ' + Math.max(1200, t.page * 1.6) + 'ms cubic-bezier(.2, .5, .5, 1)'; l.transform = 'translate3d(0,' + y + '%,0)'; n.transform = 'translate3d(0,' + -y + '%,0)';
+    });
+  })();
+</script>
+<link rel="stylesheet" href="styles/ui.css">
+<link rel="stylesheet" href="styles/mobile.css">
+<link rel="stylesheet" href="styles/app.css">
+<link rel="stylesheet" href="styles/sunset.css">
+<link rel="stylesheet" href="styles/water.css">
+<link rel="stylesheet" href="styles/results.css">
+<link rel="stylesheet" href="styles/home.css">
+<link rel="stylesheet" href="styles/locker.css">
+<link rel="stylesheet" href="styles/play.css">
+<link rel="stylesheet" href="styles/dive.css">
 <div id="app"></div>
 <div id="ui-root"></div>
 <div id="fade"></div>
 <div id="boot-error"></div>
 <script>
-  // fade in once the loading screen is mounted
-  window.addEventListener('DOMContentLoaded', () => setTimeout(() => { const f = document.getElementById('fade'); if (f) { f.style.opacity = '0'; f.style.pointerEvents = 'none'; } }, 60));
-
   // Remote error beacon. A phone has no console you can attach, so a failure there is otherwise invisible — and the
   // red box below can be missed or covered. A fire-and-forget GET to a path that cannot exist lands in the dev
   // server's log (tools/serve.py logs every 4xx together with its path), which is enough to diagnose the device from

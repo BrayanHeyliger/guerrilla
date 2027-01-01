@@ -402,6 +402,10 @@ Show the ground minimap in the corner during matches.|Enseña el minimapa en la 
 Default bot skill|Nivel de bots por defecto
 Starting difficulty for new matches.|Dificultad inicial de las partidas.
 Default match length|Duración por defecto
+Credits|Créditos
+The kids and code behind WATER RUMBLE|Los personajes y el código del juego.
+Privacy|Privacidad
+What the game saves, and where.|Qué guarda el juego y dónde.
 How long each Soak War lasts.|Cuánto dura cada Guerra de agua.
 Look speed, invert, aim assist and the full control reference.|Cámara, ayuda para apuntar y lista de controles.
 Quality tier, field of view and screen effects.|Calidad, campo de visión y efectos.

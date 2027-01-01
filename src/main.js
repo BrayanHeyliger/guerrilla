@@ -3,9 +3,11 @@ import { goSideways } from './ui/turn-gate.js';
 import { initJuice } from './game/juice.js';
 import { AimMark, Comeback } from './game/fp-extras.js';
 import { installSpanish } from './ui/i18n.js';
+import { BootDive, MatchDive, drawOwn } from './ui/dive.js';
 
 installSpanish();   // Spanish phones: every UI text, including the loading screen and the in-match HUD
 import { initEvents } from './game/events.js';
+import { initFun } from './game/fun.js';
 import { recordScore } from './ui/app.js';
 import { initShop, initSurfers, earn, owns, buy } from './game/shop.js';
 import { record as recordMission } from './game/missions.js';
@@ -48,7 +50,7 @@ import { SubSystem } from './game/subs.js';
 import { SpecialSystem } from './game/specials.js';
 import { CameraRig } from './game/cameraRig.js';
 import { ViewModel } from './game/viewmodel.js';
-import { Match } from './game/match.js';
+import { Match, botLooks } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
 import { ZoneMarks } from './fx/zoneMarks.js';
@@ -58,7 +60,7 @@ const params = new URLSearchParams(location.search);
 // dev-only: ?devstage lets an online-only stage (config onlineOnly — Cargo Terminal) boot as the backdrop and be walked
 // solo offline (never with bots); without it such a stage only ever loads for an online match
 const DEV_STAGE = params.has('devstage');
-const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 250); requestAnimationFrame(() => { clearTimeout(t); r(); }); });   // (a hidden page gets no frames: never wait on one)
 const REFRESH_RATES = [30, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]; // common display rates (Hz)
 
 // ------------------------------------------------------------------------------------------ persistence
@@ -94,6 +96,7 @@ async function loadModule(path, stubName) {
 class Game {
   async boot() {
     const t0 = performance.now();
+    const dive = new BootDive();   // the loading screen, already up (index.html)
     // real top-down thumbnails for the stage cards, generated from each layout's geometry
     for (const m of MAPS) { try { m.thumb = layoutThumbSVG(MAP_LAYOUTS[m.layout || m.id], m.theme); } catch (e) { console.warn('thumb', m.id, e); } }
     this.settings = G.settings = loadJSON('wr.settings', DEFAULT_SETTINGS);
@@ -205,7 +208,7 @@ class Game {
     this.uiRoot = document.getElementById('ui-root');
     this.fadeEl = document.getElementById('fade');
 
-    // UI first so the loading screen shows immediately
+    // UI first
     const [menusMod, hudMod] = await Promise.all([loadModule('./ui/menus.js'), loadModule('./ui/hud.js')]);
     this.menus = G.menus = menusMod.Menus ? new menusMod.Menus(this.uiRoot, this._menuApi()) : null;
     this.hud = G.hud = hudMod.HUD ? new hudMod.HUD(this.uiRoot, { playSound: (n, o) => G.audio?.play(n, o) }) : null;
@@ -214,8 +217,9 @@ class Game {
     this.hud?.setVisible(false);
     this.menus?.show('loading');
     this.bootMarks = [];
-    const progress = async (p, label) => { this.bootMarks.push([label, Math.round(performance.now() - t0)]); this.menus?.setLoading(p, label); await nextFrame(); };
-    await progress(0.05, 'Mixing water…');
+    // each step gets a frame so the water sets off for its next mark before the work that holds the thread
+    const step = async (name) => { this.bootMarks.push([name, Math.round(performance.now() - t0)]); dive.step(name); await nextFrame(); await nextFrame(); };
+    await step('parts');
 
     // renderer / scene
     this.R = new Renderer(app, this.settings);
@@ -372,7 +376,7 @@ class Game {
     this.CharacterClass = charMod.Character;
     try { this.PropKit = (await import('./world/props.js')).PropKit; } catch (e) { console.error('[wr] prop kit failed to load', e); this.PropKit = null; }
     G.audio = audioMod.audio; G.music = musicMod.music;
-    await progress(0.15, 'Building the plaza…');
+    await step('stage');
 
     // world
     // (old ?map=sunset links = Tidewater at dusk)
@@ -391,14 +395,14 @@ class Game {
     await this._buildWorld(map);
     this.zoneMarks = new ZoneMarks(scene);
     this.contactShadows = new ContactShadows(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
-    await progress(0.4, 'Filling the harbor…');
+    await step('sea');
     const B = G.level.bounds;
     G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, weather: this.weather, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
     if (G.env.envMap) scene.environment = G.env.envMap;
     // sky-fill balance (scene.environmentIntensity, hemisphere) + per-theme exposure are the environment theme's job
     // (Environment.setTheme), so a stage/time looks the same booted into or switched to mid-session
     G.renderer.toneMappingExposure = 0.94;
-    await progress(0.55, 'Teaching drops to swim…');
+    await step('water');
     G.projectiles = new Projectiles(scene);
     G.subs = new SubSystem(scene);
     G.specials = new SpecialSystem(scene);
@@ -428,7 +432,6 @@ class Game {
       gc.addListener('invite', () => { if (this.menus) { if (this.match && !this.match.attract) this.quitToMenu().then(() => this.menus.show('versus')); else this.menus.show('versus'); } });
       gc.authenticate().catch(() => {});
     }).catch(() => {});
-    await progress(0.7, 'Filling the drops…');
 
     this._setPalette(this._pickPalette());
     this._bindEvents();
@@ -436,30 +439,11 @@ class Game {
     this.aimMark = new AimMark();
     this.comeback = new Comeback(this);
     this.events = initEvents(this);
+    this.fun = initFun(this);
     this._startAttract();
-    // warm up: compile every shader now so the first shot/splat never hitches
-    await progress(0.85, 'Warming up…');
-    this._warmup();
-    // Shader compile. three.js's compileAsync calls compile() SYNCHRONOUSLY as its first statement — the extension
-    // only lets the driver do the work in the background while the main thread carries on. Without
-    // KHR_parallel_shader_compile (true of most Android phones, including the Adreno 730 this was debugged on) that
-    // becomes one blocking burst building every program in the scene back to back, and on that device the burst is
-    // what kills the WebGL context. Where the extension is absent, skip the burst: each material then builds its
-    // program the first time it is actually drawn, spread over the warm-up frames and the first seconds of the
-    // attract match — a few hitches instead of a dead context. ?lazycompile forces this path on a desktop that has
-    // the extension, so it can still be exercised without a phone.
-    const parallelCompile = !!G.renderer.getContext().getExtension('KHR_parallel_shader_compile');
-    if (parallelCompile && !params.has('lazycompile')) {
-      try { await G.renderer.compileAsync(scene, camera); } catch { G.renderer.compile(scene, camera); }
-    } else {
-      console.info('[wr] compiling shaders lazily (no KHR_parallel_shader_compile)');
-    }
-    for (const m of this._warmMeshes || []) { G.scene.remove(m); }
-    this._warmMeshes?.[0]?.geometry.dispose(); this._warmMeshes = null;
-    await progress(0.93, 'Warming up…');
-    for (let i = 0; i < 3; i++) { this._frame(1 / 60); await nextFrame(); }
-    await progress(1, 'Ready!');
-    await new Promise((r) => setTimeout(r, 250));
+    // The stage is not drawn and its shaders are not built here: no menu shows it. Entering a match does both behind its
+    // own loading screen (_warmWorld), for the buffer the match is really drawn into.
+    await step('menu');
 
     this.timer = new THREE.Timer(); this.timer.connect?.(document);
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60;
@@ -472,7 +456,8 @@ class Game {
       else { this._lastTs = undefined; this.timer.update(); }
     });
     G.mode = 'menu';
-    this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
+    this.menus?.show('main');
+    this._unlockAudio();
     if (this._died) {
       const [id, secs, gpu] = this._died.split('|'), name = MAPS.find((x) => x.id === id)?.name || id;
       const es = /^es/i.test(navigator.language || '');
@@ -484,6 +469,14 @@ class Game {
     if (!params.has('autostart') && !isTouchDevice()) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);
     this._applyAudioVolumes();
     requestAnimationFrame((t) => this._loop(t));
+    if (params.has('autostart')) dive.drop();
+    else {
+      // the menu comes up with its picture and its surfer in place (a slow picture never holds it for more than 4 s)
+      const until = performance.now() + 4000;
+      while (!this.showcase.fullFrame && performance.now() < until) await nextFrame();
+      await nextFrame(); await nextFrame();
+      dive.out();
+    }
     if (params.has('autostart')) {
       const pm = params.get('mode');
       this.api.startMatch({ mapId: map.id, difficulty: params.get('difficulty') || this.settings.difficulty, duration: +params.get('autostart') || undefined, mode: pm === 'boss' || pm === 'zones' || pm === 'tide' ? pm : 'turf' });
@@ -802,6 +795,7 @@ class Game {
     if (!this.showcase) return;
     if (s === 'loadout') this.showcase.showLoadout(this.profile.weapon || 'shooter', G.teamColors[0], this.profile.style);
     else if (s !== 'results') { if (this.showcase.mode === 'loadout') this.showcase.hide(); }
+    if (G.mode === 'menu' && (s === 'main' || s === 'mode' || s === 'setup')) setTimeout(() => { if (this.menus?.current === s) drawOwn(this.showcase, this.profile.style || {}, this.profile.weapon || 'shooter', G.teamColors[0]); }, 1500);   // for the loading screen of the match
     if (G.mode === 'menu') {
       if (s === 'title' || s === 'main' || s === 'setup' || s === 'settings' || s === 'howto' || s === 'credits' || s === 'loadout' || s === 'locker' || s === 'online' || s === 'lobby') {
         G.music?.setMenuLevel?.(s === 'setup' || s === 'loadout' || s === 'locker' || s === 'online' || s === 'lobby' ? 1 : 0);
@@ -823,10 +817,22 @@ class Game {
     } catch (e) { /* not initialised yet */ }
   }
 
+  // Sound needs a first touch (iPhone and browsers): with no title screen to tap, the first touch anywhere starts it.
+  _audioStart() {
+    if (this._audioOn) return;
+    this._audioOn = true; G.audio?.init?.(); this._applyAudioVolumes();
+    if (G.mode === 'menu') this._playMusic('menu');
+  }
+  _unlockAudio() {
+    const ev = ['pointerup', 'touchend', 'click', 'keydown'], go = () => { for (const e of ev) window.removeEventListener(e, go, true); this._audioStart(); };
+    for (const e of ev) window.addEventListener(e, go, true);
+  }
+
   // ---------------------------------------------------------------------------------------- input routing
   _onKey(e, repeat) {
     // first gesture unlocks audio
-    if (!this._audioOn) { this._audioOn = true; G.audio?.init?.(); this._applyAudioVolumes(); this._playMusic(this.menus?.current === 'title' || !this.menus ? 'title' : 'menu'); }
+    this._audioStart();
+    if (this._entering) return true;   // on the way into a match: the menu under the water takes no more keys
     if (G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current) {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause(); return true; }
       if (e.code === 'KeyL' && this.match.practice && !repeat) { this.openPracticeLoadout(); return true; }
@@ -999,10 +1005,10 @@ class Game {
     if (this.match) this.match.dispose();
     this.rig.dioFlip = false;
     G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
-    // (a humans-only stage — after an online match there — idles with nobody on it; ?devstage stands idle kids there
-    // for the render audits)
+    // Between matches the stage stands empty and is neither moved nor drawn (the menus have the beach behind them): this
+    // only leaves the engine's systems in a clean state. ?devstage shows it, with kids on it, for the render audits.
     const m = (this.match = G.match = new Match({ attract: true, duration: 99999, difficulty: 'normal', CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
-      noBots: mapNoBots(this.mapDef?.id), mannequins: DEV_STAGE }));
+      noBots: !DEV_STAGE || mapNoBots(this.mapDef?.id), mannequins: DEV_STAGE }));
     m.setup(); m.start();
     for (const a of m.actors) { a.respawnTimer = 0; }
     this.attractT = 0; this.shotT = 0; this.shotIdx = 0;
@@ -1071,12 +1077,14 @@ class Game {
     if (this._guideStarting) return;
     this._guideStarting = true;
     try {
-      await this.startMatch({ mapId: 'playa', practice: true });
+      await this.startMatch({ mapId: 'playa', practice: true, guide: true });
       if (this.match?.practice) this.guide = new Guide(this, { touch: this.touchMode });
     } finally { this._guideStarting = false; }
   }
 
   async startMatch(o = {}) {
+    if (this._entering) return;   // one at a time: a second press while the water is up
+    this._entering = true;
     this.guide?.dispose();
     const practice = !!o.practice;
     const opts = {
@@ -1093,24 +1101,33 @@ class Game {
     G.audio?.init?.();
     G.audio?.duck?.(1, 0.01);   // a new stage picked from the practice pause menu starts un-ducked
     this.input.requestLock();
-    this.menus?.show(null);
     if (this.touchMode) try { localStorage.setItem('wr.run', opts.mapId); } catch (e) { /* private mode */ }
-    await this._fade(1, 350);
-    G.music?.stop?.(0.3); this._musicTrack = null;
-    this.showcase.hide();
-    this.showcase.freePortraits?.();
-    if (this.match) this.match.dispose();
-    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
-    let map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
     // offline never plays an online-only stage (the menus don't offer one; a stray ?autostart / api call falls back)
+    let map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
     if (!mapOfflineOk(map.id) && !DEV_STAGE) {
       console.warn(`[wr] ${map.name} is online only — offline match on ${OFFLINE_MAPS[0].name} instead`);
       this.menus?.toast?.(`${map.name} is online only`);
       map = OFFLINE_MAPS[0];
     }
     if (opts.mode === 'boss' && !mapBossOk(map.id)) opts.mode = 'turf';
+    // who plays is settled now, so the loading screen shows the real teams
+    const style = this.profile.style || {}, weapon = this.profile.weapon || 'shooter', boss = opts.mode === 'boss', alone = practice || mapNoBots(map.id);
+    const looks = botLooks(style, boss ? BOSS_MODE.squad : MATCH.teamSize * 2), mates = alone ? 0 : (boss ? BOSS_MODE.squad : MATCH.teamSize) - 1;
+    const dive = new MatchDive({ map: map.id, mode: opts.mode, time: opts.time, colors: [this._pickPalette().a, this._pickPalette().b], me: style, weapon,
+      label: practice ? (o.guide ? 'guide' : 'practice') : null, teams: [[style, ...looks.slice(0, mates)], alone || boss ? [] : looks.slice(mates, mates + MATCH.teamSize)] });
+    try {
+    await dive.enter();
+    this.menus?.show(null, { wipe: false, instantLeave: true });   // covered now
+    this._loading = true;   // nothing of the world is drawn from here until _warmWorld
+    await dive.step('stage');
+    G.music?.stop?.(0.3); this._musicTrack = null;
+    this.showcase.hide();
+    this.showcase.freePortraits?.();
+    if (this.match) this.match.dispose();
+    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
     this._loadMusic(map, opts.mode);
     await this._buildWorld(map, opts.mode);   // no-op when this stage (+ mode variant) is already built
+    await dive.step('sky');
     const theme = mapTheme(map, opts.time);
     this.time = opts.time === 'dusk' || opts.time === 'night' ? opts.time : 'day';
     const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
@@ -1123,26 +1140,32 @@ class Game {
     this._applyNight();   // after any stage rebuild too (new prop kit / decor)
     this.mapDef = map;
     this._setPalette(this._pickPalette());
+    await dive.step('teams');
     const m = (this.match = G.match = new Match({
       attract: false, practice, duration: opts.duration, mode: opts.mode, difficulty: opts.difficulty, weapon: this.profile.weapon || 'shooter', sub: this._subFor(this.profile.weapon), special: this._specialFor(this.profile.weapon),
       playerName: this.profile.name || 'Player', CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
-      autopilot: params.has('autopilot'), style: this.profile.style || null, noBots: mapNoBots(map.id),   // (devstage: a solo walk)
+      autopilot: params.has('autopilot'), style, looks, noBots: mapNoBots(map.id),   // (devstage: a solo walk)
     }));
     m.setup();
-    await this._warmCharacters(m);
+    await this._warmCharacters(m, dive);
     this.showcase.freeTarget?.();
     this.minimap.setViewerTeam(0);
     G.mode = 'match';
     this.hud?.setVisible(false);
     this.hudPrompt = null; this._hintT = 0; this._hints = {};
     this.hud?.setPractice?.(practice);
-    m.start();
-    if (practice) {
-      // no intro fly-over: straight in, special charged so it can be tried right away
-      if (m.local) m.local.special = m.local.specialCost();
-      this.hud?.setVisible(true);
-    }
-    this._fade(0, 500);
+    await this._warmWorld(dive, m);
+    await new Promise((open) => dive.out(() => {
+      open();
+      if (this.match !== m) return;   // left already
+      m.start();
+      if (practice) {
+        // no intro fly-over: straight in, special charged so it can be tried right away
+        if (m.local) m.local.special = m.local.specialCost();
+        this.hud?.setVisible(true);
+      }
+    }));
+    } catch (e) { dive.drop(); this._loading = false; throw e; } finally { this._entering = false; }
   }
 
   _inPractice() { return !!(this.match && this.match.practice && G.mode === 'match'); }
@@ -1197,15 +1220,23 @@ class Game {
   // Build the host's match: same stage / time / palette / roster on every client; the intro starts on netMatchGo.
   async startNetMatch(cfg, nm) {
     G.audio?.init?.();
-    this.menus?.show(null);
-    await this._fade(1, 350);
+    const map = MAPS.find((m) => m.id === cfg.map) || MAPS[0];
+    const pal = this.settings.colorblind ? COLORBLIND_PALETTE : TEAM_PALETTES[cfg.palette] || TEAM_PALETTES[0];
+    // your team on the left, whichever side of the stage it starts on
+    const mine = cfg.roster.find((r) => r.owner === G.net.myId && !r.bot), us = mine ? mine.team : 0, side = (t) => cfg.roster.filter((r) => r.team === t).sort((x, y) => (y === mine) - (x === mine)).map((r) => r.style || {});
+    const dive = new MatchDive({ map: map.id, mode: cfg.mode, time: cfg.time, colors: us ? [pal.b, pal.a] : [pal.a, pal.b], teams: [side(us), side(1 - us)], me: mine?.style, weapon: mine?.weapon });
+    try {
+    await dive.enter();
+    this.menus?.show(null, { wipe: false, instantLeave: true });
+    this._loading = true;   // nothing of the world is drawn from here until _warmWorld
+    await dive.step('stage');
     G.music?.stop?.(0.3); this._musicTrack = null;
     this.showcase.hide();
     if (this.match) this.match.dispose();
     G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
-    const map = MAPS.find((m) => m.id === cfg.map) || MAPS[0];
     this._loadMusic(map, cfg.mode);
     await this._buildWorld(map, cfg.mode);   // no-op when this stage (+ mode variant) is already built
+    await dive.step('sky');
     const theme = mapTheme(map, cfg.time);
     this.time = cfg.time === 'dusk' ? 'dusk' : 'day';
     const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
@@ -1217,13 +1248,14 @@ class Game {
     }
     this._applyNight();
     this.mapDef = map;
-    this._setPalette(this.settings.colorblind ? COLORBLIND_PALETTE : TEAM_PALETTES[cfg.palette] || TEAM_PALETTES[0]);
+    this._setPalette(pal);
+    await dive.step('teams');
     const m = (this.match = G.match = new Match({
       attract: false, duration: cfg.duration, difficulty: cfg.difficulty, mode: cfg.mode, CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
       roster: cfg.roster, myId: G.net.myId, host: G.net.isHost, autopilot: params.has('autopilot'),
     }));
     m.setup();
-    await this._warmCharacters(m);   // before 'ready': nobody starts until every shader a squidkid can use is compiled
+    await this._warmCharacters(m, dive);   // before 'ready': nobody starts until every shader a squidkid can use is compiled
     this.showcase.freeTarget?.();
     nm.bind(m);
     this.lastMatchOpts = null;
@@ -1234,19 +1266,51 @@ class Game {
     // hold on the stage (not black) while the others finish loading
     if (m.local) { this.rig.follow(m.local, true); this.rig.yaw = m.local.team === 0 ? 0 : Math.PI; }
     this.rig.dioFlip = !!(m.local && m.local.team === 1);
-    this._fade(0, 450);
+    await this._warmWorld(dive, m);   // same: everybody's stage is drawn once before 'ready'
+    dive.out();
+    } catch (e) { dive.drop(); this._loading = false; throw e; }
   }
   // Compile every shader variant a squidkid can use this match (all detail tiers, their cross-fades, squid form,
   // weapons) and build every kid's tier meshes while the screen is still faded out, so none of it lands mid-match.
   // Programs are shared, so after the first kid of each weapon the rest are a few ms each.
-  async _warmCharacters(m) {
+  async _warmCharacters(m, dive) {
     // specials that put a model in the hand (zooka, blower, jetpack, stamp): build it for every kid who carries that
     // special now, inside the loading fade, instead of the first time they fire it mid-match (a hitch on phones)
     const SP_HELD = { zooka: 'sp_zooka', blower: 'sp_blower', jetpack: 'sp_jetgun', stamp: 'sp_stamp' };
     for (const a of m.actors) { const k = SP_HELD[a.specialId]; if (k && a.character?._getWeapon) try { a.character._getWeapon(k); } catch (e) { /* built on first use */ } }
-    const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[wr] warm', e)) : null).filter(Boolean);
+    const jobs = [];
+    for (const [i, a] of m.actors.entries()) {
+      if (!a.character?.warmAll) continue;
+      jobs.push(Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[wr] warm', e)));
+      dive?.part((i + 1) / m.actors.length); await nextFrame();   // one surfer at a time: the water moves with each
+    }
     if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[wr] boss warm', e)));
     if (jobs.length) await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 8000))]);   // never hang a load
+  }
+  // Build the programs of everything else in the match — stage, sky, sea, effects — and draw it a few times behind the
+  // loading screen. three.js keeps one program per kind of render target, so it is done for the one the match is drawn
+  // into. Where the browser can build them in the background (KHR_parallel_shader_compile: iPhone, Mac, most computers)
+  // the thread stays free meanwhile; where it cannot (many Android phones) asking for all of them in one go is what kills
+  // the 3D context, so there each one is built by the first frame that draws it, as it always was.
+  async _warmWorld(dive, m) {
+    await dive.step('shaders');
+    const r = G.renderer;
+    if (!this._fxWarm) { this._fxWarm = true; this._warmup(); }   // one of each effect, so the first shot of the first match finds its shaders built
+    this.rig.orbit(new THREE.Vector3(0, 1, 0), 34, 17, 0.05, 0);   // most of the stage in view
+    this.rig.update(0);
+    if (r.getContext().getExtension('KHR_parallel_shader_compile') && !params.has('lazycompile')) {
+      const rt = r.getRenderTarget();
+      let p = null;
+      try { r.setRenderTarget(G.post?.composer?.readBuffer || rt); p = r.compileAsync(G.scene, G.camera); } catch (e) { console.warn('[wr] warm world', e); } finally { r.setRenderTarget(rt); }
+      await Promise.race([Promise.resolve(p).catch(() => {}), new Promise((ok) => setTimeout(ok, 8000))]);   // never hang a load
+    }
+    await dive.step('first');
+    this._loading = false;
+    const from = this._drawn || 0, until = performance.now() + 12000;
+    while (this.match === m && (this._drawn || 0) < from + 3 && performance.now() < until && !document.hidden) await nextFrame();
+    for (const x of this._warmMeshes || []) G.scene.remove(x);
+    this._warmMeshes?.[0]?.geometry.dispose(); this._warmMeshes = null;
+    G.fx.clear?.();
   }
   netMatchGo() {
     const m = this.match;
@@ -1496,6 +1560,7 @@ class Game {
     if (cap && ts !== undefined && this._lastTs !== undefined && ts - this._lastTs < 1000 / cap - 2) return;
     this._lastTs = ts;
     this.timer.update(ts); let dt = Math.max(0, this.timer.getDelta());
+    if (this._loading) { G.net?.update?.(Math.min(dt, 1 / 24)); return; }   // a match is being put together behind its loading screen: only the connection goes on
     if (this.frozen || this._building) return;
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 0.5) { this.fps = Math.round(this.fpsN / this.fpsAcc); this.fpsAcc = 0; this.fpsN = 0; }
@@ -1607,14 +1672,16 @@ class Game {
     // the online lobby / hub stand in their own full-frame set (showcase): the attract match behind them is neither
     // simulated nor drawn while it's covered — it resumes exactly where it was when the set fades away
     const setUp = !!this.showcase?.fullFrame;
-    const hidden = setUp || (!!m?.attract && !!this.menus?.coversWorld);
-    this.R.setSharp(setUp);
+    const idle = !!m?.attract && !DEV_STAGE;
+    const hidden = setUp || idle || (!!m?.attract && !!this.menus?.coversWorld);
+    if (this.showcase) this.showcase.ground = idle && !this.menus?.coversWorld;
+    this.R.setSharp(setUp || idle);
     if (m && !(hidden && m.attract)) {
       m.updateController(dt);
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames
       for (let i = 0; i < sub; i++) m.update(dt / sub);
       if (m.replaying) rp.apply(); else if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
-      this.events?.update(dt); this._nightLamps(dt);
+      this.events?.update(dt); this.fun?.update(dt); this._nightLamps(dt);
       if (m.attract) this._updateAttract(dt);
       else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && (this.rig.mode !== 'path' || !m.boss)) this.rig.follow(m.local, true);
     }
@@ -1718,7 +1785,7 @@ class Game {
     const no3d = NO3D && G.mode !== 'match';
     if (!this._skipRender && !no3d) {
       this.R.resize();   // the canvas follows the window even while a picture screen covers the world
-      if (!hidden && this.menus?.current !== 'results') this.R.render();   // the results picture covers the world
+      if (!hidden && this.menus?.current !== 'results') { this.R.render(); this._drawn = (this._drawn || 0) + 1; }   // the results picture covers the world
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
     }
@@ -1850,7 +1917,7 @@ class Game {
 
   _padMenus() {
     const inp = this.input;
-    if (!inp.pad) return;
+    if (!inp.pad || this._entering) return;
     const pp = inp.padPressed;
     if (this.menus?.current) {
       const nav = (d) => this.menus.nav?.(d);

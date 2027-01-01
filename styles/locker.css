@@ -74,6 +74,7 @@
 .wr-sh[data-tint=sun] { --tile: url(../assets/shop/front-sun.webp); --roof-tile: url(../assets/shop/awning-sun.webp); }
 .wr-sh[data-tint=green] { --tile: url(../assets/shop/front-green.webp); --roof-tile: url(../assets/shop/awning-green.webp); }
 .wr-sh[data-tint=violet] { --tile: url(../assets/shop/front-violet.webp); --roof-tile: url(../assets/shop/awning-violet.webp); }
+.wr-arms > .wr-sh { animation: wr-sh-in .36s .1s cubic-bezier(.2, .9, .3, 1) backwards; }   /* Weapons opens with its shelf: it comes in with the rest */
 .wr-sh.is-in { animation: wr-sh-in .34s cubic-bezier(.2, .9, .3, 1); }
 @keyframes wr-sh-in { from { opacity: 0; transform: translateX(-46px); } }
 .wr-sh__front { position: absolute; inset: calc(var(--roof) * .5) 0 0; background: var(--tile) 0 0 / calc(var(--post) * 1) 100% repeat-x; border-radius: 3px; }
@@ -172,7 +173,7 @@ html:not(.is-touchui) .wr-lk__tab.is-focus::before { border-color: #7fe9ff; }
   .wr-lk__card b, .wr-lk__info > b { font-size: 24px; } .wr-lk__card span, .wr-lk__info > span { font-size: 16px; } .wr-lk__card { height: 52px; } .wr-lk__info { height: 62px; padding-left: 20px; }
 }
 @media (min-height: 600px) and (max-width: 1100px) { .wr-lk__tab { padding: 0 13px; } .iw-ui .wr-lk .wr-lk__tab { font-size: 14px; } }
-@media (prefers-reduced-motion: reduce) { .wr-sh.is-in, .wr-sh__it.is-pick img, .wr-lk__card.is-swap, .wr-lk__dice.is-roll i, .iw-ui .wr-lk .wr-buy.is-on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-arms > .wr-sh, .wr-sh.is-in, .wr-sh__it.is-pick img, .wr-lk__card.is-swap, .wr-lk__dice.is-roll i, .iw-ui .wr-lk .wr-buy.is-on { animation: none; } }
 @media (max-width: 700px) { .wr-lk__info:has(.wr-buy.is-on) > span { display: none; } }
 /* a phone's browser with its bar on show: the numbers, the buy button and the colours still fit in the front */
 @media (max-height: 345px) {
