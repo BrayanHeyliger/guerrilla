@@ -68,7 +68,7 @@ export function installWeapons(Menus, { h, clamp, safeCall, restartAnim, KIT_LIN
       if (this._starting) return;
       if (inPractice) { this._resume(); return; }
       this._starting = true; this._sfx('splat_big');
-      this._runWipe(() => { this._starting = false; safeCall(() => this.api.startPractice?.()); if (this.current === 'loadout') this.show(null, { instantLeave: true }); });
+      this._launch(() => this.api.startPractice?.());
     };
     const practice = h('button', { class: 'wr-lk__btn wr-lk__done' }, h('i', { html: PLAY }), h('span', null, inPractice ? 'Back to practice' : 'Practice'));
     this._bind(practice, { id: 'practice', accept: () => { this._sfx('ui_confirm'); goPractice(); } });

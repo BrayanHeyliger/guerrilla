@@ -40,10 +40,10 @@ export function createMenuWater(R = 0.86) {
     }`));
   rings.position.y = 0.004; group.add(rings);
 
-  // arcs of drops leaping off the rim
-  const JETS = 14, PER = 7;
+  // little leaps of drops off the rim: no two alike, and never a string of equal beads
+  const JETS = 17, PER = 9;
   const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: '#d8f3ff', transparent: true, opacity: 0.85, depthWrite: false }), JETS * PER);
+    new THREE.MeshBasicMaterial({ color: '#dff5ff', transparent: true, opacity: 0.72, depthWrite: false }), JETS * PER);
   drops.frustumCulled = false; group.add(drops);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
 
@@ -53,12 +53,13 @@ export function createMenuWater(R = 0.86) {
     for (let j = 0; j < JETS; j++) {
       const a = (j / JETS) * TAU + Math.sin(j * 12.9) * 0.18, tall = 0.16 + 0.12 * Math.abs(Math.sin(j * 4.7));
       for (let k = 0; k < PER; k++, i++) {
-        const u = (t * (0.75 + 0.2 * Math.sin(j * 2.1)) + k / PER + j * 0.37) % 1;
-        const r = R * (0.98 + 0.34 * u);
-        p.set(Math.sin(a) * r, 0.1 + tall * 4 * u * (1 - u) - 0.1 * u, Math.cos(a) * r);
+        const n1 = Math.sin(i * 91.7) * 0.5 + 0.5, n2 = Math.sin(i * 57.3 + 1.1), n3 = Math.sin(i * 23.9 + 2.7);
+        const u = (t * (0.75 + 0.2 * Math.sin(j * 2.1)) + (k + n2 * 0.9) / PER + j * 0.37 + 1) % 1;
+        const r = R * (0.98 + (0.34 + 0.1 * n3) * u), b = a + n2 * 0.11 * u, top = tall * (0.72 + 0.5 * n1);
+        p.set(Math.sin(b) * r, 0.1 + top * 4 * u * (1 - u) - 0.1 * u, Math.cos(b) * r);
         d.set(Math.sin(a) * R * 0.34, tall * 4 * (1 - 2 * u) - 0.1, Math.cos(a) * R * 0.34).normalize();
-        const size = 0.014 * (1 - 0.6 * u) * Math.min(1, u * 8);
-        s.set(size, size * 2.1, size);
+        const size = (0.004 + 0.011 * n1 * n1) * (1 - 0.5 * u) * Math.min(1, u * 8);
+        s.set(size, size * (1.3 + n1), size);
         drops.setMatrixAt(i, m.compose(p, q.setFromUnitVectors(up, d), s));
       }
     }

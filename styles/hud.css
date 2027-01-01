@@ -1330,3 +1330,29 @@ body.iw-dio-on .iw-xh, body.iw-dio-on .iw-mks, body.iw-dio-on .iw-map, body.iw-d
 .wr-back.is-tapped { background: rgba(21, 150, 255, .95); }
 @keyframes wr-back { from { opacity: 0; scale: .8; } }
 @media (prefers-reduced-motion: reduce) { .wr-back { animation: none; } }
+
+/* the lead tube under the clock (game/fun.js) */
+.wr-lead { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; width: 196px; display: none; flex-direction: column; align-items: center; pointer-events: none; }
+.wr-lead.is-on { display: flex; }
+.wr-lead__tube { position: relative; width: 100%; height: 14px; border-radius: 999px; overflow: hidden; border: 2px solid rgba(255, 255, 255, .92); box-shadow: 0 2px 8px rgba(4, 30, 60, .45); background: #0c2c4a; }
+.wr-lead__tube i { position: absolute; top: 0; bottom: 0; } .wr-lead__tube .a { left: 0; } .wr-lead__tube .b { inset: 0; }
+.wr-lead__tube .a { z-index: 1; }
+.wr-lead__tube .w { position: absolute; z-index: 1; top: 0; height: 100%; width: 12px; margin-left: -1px; }
+.wr-lead__tube em { position: absolute; inset: 0; z-index: 2; border-radius: inherit; background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .06) 46%, rgba(0, 20, 50, .22)); }
+.wr-lead__tube::after { content: ''; position: absolute; z-index: 3; left: 50%; top: 0; bottom: 0; width: 2px; translate: -50% 0; background: rgba(255, 255, 255, .85); }
+.wr-lead.is-hidden .wr-lead__tube > * { filter: saturate(.25) brightness(1.15); }
+.wr-lead.is-rush .wr-lead__tube { box-shadow: 0 0 0 2px rgba(255, 210, 63, .95), 0 0 16px rgba(255, 210, 63, .8); }
+.wr-lead__call { position: absolute; top: calc(100% + 7px); white-space: nowrap; padding: 5px 14px 6px; border-radius: 999px; font: 400 16px / 1.1 'WR Display', 'Titan One', sans-serif; color: #fff; background: rgba(8, 44, 84, .82); border: 2px solid #fff; opacity: 0; scale: .7; transition: opacity .18s, scale .28s cubic-bezier(.34, 1.8, .64, 1); }
+.wr-lead__call.is-on { opacity: 1; scale: 1; }
+.wr-lead__call.is-up { background: var(--self); } .wr-lead__call.is-down { background: var(--enemy); } .wr-lead__call.is-rush { background: #f2a900; font-size: 20px; padding: 6px 18px 8px; border-radius: 20px; text-align: center; }
+.wr-lead__call small { display: block; margin-top: 2px; font: 800 12px / 1.15 'Rubik', system-ui, sans-serif; }
+@media (max-width: 760px) { .wr-lead__call.is-rush { font-size: 17px; padding: 4px 10px 6px; border-radius: 16px; } .wr-lead__call small { font-size: 10.5px; } }
+.iw-hud:has(.wr-lead.is-on) .iw-turf { margin-top: 22px; }
+.iw-hud:has(.wr-lead__call.is-on) .iw-turf { opacity: 0; }
+body:has(.wr-lead__call.is-on) .wr-event { top: 34%; }
+
+body:has(.wr-event.is-on) .iw-turf { opacity: 0; }   /* they share the spot under the clock */
+/* one call at a time up there */
+.iw-hud:has(.iw-call) .wr-lead__call:not(.is-rush) { opacity: 0; }
+body:has(.wr-lead__call.is-on.is-rush) :is(.iw-call, .iw-kill__splat) { visibility: hidden; }
+.iw-hud:has(.wr-lead.is-on) .iw-callouts { margin-top: 14px; }

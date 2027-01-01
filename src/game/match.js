@@ -15,6 +15,16 @@ import { BossMode, BOSS_MODE } from '../boss/bossMode.js';
 
 const _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 
+/** Looks for n bots: every other one is one of the cast, the rest surfers in clothes of their own; yours is left out. */
+export function botLooks(mine, n) {
+  const kids = shuffle(LOOK_ACTIVE_TOONS.filter((k) => k !== mine?.toon)), cast = shuffle(CAST_IDS.filter((k) => k !== mine?.char));
+  return Array.from({ length: n }, (_, i) => {
+    if (i % 2 === 0) return { ...castStyle(cast[(i / 2) % cast.length]), gun: 0 };
+    const k = kids[((i - 1) / 2) % kids.length];
+    return { ...randomStyle(), ...(presetStyle(k) || {}), toon: k };
+  });
+}
+
 export class Match {
   constructor(opts) {
     this.opts = opts;          // { duration, difficulty, attract, practice, playerName, weapon, CharacterClass, input, rig, mode }
@@ -58,9 +68,8 @@ export class Match {
     const names = shuffle([...BOT_NAMES]);
     let ni = 0;
     // every bot gets a different surfer kid (yours left out), so nobody has a twin until the 12 run out
-    const kids = shuffle(LOOK_ACTIVE_TOONS.filter((k) => k !== o.style?.toon));
-    let ti = 0, bi = 0;
-    const cast = shuffle(CAST_IDS.filter((k) => k !== o.style?.char));   // every other bot is one of the cast
+    const looks = o.looks || botLooks(o.style, this.mode === 'boss' ? BOSS_MODE.squad : MATCH.teamSize * 2);   // (the loading screen shows them first)
+    let bi = 0;
     const boss = this.mode === 'boss';
     // humans-only stage (config noBots) offline: a match is just you (the ?devstage walk), the attract backdrop nobody
     // (o.mannequins: idle, brainless kids for the render audits)
@@ -78,11 +87,7 @@ export class Match {
           team, slot: s, weapon: weapons[s], sub, special, isLocal, isBot: !isLocal,
           name: isLocal ? (o.playerName || 'You') : names[ni++ % names.length],
           // your look from the Locker (an empty style resolves from your name); bots get random looks
-          style: isLocal ? { ...(o.style || {}) } : (() => {
-            const n = bi++;
-            if (n % 2 === 0) return { ...castStyle(cast[(n / 2) % cast.length]), gun: 0 };
-            const k = kids[ti++ % kids.length]; return { ...randomStyle(), ...(presetStyle(k) || {}), toon: k };
-          })(), CharacterClass,
+          style: isLocal ? { ...(o.style || {}) } : looks[bi++ % looks.length], CharacterClass,
         });
         if (isLocal && o.style) { /* reserved for future customisation */ }
         G.scene.add(a.character.root);

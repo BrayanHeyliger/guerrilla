@@ -224,6 +224,8 @@ const SETTINGS_TABS = [
     { key: 'minimap', label: 'Minimap', type: 'toggle', help: 'Show the ground minimap in the corner during matches.' },
     { key: 'difficulty', label: 'Default bot skill', type: 'seg', options: null, help: 'Starting difficulty for new matches.' },
     { key: 'matchLength', label: 'Default match length', type: 'seg', options: null, help: 'How long each Soak War lasts.' },
+    { key: '_credits', label: 'Credits', type: 'link', to: 'credits', help: 'The kids and code behind WATER RUMBLE' },
+    ...(TOUCH_UI ? [{ key: '_privacy', label: 'Privacy', type: 'link', to: 'privacy', help: 'What the game saves, and where.' }] : []),
   ] },
 ];
 const TAB_BLURB = {
@@ -619,10 +621,14 @@ export class Menus {
     if (performance.now() - this._shownAt < 200) return; // swallow the key that opened this screen
     const s = this._scr;
     if (s && s.onBack) { s.onBack(); return; }
+    this._leave();
+  }
+  /** to the screen this one was opened from */
+  _leave() {
     if (this._stack.length > 1) {
       this._sfx('ui_back');
       this.show(this._stack[this._stack.length - 2], { pop: true, back: true });
-    } else if (['mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'online'].includes(this.current)) {
+    } else if (['mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'privacy', 'online'].includes(this.current)) {
       this._sfx('ui_back'); // opened directly by the engine: fall back to the main menu
       this.show('main', { back: true });
     }
@@ -964,23 +970,25 @@ export class Menus {
       this._burstAt(this._scr.el.querySelector('.iw-ss__frame'), { count: 14, dist: 16, size: 2.2 });
       this._sfx('splat_big');
     }
-    this._runWipe(() => {
-      this._starting = false;
-      safeCall(() => this.api.startMatch && this.api.startMatch(cfg));
-      if (this.current === 'setup') this.show(null, { instantLeave: true });
-    });
+    this._launch(() => this.api.startMatch?.(cfg));
   }
+  // into a match: the water of its loading screen (dive.js) comes up over this screen, and the engine takes it away underneath
+  _launch(go) { setTimeout(() => { this._starting = false; safeCall(go); }, 140); }
 
 
   /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
-  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false, weapon = null } = {}) {
+  _portraitInto(host, { kind = 'head', size = 128, style = null, smile = false, weapon = null } = {}, tries = 0) {
     const sc = G.game && G.game.showcase;
     if (!sc || !sc.portrait) return;
     const look = style || this._style();
     const [a] = this._accent();
     safeCall(() => sc.portrait({ style: look, color: a, kind, size, smile, weapon: weapon || this._loadout().weapon }, (cv) => {
-      if (!cv || !host.isConnected) return;
+      if (!host.isConnected) return;
+      if (!cv) {   // the picture did not come back in time (a slow phone just out of a match): ask again
+        if (tries < 3) setTimeout(() => { if (host.isConnected) this._portraitInto(host, { kind, size, style, smile, weapon }, tries + 1); }, 1500);
+        return;
+      }
       const img = h('span', { class: 'iw-portrait' });
       img.appendChild(cv);
       const old = host.querySelector('.iw-portrait');
@@ -1217,7 +1225,7 @@ export class Menus {
       const tab = SETTINGS_TABS[tabIdx];
       tab.rows.forEach((r, i) => {
         let ctrl;
-        if (r.type === 'link') ctrl = { el: h('span', { class: 'iw-row__link' }, 'VIEW', h('i', { html: GLYPHS.next })), accept: () => { this._sfx('ui_click'); if (r.label === 'How to play' && this.api.startGuide && !(G.match && !G.match.attract)) this.api.startGuide(); else this._go('howto'); } };
+        if (r.type === 'link') ctrl = { el: h('span', { class: 'iw-row__link' }, 'VIEW', h('i', { html: GLYPHS.next })), accept: () => { this._sfx('ui_click'); if (r.to) this._go(r.to); else if (r.label === 'How to play' && this.api.startGuide && !(G.match && !G.match.attract)) this.api.startGuide(); else this._go('howto'); } };
         else if (r.type === 'slider') ctrl = this._slider(r, s[r.key]);
         else if (r.type === 'toggle') ctrl = this._toggle(r, s[r.key]);
         else {
@@ -2965,7 +2973,7 @@ export class Menus {
       { id: 'stage', label: 'NEW STAGE', icon: GLYPHS.map, cls: 'iw-btn--menu', accept: () => {
         if (this._starting) return;
         this._starting = true;
-        this._runWipe(() => { this._starting = false; safeCall(() => this.api.practiceNewStage && this.api.practiceNewStage()); if (this.current === 'pause') this.show(null, { instantLeave: true }); });
+        this._launch(() => this.api.practiceNewStage?.());
       } },
       { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
       { id: 'quit', label: 'END PRACTICE', icon: GLYPHS.close, cls: 'iw-btn--menu iw-btn--danger', accept: () => { safeCall(() => this.api.quitPractice && this.api.quitPractice()); } },
