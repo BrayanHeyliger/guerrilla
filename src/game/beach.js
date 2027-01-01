@@ -62,6 +62,9 @@ export class Beach {
     return t;
   }
 
+  // menu pictures leave the chip while a match runs; three.js uploads them again the next time one is drawn
+  freeTextures() { for (const t of this.tex.values()) t.map.dispose(); }
+
   _quad(file) {
     const t = this._texture(file);
     const mat = new THREE.MeshBasicMaterial({ map: t.map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });

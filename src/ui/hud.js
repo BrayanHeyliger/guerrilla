@@ -674,6 +674,7 @@ export class HUD {
   _startMatchHud(match) {
     this._turfAcc = 0; this._turfTotal = 0; this._turfShown = 0; this._turfT = 0;
     this._kills = { times: [], streak: 0, first: false, lastKiller: null, dealt: new Map(), perActor: new Map() };
+    this._byName = null;   // last match's players
     this._clearDamageDirs();
     this.kcards.innerHTML = ''; this.callouts.innerHTML = ''; this.tpops.innerHTML = '';
     this._updDeaths(null); this.jnote.classList.remove('is-on');

@@ -602,6 +602,7 @@ class Game {
       if (level.layoutHash !== meta.hash) { console.warn(`[wr] lightmap for ${layoutId} is stale — re-run tools/bake-ao.mjs`); level.lightSize = 0; for (const f of level.faces) f.light = null; return null; }
       const tex = await new THREE.TextureLoader().loadAsync(`assets/lightmaps/${layoutId}.png?h=${meta.hash}`);
       tex.colorSpace = THREE.NoColorSpace;
+      tex.format = THREE.RedFormat;   // the bake is grey and only .r is read: 5 MB on the chip instead of 21
       tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter;
       tex.anisotropy = 4;
       return tex;
@@ -1104,6 +1105,7 @@ class Game {
     }));
     m.setup();
     await this._warmCharacters(m);
+    this.showcase.freeTarget?.();
     this.minimap.setViewerTeam(0);
     G.mode = 'match';
     this.hud?.setVisible(false);
@@ -1196,6 +1198,7 @@ class Game {
     }));
     m.setup();
     await this._warmCharacters(m);   // before 'ready': nobody starts until every shader a squidkid can use is compiled
+    this.showcase.freeTarget?.();
     nm.bind(m);
     this.lastMatchOpts = null;
     this.minimap.setViewerTeam(m.local ? m.local.team : 0);

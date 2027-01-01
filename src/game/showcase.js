@@ -3040,6 +3040,12 @@ export class Showcase {
   }
 
   /** A match needs the memory: drop the menu pictures and their render targets (they are drawn again when asked). */
+  /** A match is up: nobody sees the podium until the menus return, so its full-screen target (~45 MB on a phone) goes. */
+  freeTarget() {
+    this._rt?.dispose(); this._rt = null;
+    for (const l of [this.key, this.lob?.key]) if (l?.shadow?.map) { l.shadow.map.depthTexture?.dispose(); l.shadow.map.dispose(); l.shadow.map = null; }
+    this.beach?.freeTextures?.();
+  }
   freePortraits() {
     this._pq = [];
     this._pcache.clear();
