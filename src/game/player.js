@@ -30,7 +30,7 @@ export class PlayerController {
     this.enabled = true;
     this.edgeT = 0;
     this.assist = { target: null, yaw: 0, pitch: 0, has: false, strength: 0 };
-    // Super Jump planned on the TAB map while splatted: { kind: 'ally' | 'beacon', target, name }. Picking only queues it;
+    // Wave Jump planned on the TAB map while splatted: { kind: 'ally' | 'beacon', target, name }. Picking only queues it;
     // it launches (the normal charge + flight) the moment you respawn — see launchQueuedJump(), called on 'respawn'
     this.jumpQueue = null;
   }
@@ -41,7 +41,7 @@ export class PlayerController {
     if (!this.enabled) {
       it.move.set(0, 0, 0); it.fire = it.jump = it.squid = it.sub = it.special = false;
       this.assist.has = false; rig.aiming = false;
-      // splatted in a live round: the TAB map still opens, to plan the Super Jump you'll take on respawn
+      // splatted in a live round: the TAB map still opens, to plan the Wave Jump you'll take on respawn
       const m = G.match;
       const planning = !!(m && !a.alive && m.state === 'playing' && !m.paused);
       this.mapHeld = planning && (inp.down('Tab') || inp.down('KeyM') || inp.padButton(8) || inp.touch.map);
@@ -175,9 +175,9 @@ export class PlayerController {
     }
   }
 
-  // ---- Super Jump planned while splatted -------------------------------------------------------------------------
+  // ---- Wave Jump planned while splatted -------------------------------------------------------------------------
   // Queue (or change) the jump for the respawn. kind 'base' clears the plan: you drop in at base anyway. A splatted
-  // teammate can't be picked (they come back at base); one mid Super Jump can (you land where they come down).
+  // teammate can't be picked (they come back at base); one mid Wave Jump can (you land where they come down).
   // Returns true when the pick was taken. Never jumps: the actor is splatted.
   queueJump(kind, target) {
     const a = this.a;
@@ -211,11 +211,11 @@ export class PlayerController {
     const why = this._queueGone(this.jumpQueue);
     if (!why) return;
     this.jumpQueue = null;
-    G.hud?.jumpNote?.(`${why} — Super Jump cancelled`);
+    G.hud?.jumpNote?.(`${why} — Wave Jump cancelled`);
     G.audio?.play('ui_error', { volume: 0.45 });
   }
 
-  // On respawn (main.js 'respawn' handler): launch the planned jump through the normal Super Jump (charge + flight).
+  // On respawn (main.js 'respawn' handler): launch the planned jump through the normal Wave Jump (charge + flight).
   // A target that's gone by now cancels it with a short note. Returns true if a jump started.
   launchQueuedJump() {
     const q = this.jumpQueue, a = this.a;
@@ -224,7 +224,7 @@ export class PlayerController {
     const why = this._queueGone(q);
     let ok = false;
     if (!why) ok = q.kind === 'beacon' ? !!G.subs?.jumpToBeacon(a, q.target) : a.superJump(q.target);
-    if (!ok) { G.hud?.jumpNote?.(`${why || 'Can’t Super Jump right now'} — Super Jump cancelled`); G.audio?.play('ui_error', { volume: 0.45 }); }
+    if (!ok) { G.hud?.jumpNote?.(`${why || 'Can’t Wave Jump right now'} — Wave Jump cancelled`); G.audio?.play('ui_error', { volume: 0.45 }); }
     return ok;
   }
 

@@ -201,11 +201,11 @@ export const BladeFX = {
       const after = s.t - s.dur;
       u.uFade.value = after <= 0 ? 1 : Math.max(0, 1 - after / s.fade);
       if (s.a && s.a.alive) this._place(s);
-      if (after > s.fade || !s.a || !s.a.alive) { s.busy = false; s.grp.visible = false; this.live.splice(i, 1); }
+      if (after > s.fade || !s.a || !s.a.alive) { s.busy = false; s.a = null; s.grp.visible = false; this.live.splice(i, 1); }
     }
   },
   clear() {
-    for (const s of this.live) { s.busy = false; s.grp.visible = false; }
+    for (const s of this.live) { s.busy = false; s.a = null; s.grp.visible = false; }
     this.live.length = 0;
     for (const w of this.waves) { w.busy = false; w.mesh.visible = false; }
   },

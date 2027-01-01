@@ -9,6 +9,9 @@ struct CapacitorApp: App {
         WindowGroup {
             CapacitorView()
                 .ignoresSafeArea()
+                // the thumbs live at the edges: the first swipe there stays in the game, the home bar stays dim
+                .defersSystemGestures(on: .all)
+                .persistentSystemOverlays(.hidden)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

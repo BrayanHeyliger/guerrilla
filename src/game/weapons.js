@@ -6,6 +6,7 @@
 // ballistic launch-pitch correction (same integrator as the flight) so, inside the weapon's range, they land on the
 // crosshair instead of dropping under it; spread is a cone around that corrected line (shooter: first-shot accurate,
 // blooms with sustained fire, recovers when you let go). Hit tests use the victim's visual (smoothed) body.
+import { NX } from '../core/next.js';
 import * as THREE from 'three';
 import { G, emit, clamp, lerp, smoothstep } from '../core/ctx.js';
 import { WEAPONS, SUB, SPECIALS, PLAYER } from '../config.js';
@@ -56,6 +57,7 @@ export class WeaponRunner {
     this.slosh = -1; this.streaming = false; this.burstDur = 0; this.burstFrac = 0;
     this.spinLoop?.stop(0.08); this.spinLoop = null;
     this.kit = null;   // kit weapons (kits/*.js) keep their per-runner state here
+    this.heat = 0; this.salvo = 0;
     MAIN_KITS[this.a?.weapon?.kind]?.reset?.(this);
   }
   onDeath() { this.reset(); }
@@ -88,7 +90,7 @@ export class WeaponRunner {
     if (this.flickRecover > 0) return lerp(PLAYER.runSpeed, w.moveSpeedFiring * 0.6, this.flickRecover / 0.18);
     if (this.charging) return lerp(PLAYER.runSpeed * 0.7, w.moveSpeedFiring, Math.min(1, this.charge * 3));
     if (this.firingT > 0) return w.moveSpeedFiring;
-    return PLAYER.runSpeed;
+    return PLAYER.runSpeed * (w.runMul ?? 1);
   }
 
   // current shot cone half-angle in degrees (HUD crosshair should use this)
@@ -165,12 +167,14 @@ export class WeaponRunner {
 
   _auto(dt, inp, w) {
     const a = this.a;
-    if (!inp.fire) { if (this.cooldown < 0) this.cooldown = 0; return; }
+    // a burst gun finishes its three shots even if the trigger is let go
+    if (!inp.fire && !(w.burst && this.salvo % w.burst)) { if (this.cooldown < 0) this.cooldown = 0; this.heat = 0; return; }
     this.firingT = 0.35;
+    if (w.rampTo) this.heat = (this.heat || 0) + dt;
     a.fireFacing = 0.5;
     let guard = 0;
     while (this.cooldown <= 0 && guard++ < 3) {
-      if (a.ink < w.inkPerShot) { this._empty(); this.cooldown += w.fireInterval; break; }
+      if (a.ink < w.inkPerShot) { this._empty(); this.cooldown += w.fireInterval; this.salvo = 0; break; }
       a.ink -= w.inkPerShot;
       a.lastFire = 0;
       this.spread = this._spreadDeg(w);
@@ -178,7 +182,9 @@ export class WeaponRunner {
       else G.projectiles.fireBlaster(a, w, this.spread);
       this.bloom = Math.min(1, this.bloom + (w.bloomPerShot ?? 0.3));
       a.character.trigger('shoot');
-      this.cooldown += w.fireInterval;
+      if (w.burst) { this.salvo = (this.salvo || 0) + 1; this.cooldown += this.salvo % w.burst ? w.burstGap : w.fireInterval; }
+      else if (w.rampTo) this.cooldown += lerp(w.fireInterval, w.rampTo, Math.min(1, this.heat / w.rampTime));
+      else this.cooldown += w.fireInterval;
     }
   }
 
@@ -677,9 +683,26 @@ function makeBlobMaterial() {
         {
           float iwRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
           totalEmissiveRadiance += vColor.rgb * (0.16 + 0.55 * iwRim);
-        }`);
+          if (uNx > 0.5) {
+            // clear water: what is behind the drop, bent through it (upside down: ground on top, sky below), tinted by
+            // the team, with a bright caustic where the sun comes out on the far side
+            vec3 iwV = normalize(vViewPosition);
+            vec3 iwR = (vec4(refract(-iwV, normal, 0.75), 0.0) * viewMatrix).xyz;
+            vec3 iwBg = mix(vec3(0.3, 0.55, 0.85), vec3(0.95, 0.82, 0.56), smoothstep(-0.35, 0.3, iwR.y));
+            vec3 iwT = vColor.rgb / max(max(vColor.r, vColor.g), max(vColor.b, 1e-3));
+            vec3 iwC = iwBg * mix(vec3(1.0), iwT, 0.62);
+            #if NUM_DIR_LIGHTS > 0
+              float iwHot = pow(clamp(dot(refract(-iwV, normal, 0.75), directionalLights[0].direction) * 0.5 + 0.5, 0.0, 1.0), 14.0);
+              iwC += mix(vec3(1.0), iwT, 0.35) * iwHot * 1.1;
+            #endif
+            totalEmissiveRadiance = iwC * 0.62 + mix(vec3(1.0), iwT, 0.4) * iwRim * 0.5;
+            diffuseColor.rgb *= 0.22;
+          }
+        }`)
+      .replace('#include <common>', '#include <common>\nuniform float uNx;');
+    sh.uniforms.uNx = NX;
   };
-  mat.customProgramCacheKey = () => 'iw-blob-3';
+  mat.customProgramCacheKey = () => 'iw-blob-4';
   return mat;
 }
 
@@ -841,6 +864,7 @@ export class Projectiles {
 
   clear() {
     for (const p of this.list) this.pool.push(p);
+    for (const p of this.pool) p.owner = null;   // a spare shot must not keep the player who fired it last
     this.list.length = 0;
     for (const b of this.bombs) this._freeBomb(b);
     this.bombs.length = 0;
@@ -907,7 +931,7 @@ export class Projectiles {
     const m = e.muzzle || a.pos, dir = e.dir || a.aimDir;
     const near = a._nearCamera();
     switch (w.kind) {
-      case 'shooter': if (near) { G.audio?.play('shoot_shooter', { pos: m, volume: 0.4 }); G.fx?.muzzle(m, dir, a.color, 'shooter'); } break;
+      case 'shooter': if (near) { G.audio?.play('shoot_shooter', { pos: m, volume: 0.4, pitch: w.sfxPitch ?? 1 }); G.fx?.muzzle(m, dir, a.color, 'shooter'); } break;
       case 'dualies': if (near) { G.audio?.play('shoot_dualies', { pos: m, volume: 0.36, pitch: e.hand ? 1.05 : 0.97 }); G.fx?.muzzle(m, dir, a.color, 'shooter'); } break;
       case 'splatling': if (near) { G.audio?.play('shoot_splatling', { pos: m, volume: 0.33 }); G.fx?.muzzle(m, dir, a.color, 'shooter'); } break;
       case 'blaster': if (near) { G.audio?.play('shoot_blaster', { pos: m, volume: 0.5 }); G.audio?.play('blaster_pump', { pos: m, volume: 0.4, delay: 0.27 }); } break;
@@ -1052,13 +1076,13 @@ export class Projectiles {
     this._spread(dir, spreadDeg ?? (a.grounded ? w.spreadGround : w.spreadAir));
     const p = this._new();
     // trail starts ~2.5 m out so shots never drip on the shooter's own feet
-    Object.assign(p, { type: 'shot', owner: a, team: a.team, age: 0, life: 1.2, straight: w.straightTime, radius: w.impactRadius, damage: w.damage, size: 0.15, trail: -(2.5 - w.trailEvery), trailEvery: w.trailEvery, trailRadius: w.trailRadius, grav: 28, drag: 0.8, seed: Math.random(),
+    Object.assign(p, { type: 'shot', owner: a, team: a.team, age: 0, life: 1.2, straight: w.straightTime, radius: w.impactRadius, damage: w.damage, size: w.dropSize ?? 0.15, trail: -(2.5 - w.trailEvery), trailEvery: w.trailEvery, trailRadius: w.trailRadius, grav: 28, drag: 0.8, seed: Math.random(),
       vis: 0.1 + Math.random() * 0.012, tail0: 0.8, tailK: 1.3, wob: 0.035, wobF: 26, nose: 0.3, sats: 3 });
     p.pos.copy(m); p.prev.copy(m); p.start.copy(m);
     p.vel.copy(dir).multiplyScalar(w.projSpeed);
     this._push(p);
     if (a.isLocal || a._nearCamera()) {
-      G.audio?.play('shoot_shooter', { pos: a.isLocal ? undefined : m, volume: a.isLocal ? 0.55 : 0.4 });
+      G.audio?.play('shoot_shooter', { pos: a.isLocal ? undefined : m, volume: a.isLocal ? 0.55 : 0.4, pitch: w.sfxPitch ?? 1 });
       G.fx?.muzzle(m, dir, a.color, 'shooter');
     }
     emit('weapon:fire', { actor: a, weapon: w.id, muzzle: m.clone(), dir: dir.clone() });

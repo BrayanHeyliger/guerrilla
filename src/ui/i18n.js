@@ -5,6 +5,7 @@ export const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.lang
 
 // one phrase per line: English|Español
 const TABLE = `
+INCOMING!|¡AHÍ VIENE!
 Bounces, then bursts.|Rebota y explota.
 Sticks, then blows up.|Se pega y explota.
 Pops on impact.|Explota al tocar.
@@ -64,7 +65,7 @@ Murk Bomb Barrage|Lluvia de niebla
 Bubble Guard|Escudo burbuja
 Deep Sonar|Sonar
 Vortex Strike|Remolino
-Twister Zooka|Bazuca tornado
+Twister Cannon|Cañón tornado
 Howl Box|Altavoz
 Rogue Wave|Ola salvaje
 Bubble Blower|Pompero
@@ -160,6 +161,85 @@ OUTFIT|Ropa
 HOODS|Gorros
 HOOD|Gorro
 CASCOS|Cascos
+Motorbike|Moto
+Racing|Carreras
+Little Ears|Orejitas
+Bubble Visor|Burbuja
+Dome|Domo
+Hard Hat|Constructor
+Propeller|Hélice
+Kitty|Gatito
+Frog|Rana
+Penguin|Pingüino
+Panda|Panda
+Pumpkin|Calabaza
+Football|Fútbol
+Dinosaur|Dinosaurio
+Viking|Vikingo
+Alien|Alien
+Punk|Punk
+Deep Diver|Buzo
+Rocket|Cohete
+Unicorn|Unicornio
+Disco|Disco
+Dragon|Dragón
+Crab Pro|Cangrejo Pro
+Beach Shark|Tiburón playero
+Beach Crab|Cangrejo playero
+Scallop|Concha
+Beach Doughnut|Dona playera
+Mango|Mango
+Beach Melon|Sandía playera
+Little Sun|Solecito
+Baseball Cap|Gorra
+Wool Hat|Gorro de lana
+Straw Hat|De paja
+Cowboy Hat|Vaquero
+Sailor Hat|Marinero
+Party Hat|Fiesta
+Flower Crown|Flores
+Propeller Cap|Hélice
+Pirate Hat|Pirata
+Top Hat|De copa
+Royal Crown|Corona
+Sun Visor|Visera
+Beret|Boina
+Bandana|Pañuelo
+Headset|Audífonos
+Cat Ears|Orejas de gato
+Froggy Hat|Ranita
+Pineapple Hat|Piñita
+Shell Tiara|Concha
+Swim Goggles|Gafas de nado
+Dive Mask|Buceo
+Surf Shades|Gafas surf
+Snorkel|Snorkel
+Star Shades|Estrella
+Round Specs|Redondos
+Sunglasses|De sol
+Square Specs|Cuadrados
+Aviators|Aviador
+Cat-Eye Shades|Ojo de gato
+Heart Shades|Corazón
+3D Glasses|Cine 3D
+Shutter Shades|Persiana
+Pufferfish|Pez Globo
+Conch|Caracola
+Claw|Pinza
+Walrus|Morsa
+Sperm Whale|Cachalote
+Hammerhead|Martillo
+HELMETS|Cascos
+HATS|Gorros
+MASKS|Máscaras
+HELMET|Casco
+HAT|Gorro
+MASK|Máscara
+No helmet|Sin casco
+No hat|Sin gorro
+No mask|Sin máscara
+GORROS|Gorros
+GORRO|Gorro
 CASCO|Casco
 Sin casco|Sin casco
 TOP|Camiseta
@@ -175,6 +255,12 @@ SKIN TONE|Piel
 NAME|Nombre
 WEARING|Llevas
 SHUFFLE|Al azar
+Your surfer|Tu surfista
+Nothing|Nada
+More|Más
+The one you have now.|El que tienes ahora.
+You are wearing it.|Lo llevas puesto.
+This is how it looks on you.|Así te queda puesto.
 Shuffle|Al azar
 Wear|Poner
 Tabs|Pestañas
@@ -230,10 +316,16 @@ Stage|Mapa
 Day · Dusk|Día · Atardecer
 DAY|Día
 DUSK|Atardecer
+NIGHT|Noche
 Bright sun, crisp shadows.|Sol fuerte y sombras marcadas.
+Full moon, lit windows, a silver sea.|Luna llena, ventanas encendidas y mar de plata.
 Low sun, long shadows, harbour lights.|Sol bajo, sombras largas y luces del puerto.
 Chill|Fácil
-Fresh|Normal
+Normal|Normal
+SPLASH!|¡AL AGUA!
+SEE YOU IN THE WAVES!|¡NOS VEMOS EN EL AGUA!
+Beach Rookie|Novato de playa
+SKY HOPS|SALTOS AL CIELO
 Fierce|Difícil
 Relaxed bots with shaky aim. Great for learning the ropes.|Bots tranquilos y con mala puntería. Ideal para aprender.
 Balanced bots that push ground and fight back.|Bots equilibrados que avanzan y se defienden.
@@ -289,7 +381,7 @@ Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes clo
 Show FPS counter|Mostrar FPS
 Displays frames per second in the corner during matches.|Muestra los cuadros por segundo en una esquina.
 Frame rate limit|Límite de cuadros
-Max|Máx.
+Max.|Máx.
 Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.|Máx. sigue tu pantalla. Con 60 va más estable y gasta menos batería.
 Fullscreen|Pantalla completa
 Fill the whole display. Also ⌃⌘F or F11.|Ocupa toda la pantalla.
@@ -331,7 +423,7 @@ Fire|Disparar
 Surf / dive|Surf / bucear
 Jump|Saltar
 Aim bomb · release to throw|Apunta la bomba · suelta para lanzar
-"Yeah!" cheer|Animar
+Team cheer|Animar
 Map|Mapa
 Pause|Pausa
 Left thumb, anywhere|Pulgar izquierdo, donde sea
@@ -353,7 +445,7 @@ Soak the ground in your team’s color. When time runs out, the team with the mo
 Dive to refill|Bucea para recargar
 Hold SURF on your own water: you become a drop, move fast, hide and refill your tank.|Mantén SURF en tu agua: te haces gota, vas rápido, te escondes y recargas.
 Surf over the rest|Surfea lo demás
-Hold SURF anywhere else to ride your board — and shoot from it. It lasts 4 seconds, then recharges.|Mantén SURF en otro suelo para ir en la tabla y disparar. Dura 4 segundos y se recarga.
+Hold SURF anywhere else and your propulsor carries you, over gaps too. Jump and hold SURF to dive into the floor as a shark. 4 seconds, then it recharges.|Mantén SURF en otro suelo y el propulsor te lleva, también sobre los huecos. Salta y mantén SURF para meterte en el piso como tiburón. Dura 4 segundos y se recarga.
 Climb soaked walls|Sube paredes mojadas
 Soak a wall, then glide straight up it as a drop to reach high ground.|Moja una pared y súbela en forma de gota.
 Take the zone|Toma la zona
@@ -481,6 +573,8 @@ SOAKS|Mojados
 SOAKED|Mojado
 SOAKED!|¡Empapado!
 SOAKED BY|Te mojó
+Tap twice to come back|Toca dos veces para volver
+Press Space twice to come back|Pulsa dos veces Espacio para volver
 YOUR MATCH|Tu partida
 YOUR TEAM|Tu equipo
 RIVALS|Rivales
@@ -489,6 +583,10 @@ OVERTIME|Prórroga
 OVERTIME!|¡Prórroga!
 VICTORY!|¡Victoria!
 DEFEAT|Derrota
+MATCH SUMMARY|Resumen de la partida
+VICTORY|Victoria
+Squad|Equipo
+Level|Nivel
 IT GOT AWAY|Se escapó
 YOUR MEDALS|Tus medallas
 COUNT TO ZERO|Cuenta a cero
@@ -543,17 +641,17 @@ POISONED|Envenenado
 LOW WATER|Poca agua
 CAN’T USE|No disponible
 MAP|Mapa
-SUPER JUMP|Súper salto
+WAVE JUMP|Salto de ola
 Base|Base
 Pick a landing spot|Elige dónde caer
-YEAH!|¡Vamos!
+GO!|¡Vamos!
 1 minute left!|¡Queda 1 minuto!
 TIME'S UP!|¡Tiempo!
 SPECIAL!|¡Especial!
 KNOCKOUT!|¡Nocaut!
 KNOCKOUT|Nocaut
 RESPAWN|Vuelves en
-Hold [TAB] to plan a Super Jump|Mantén [TAB] para el súper salto
+Hold [TAB] to plan a Wave Jump|Mantén [TAB] para el salto de ola
 IT'S A TIE!|¡Empate!
 JUDGING|Contando
 WIPEOUT!|¡Revolcón!
@@ -595,6 +693,11 @@ TRIPLE SPLASH|Triple disparo
 BUBBLE SHIELD|Escudo burbuja
 LIFE RING!|¡Salvavidas!
 BIG WAVE!|¡Ola gigante!
+GIANT BUCKET!|¡Cubo gigante!
+Giant bucket|Cubo gigante
+Get out from under it|Sal de debajo
+It falls in your colour|Cae de tu color
+Run: it is theirs|Corre: es del rival
 Surf it or jump over it|Súrfala o sáltala
 NICE RIDE!|¡Buena ola!
 Speed up for 5 seconds|Más rápido 5 segundos
@@ -631,6 +734,9 @@ Roll out wide stripes of ground. Flick for a crushing splash.|Moja franjas ancha
 Hold to charge, release for a long piercing line. Full charge soaks.|Mantén para cargar y suelta. Carga llena empapa.
 Slow shots that burst mid-air. Direct hits soak instantly.|Disparos lentos que explotan en el aire. Directo empapa.
 A shark with a mouthful of water.|Un tiburón con la boca llena de agua.
+Twin tusk barrels. Hold the trigger and it speeds up.|Dos colmillos como cañones. Si no sueltas, dispara más rápido.
+Big, slow water shots that cover a wide patch. Three hits soak.|Chorros grandes y lentos que mojan mucho. Con tres, empapa.
+A long rifle that fires three precise shots at a time.|Rifle largo que dispara tres tiros precisos a la vez.
 The crab blaster. Sprays a steady stream of water blobs.|La pistola cangrejo. Lanza un chorro continuo.
 Hops along and spits a steady stream.|Salta y escupe un chorro continuo.
 A coconut with a straw and plenty of juice.|Un coco con pajita y mucho jugo.
@@ -641,16 +747,16 @@ None|Ninguno
 Keep pushing!|¡Sigue empujando!
 Shoot the wave!|¡Dispara a la ola!
 Shoot the wave to push it back!|¡Dispara a la ola para devolverla!
-Hold the MAP button to plan a Super Jump|Mantén el botón del mapa para el súper salto
+Hold the MAP button to plan a Wave Jump|Mantén el botón del mapa para el salto de ola
 Special ready! Press the WAVE button|¡Especial listo! Toca el botón de la ola
 Low water! Hold the SURF button in your water to refill|¡Poca agua! Mantén SURF en tu agua para recargar
 Hold the SURF button to swim in your water and refill|Mantén SURF para bucear en tu agua y recargar
 A teammate is charging a Cheer Orb — press the HORN button to cheer it on!|Un compañero carga una esfera: ¡anímalo!
 Practice · L to change loadout · ESC for the practice menu|Práctica
-Tap a teammate to Super Jump · tap the map button to close|Toca a un compañero para saltar · cierra con el mapa
-PLAN YOUR SUPER JUMP|Elige tu súper salto
+Tap a teammate to Wave Jump · tap the map button to close|Toca a un compañero para saltar · cierra con el mapa
+PLAN YOUR WAVE JUMP|Elige tu salto de ola
 Plan a jump to a teammate|Planear salto a un compañero
-Super Jump to a teammate|Saltar hacia un compañero
+Wave Jump to a teammate|Saltar hacia un compañero
 STAGE MAP|Mapa
 BASE|Base
 BEACON|Baliza
@@ -697,6 +803,7 @@ Bee|Abeja
 King|Rey
 Fish|Pez
 Footballer|Futbolista
+Neon|Neón
 Spritzer|Rociador
 Swell Roller|Rodillo Ola
 Glint Charger|Destello
@@ -793,6 +900,26 @@ Shades on, always sunny.|Con gafas, siempre soleado.
 Soft, puffy, never dry.|Suave y esponjoso, nunca seco.
 Three flavours, one bite missing.|Tres sabores y un mordisco.
 A little sour, very fresh.|Un poco ácido, muy fresco.
+Curly puff, eyes on the waves.|Rizos arriba y ojos en las olas.
+First in the water.|Siempre al agua antes que nadie.
+Always shining.|Siempre brillando.
+Side-steps every shot.|Esquiva cada disparo.
+Big smile.|Gran sonrisa.
+Slow and sure.|Sin prisa y sin fallar.
+Full of sunshine.|Pura luz.
+Fuzzy and fast.|Peludo y veloz.
+Sharp aim.|Puntería fina.
+Calm under fire.|Nada de nervios.
+Hears every wave.|Oye cada ola.
+Sweet but sneaky.|Dulce, pero con maña.
+Calm aim.|Apunta con calma.
+Fresh as a summer slice.|Frescura de verano.
+Tough outside, sweet inside.|Dura por fuera, dulce por dentro.
+Always on holiday.|Siempre de vacaciones.
+Keeps it cool.|No pierde la calma.
+Always sunny.|Siempre con sol.
+Never dry.|Nunca se seca.
+Full of surprises.|Llena de sorpresas.
 The leader.|La líder.
 Strong and kind.|Fuerte y bonachón.
 Always curious.|Siempre curiosa.
@@ -863,6 +990,7 @@ Dealt the most damage to the boss|Más daño al jefe
 Most weak-point hits|Más golpes débiles
 Popped the most crablets|Más cangrejitos
 Washed the most boss water away|Limpió más agua del jefe
+A Caribbean and Hawaiian water park: slides round the centre tower, gingerbread houses, tiki bars and a volcano out at sea.|Un parque acuático caribeño y hawaiano: toboganes en la torre, casas de colores, bares tiki y un volcán en el mar.
 Painted balcony houses, a giant sand castle and two piers over warm water: take the lifeguard deck and rule the beach.|Casas de colores, un castillo de arena gigante y dos muelles: toma la torre y domina la playa.
 A Victorian seaside square: fight round the Jubilee clock tower, under the colonnade and along the promenade.|Plaza junto al mar: pelea alrededor del reloj, bajo los arcos y por el paseo.
 A container terminal at shift change: a gantry crane straddles the pier between two moored ships. Mind the water.|Puerto de contenedores con una grúa entre dos barcos. Cuidado con el agua.
@@ -888,7 +1016,7 @@ Become an unstoppable giant wave. Race through any water (even the enemy's) and 
 Blow up to three giant bubbles that wall off an area. Shoot them (you or your team) to set off a huge water blast.|Sopla hasta tres burbujas gigantes. Dispárales para que exploten.
 Hover over the stage firing powerful blasts — jump for a boost. When it runs out you super jump back to where you took off (marked for everyone to see).|Vuela disparando. Al terminar vuelves al punto de salida, que todos ven.
 Charge forward smashing with a giant stamp: each swing deflects attacks from the front and smashes bombs before they go off, but it turns slowly and is open from the sides and back. Swing mid-air for a flip that reaches further and hits behind you too. Throw it (sub) as a long-range blast — that ends the special.|Avanza golpeando con un sello gigante que frena ataques de frente. Lánzalo para terminar con una explosión.
-Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates' "Yeah!" cheers (C) charge it faster and top up their own special.|Carga una bola de agua y lánzala. Los ánimos de tu equipo la cargan antes.
+Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates' cheers (C) charge it faster and top up their own special.|Carga una bola de agua y lánzala. Los ánimos de tu equipo la cargan antes.
 Cloaked in a mysterious aura, your sub becomes a grapple: latch onto walls from afar and zip over, main weapon in hand. You super jump back when it ends (marked for everyone to see).|Tu bomba se vuelve un gancho para volar entre paredes. Al terminar vuelves al inicio.
 Ride a crab tank: gatling on fire, mortar on sub, roll into an armoured ball with swim. The tank can be shot down, and you're exposed from above and behind.|Monta un tanque cangrejo. Pueden tumbarlo y te ven por arriba y por detrás.
 Bounces, arms when it lands, then bursts. Soaks anyone close.|Rebota, cae y explota. Moja a quien esté cerca.
@@ -899,7 +1027,7 @@ Bursts into a sensing cloud. Foes it touches are tracked for your whole team. No
 Drops a wall of falling water that stops enemy players and shots. It fades over time, faster when shot.|Pared de agua que frena rivales y disparos.
 Sticks to any surface and sprays water around it in pulses, until it is shot or you get soaked.|Se pega y riega a su alrededor hasta que lo rompan.
 Planted at your feet and hidden in your water. Foes who come close are hit and tracked. Two at a time.|Mina oculta en tu agua. Golpea y marca al que se acerque.
-A super-jump point for your team. Place up to three; each takes two jumps.|Punto de súper salto para tu equipo. Hasta tres.
+A super-jump point for your team. Place up to three; each takes two jumps.|Punto de salto de ola para tu equipo. Hasta tres.
 Releases a poison mist that slows foes and drains their water. A direct hit keeps them poisoned until the mist fades.|Niebla que frena rivales y les quita agua.
 Hold to shake it up (mash jump, keep moving): up to three blasts that hop it forward.|Agítala antes de lanzar: hasta tres explosiones.
 Waddles after foes it senses near where it lands, noisily. Blows up where it lands if nobody is near.|Camina hacia los rivales cercanos y explota.
@@ -929,11 +1057,12 @@ const PATTERNS = [
   [/^(\d+) LOOKS$/i, '$1 estilos'],
   [/^NEED (.*) MORE$/i, 'Faltan $1'],
   [/^Swipe to see all (\d+) weapons ›$/i, 'Desliza para ver las $1 armas ›'],
-  [/^([\d.,]+) MORE$/i, '$1 más'],
+  [/^([\d.,]+) MORE$/i, '$1'],
   [/^BUY$/i, 'Comprar'],
   [/^BUY (.+)$/i, 'Comprar $1'],
   [/^LV\.? (\d+)$/i, 'Niv. $1'],
   [/^LEVEL (\d+)$/i, 'Nivel $1'],
+  [/^Opens at level (\d+)$/i, 'Se abre en el nivel $1'],
   [/^Reach level (\d+) to unlock$/i, 'Llega al nivel $1 para desbloquearlo'],
   [/^(\d+) 4 V 4$/i, '$1 4 contra 4'],
   [/^(.*?)\s*Uses (\d+)% of your water\.$/i, (m, a, n) => `${es(a) ?? a} Gasta ${n}% del agua.`.trim()],
@@ -948,7 +1077,7 @@ const PATTERNS = [
   [/^Soaked (\d+)×$/i, 'Mojado $1×'],
   [/^(\d[\d,.]*)p · 0 soaks$/i, '$1 p · 0 mojados'],
   [/^(.+) WINS!$/i, (m, a) => `¡Gana ${es(a) ?? a}!`],
-  [/^SUPER JUMP → (.+)$/i, 'Súper salto → $1'],
+  [/^WAVE JUMP → (.+)$/i, 'Salto de ola → $1'],
   [/^(\d+) bots? join (the squad|in)$/i, 'Entran $1 bots'],
   [/^(\d+) of (\d+) ready$/i, '$1 de $2 listos'],
   [/^(.+) joined the room$/i, '$1 entró a la sala'],
@@ -997,6 +1126,7 @@ export function es(src) {
     const parts = s.split(' · '), done = parts.map((x) => es(x));
     if (done.some((x) => x != null)) out = parts.map((x, i) => done[i] ?? x).join(' · ');
   }
+  if (out == null && /[^!]!$/.test(s)) { const inner = es(s.slice(0, -1)); if (inner != null) out = `¡${inner}!`; }   // "TWISTER CANNON!"
   if (out == null) return null;
   return s === s.toUpperCase() && /[A-Z]{2}/.test(s) ? out.toUpperCase() : out;
 }

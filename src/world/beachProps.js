@@ -17,10 +17,10 @@ export function registerBeach(D, H) {
     build(B, o) {
       B.aoBase = null;
       const W = o.width ?? 8, Ht = o.height ?? 5, seed = o.seed ?? 0;
-      if (W >= 3 && Ht >= 2.4) D.playa_house.build(B, { width: W, height: Ht, accent: ACCENT[seed % 5], flat: Ht < 3.5 });
+      if (W >= 3 && Ht >= 2.4) D.playa_house.build(B, { width: W, height: Ht, accent: (o.acc || ACCENT)[seed % 5], flat: Ht < 3.5 });
       if (Ht >= 3.2 && W >= 4) {   // striped awning over the ground floor
         const n = Math.floor(W / 0.6);
-        for (let i = 0; i < n; i++) B.box(ns('paint'), i % 2 ? C.white : STRIPE[seed % 3], W / n + 0.01, 0.05, 1.0, -W / 2 + (i + 0.5) * (W / n), Math.min(2.75, Ht - 0.4), 0.52, { rx: 0.32, r: 0.01 });
+        for (let i = 0; i < n; i++) B.box(ns('paint'), i % 2 ? C.white : o.acc ? o.acc[seed % 5] : STRIPE[seed % 3], W / n + 0.01, 0.05, 1.0, -W / 2 + (i + 0.5) * (W / n), Math.min(2.75, Ht - 0.4), 0.52, { rx: 0.32, r: 0.01 });
       }
     },
   };
@@ -105,8 +105,9 @@ export function registerBeach(D, H) {
           B.tor(ns('wood'), '#e8d6a8', m * 0.6, 0.035, 0, h / 2 - 0.25, 0, { rs: 5, ts: 12, rx: HP });
         } else if (h <= 1.4) {
           // timber crate / painted bench box: planks + a darker frame
-          const painted = r > 0.62, base = painted ? PASTEL[Math.floor(r * 97) % PASTEL.length] : C.woodLt;
+          const painted = r > 0.62, base = painted ? (o.kit || PASTEL)[Math.floor(r * 97) % 7] : C.woodLt;
           B.box('wood', base, w, h, d, 0, 0, 0, { r: Math.min(0.05, m * 0.15) });
+          if (o.isle && m > 0.5) for (let i = 0; i < Math.min(10, Math.floor(L * 3)); i++) B.sph(ns('gloss'), ['#ff2f6d', '#ffd21f', '#ffffff', '#ff7a1a'][(i + Math.floor(r * 9)) % 4], 0.07, (h3(i, r, 1) - 0.5) * (w - 0.2), h / 2 + 0.03, (h3(i, r, 2) - 0.5) * (d - 0.2), { ws: 6, hs: 4, sy: 0.5 });
           const nb = Math.max(1, Math.floor(h / 0.28));
           for (let i = 1; i <= nb; i++) B.box(ns('wood'), painted ? H.shade(base, 0.85) : C.woodDk, w + 0.02, 0.03, d + 0.02, 0, -h / 2 + i * (h / (nb + 1)), 0, { r: 0.01 });
           if (L > 1.2 && m > 0.5 && r < 0.3) {   // a towel or a board on top now and then
@@ -114,10 +115,11 @@ export function registerBeach(D, H) {
           }
         } else {
           // beach hut: pastel walls, white corner trim and cap, doors / windows on the long faces
-          const wall = PASTEL[Math.floor(r * 89) % PASTEL.length];
+          const pal = o.kit || PASTEL, wall = pal[Math.floor(r * 89) % pal.length];
           B.box('paint', wall, w, h, d, 0, 0, 0, { r: 0.05 });
           for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) B.box(ns('paint'), C.white, 0.12, h, 0.12, sx * (w / 2 - 0.04), 0, sz * (d / 2 - 0.04), { r: 0.02 });
-          B.box('paint', c.roof ? C.thatch : C.white, w + 0.16, 0.16, d + 0.16, 0, h / 2 + 0.06, 0, { r: 0.04 });
+          B.box(o.isle || c.roof ? 'thatch' : 'paint', o.isle || c.roof ? C.thatch : C.white, w + (o.isle ? 0.5 : 0.16), 0.16, d + (o.isle ? 0.5 : 0.16), 0, h / 2 + 0.06, 0, { r: 0.04 });
+          if (o.isle) for (let i = 0; i < Math.min(90, Math.floor((w + d) * 5)); i++) { const t = (i / Math.min(90, Math.floor((w + d) * 5))) * 2 * (w + d + 1); const W2 = w + 0.46, D2 = d + 0.46; const [x, z] = t < W2 ? [t - W2 / 2, D2 / 2] : t < W2 + D2 ? [W2 / 2, D2 / 2 - (t - W2)] : t < 2 * W2 + D2 ? [W2 / 2 - (t - W2 - D2), -D2 / 2] : [-W2 / 2, -D2 / 2 + (t - 2 * W2 - D2)]; B.box(ns('wood'), i % 2 ? '#d6a44c' : '#a97a2e', 0.2, 0.3, 0.2, x, h / 2 - 0.1, z, { r: 0.02, ry: h3(i, r, 3) }); }
           if (h >= 2.0) {
             for (const [nx, nz, fw] of [[0, 1, w], [0, -1, w], [1, 0, d], [-1, 0, d]]) {
               if (fw < 1.6) continue;
@@ -125,7 +127,7 @@ export function registerBeach(D, H) {
               B.push(nx * w / 2, 0, nz * d / 2, Math.atan2(nx, nz));
               for (let i = 0; i < n; i++) {
                 const x = -fw / 2 + (i + 0.5) * (fw / n), door = (i + Math.floor(r * 10)) % 3 === 0 && h >= 2.3;
-                const ac = ACCENT[(i + Math.floor(r * 7)) % 5];
+                const ac = (o.acc || ACCENT)[(i + Math.floor(r * 7)) % 5];
                 if (door) { B.box(ns('paint'), C.white, 1.05, 2.05, 0.06, x, fy + 1.0, 0.02, { r: 0.02 }); B.box(ns('paint'), ac, 0.85, 1.9, 0.08, x, fy + 0.95, 0.04, { r: 0.02 }); }
                 else {
                   const wy = Math.min(fy + 1.5, h / 2 - 0.55);
@@ -136,12 +138,14 @@ export function registerBeach(D, H) {
               }
               if (fw >= 3.5 && h >= 2.6) {   // striped awning
                 const na = Math.min(40, Math.floor(fw / 0.6));
-                for (let i = 0; i < na; i++) B.box(ns('paint'), i % 2 ? C.white : STRIPE[Math.floor(r * 13) % 3], fw / na + 0.01, 0.05, 0.8, -fw / 2 + (i + 0.5) * (fw / na), fy + 2.45, 0.42, { rx: 0.32, r: 0.01 });
+                for (let i = 0; i < na; i++) B.box(ns('paint'), i % 2 ? C.white : o.acc ? o.acc[Math.floor(r * 13) % 5] : STRIPE[Math.floor(r * 13) % 3], fw / na + 0.01, 0.05, 0.8, -fw / 2 + (i + 0.5) * (fw / na), fy + 2.45, 0.42, { rx: 0.32, r: 0.01 });
               }
               B.pop();
             }
           }
         }
+        // Volcán Splash: big high buildings get a hip roof instead of a flat cap
+        if (o.isle && cy + h / 2 >= 4.4 && w > 2.6 && d > 2.6) D.paraiso_roof.build(B, { pos: [0, cy + h / 2 + 0.14, 0], y: h / 2 + 0.14, width: w - 0.8, depth: d - 0.8, seed: Math.floor(r * 97) });
         B.pop();
       }
     },

@@ -489,6 +489,7 @@ export const GLYPHS = {
   flag: svg(`<path d="M14 58 L14 8" ${G} stroke-width="6"/><path d="M14 10 Q24 4 34 10 Q44 16 54 10 L54 34 Q44 40 34 34 Q24 28 14 34 Z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>`),
   reset: svg(`<path d="M50 30 A18 18 0 1 1 42 17" ${G} stroke-width="6.5"/><path d="M40 7 L45 19 L33 22" ${G} stroke-width="6.5"/>`),
   sun: svg(`<circle cx="32" cy="32" r="12" fill="currentColor"/><g ${G} stroke-width="5">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = i * Math.PI / 4; return `<path d="M${(32 + Math.cos(a) * 19).toFixed(1)} ${(32 + Math.sin(a) * 19).toFixed(1)} L${(32 + Math.cos(a) * 26).toFixed(1)} ${(32 + Math.sin(a) * 26).toFixed(1)}"/>`; }).join('')}</g>`),
+  sunset: svg(`<path d="M18 42 A14 14 0 0 1 46 42 Z" fill="currentColor"/><g ${G} stroke-width="5"><path d="M8 42 H56"/><path d="M20 52 H44"/><path d="M32 13 V19"/><path d="M12.5 22.5 L16.8 26.8"/><path d="M51.5 22.5 L47.2 26.8"/></g>`),
   moon: svg(`<path d="M40 8 A24 24 0 1 0 56 40 A19 19 0 0 1 40 8 Z" fill="currentColor"/>`),
   users: svg(`<circle cx="22" cy="22" r="9" fill="currentColor"/><circle cx="43" cy="22" r="9" fill="currentColor"/><path d="M6 52 Q6 36 22 36 Q38 36 38 52 Z M30 52 Q30 36 43 36 Q58 36 58 52 Z" fill="currentColor"/>`),
   drop: svg(`<path d="M32 6 C32 6 50 28 50 40 C50 51 42 58 32 58 C22 58 14 51 14 40 C14 28 32 6 32 6 Z" fill="currentColor"/>`),
@@ -579,7 +580,7 @@ export function richText(str) {
 // ------------------------------------------------------------------ logo
 /** The game's logo art. size: 'xl' | 'md' | 'sm' */
 export function logoMarkup(title = 'WATER RUMBLE', subtitle = '', size = 'xl') {
-  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__art" src="assets/logo/water-rumble-logo.svg" alt="${title}" draggable="false"></div>`;
+  return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__art" src="assets/menu/logo.webp" alt="${title}" draggable="false"></div>`;
 }
 
 // ------------------------------------------------------------------ map thumbnails
@@ -666,7 +667,7 @@ export const RULE_ART = {
 
 // ------------------------------------------------------------------ helpers
 // every water toy has its picture; anything else keeps the flat glyph
-const TOY_PICS = new Set(['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']);
+const TOY_PICS = new Set(['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'morsa', 'cachalote', 'martillo', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']);
 export const weaponIcon = (idOrKind) => (TOY_PICS.has(idOrKind) ? `<img class="wr-ic" src="assets/weapons/${idOrKind}.png" alt="">` : WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter);
 // Bomb Barrage variants: three of the sub's own icon falling, under the barrage's motion streaks
 {

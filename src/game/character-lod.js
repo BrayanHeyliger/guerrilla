@@ -5,6 +5,7 @@
 //   • bone-aware clustering decimator: builds the 'far' tier from any skinned geometry the builders hand us, keeping
 //     limbs / strands / fingers separate (clusters never straddle two dominant bones → no webbing when joints bend)
 import * as THREE from 'three';
+import { isTouchDevice } from '../core/touch.js';
 
 export const TIERS = ['hero', 'game', 'far'];
 export const T_HERO = 0, T_GAME = 1, T_FAR = 2;
@@ -21,6 +22,9 @@ export const LOD_QUALITY = {
   high: { hero: 430, heroLocal: 150, far: 78, menu: T_HERO },
   ultra: { hero: 300, heroLocal: 110, far: 54, menu: T_HERO },
 };
+/** On a phone a kid in a match only reaches the hero tier pressed against the lens (760 px on a 390 px screen), where the
+ *  game tier looks the same; building it for all eight kept some 70 MB busy. Menus, locker and cards still use it. */
+export const heroInMatch = (quality) => !(isTouchDevice() && (quality || 'high') === 'medium');
 export const HYST = 0.12;
 /** Tier for a screen height `px` given the current tier `cur` (hysteresis), quality row `Q` and hero threshold `H`. */
 export function pickTier(px, cur, Q, H = Q.hero) {

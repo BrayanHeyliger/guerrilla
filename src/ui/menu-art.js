@@ -184,7 +184,7 @@ export function awardBadge(aw) {
 
 // ================================================================================== ranks
 export const RANK_TIERS = [
-  { lv: 1, name: 'Fresh Recruit', cls: 'is-t0' },
+  { lv: 1, name: 'Beach Rookie', cls: 'is-t0' },
   { lv: 5, name: 'Ground Scrapper', cls: 'is-t1' },
   { lv: 10, name: 'Water Slinger', cls: 'is-t2' },
   { lv: 20, name: 'Soak Veteran', cls: 'is-t3' },

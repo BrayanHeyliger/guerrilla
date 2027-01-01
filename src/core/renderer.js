@@ -139,6 +139,34 @@ export class Renderer {
     this._w = 0; this._h = 0;
   }
 
+  // Pixel density. Menus and the plaza draw far less than a match, so on a phone they get up to 2x (a 3x screen shows
+  // 1.5x as soft and jagged); matches keep the preset density.
+  _pr() {
+    const d = window.devicePixelRatio || 1;
+    if (this.sharp) return Math.min(d, Math.max(this.q.pixelRatio, 2));
+    return this._basePr(d) * (this.dynScale || 1);
+  }
+
+  // A match in the iPhone app draws up to 1.75x (1.5x on a 3x screen looked pixelated), capped at about 2.8 million
+  // pixels so a big iPad does not pay for more than it did before. Dynamic scale steps back down if frames get slow.
+  _basePr(d = window.devicePixelRatio || 1) {
+    const base = Math.min(d, this.q.pixelRatio);
+    if (!this.hd) return base;
+    return Math.max(base, Math.min(d, 1.75, Math.sqrt(2.8e6 / (window.innerWidth * window.innerHeight))));
+  }
+
+  get hd() { return !!this.touch && !this.settings.lite && !!(globalThis.Capacitor?.isNativePlatform?.() || globalThis.__HD); }
+
+  setSharp(on) {
+    on = !!on && this.touch && !this.settings.lite;
+    if (on === !!this.sharp) return;
+    this.sharp = on;
+    if (!this.composer) return;
+    this.renderer.setPixelRatio(this._pr());
+    this.composer.setPixelRatio(this._pr());
+    this.composer.setSize(this._w, this._h);
+  }
+
   setScene(scene, camera) {
     this.scene = scene; this.camera = camera;
     this._buildComposer();
@@ -148,7 +176,7 @@ export class Renderer {
     const r = this.renderer, q = this.q;
     if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
     this.dynScale = this.dynScale || 1;
-    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio) * this.dynScale;
+    const pr = this._pr();
     r.setPixelRatio(pr);
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
@@ -220,6 +248,7 @@ export class Renderer {
   // halved density is immediately visible as blur on a 3x screen. Reducing resolution bought ~3 frames and cost the
   // whole image.
   dynFloor() {
+    if (this.hd && this._basePr() > this.q.pixelRatio) return this.q.pixelRatio / this._basePr();
     if (this.touch) return this.q.bloom ? 0.875 : 1;   // the fuller preset may soften one small step to stay fluid
     // one small step at most: a picture that turns soft mid-match reads as broken graphics
     return 0.875;
@@ -230,7 +259,7 @@ export class Renderer {
     s = Math.max(this.dynFloor(), Math.min(1, s));
     if (Math.abs(s - this.dynScale) < 0.01) return;
     this.dynScale = s;
-    const pr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio) * s;
+    const pr = this._pr();
     this.renderer.setPixelRatio(pr);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this._w, this._h);

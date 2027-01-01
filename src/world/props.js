@@ -12,6 +12,9 @@
 // canvas atlas carries sign graphics), so ~150 props cost ~9 merged draws + 5 instanced draws (fans, turbine vents,
 // blinking lights, bunting flags, banners) plus their shadow passes. update() touches only instance matrices/colours
 // and one time uniform; it never allocates.
+import { detailMaterial } from './propShading.js';
+import { NX } from '../core/next.js';
+import { SAND_GLSL, SAND2 } from './sandShading.js';
 import * as THREE from 'three';
 import { isTouchDevice } from '../core/touch.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -303,6 +306,7 @@ const TPL = new Map();
 const kf = (a) => (typeof a === 'number' ? a.toFixed(4) : String(a));
 function tpl(key, fn) { let g = TPL.get(key); if (!g) { g = fn(); TPL.set(key, g); } return g; }
 const G = {
+  box: (w, h, d) => tpl(['bx', w, h, d].map(kf).join('|'), () => new THREE.BoxGeometry(w, h, d)),
   cbox: (w, h, d, r) => tpl(['cb', w, h, d, r].map(kf).join('|'), () => chamferBox(w, h, d, r)),
   rbox: (w, h, d, r) => tpl(['rb', w, h, d, r].map(kf).join('|'), () => roundBox(w, h, d, r)),
   cyl: (rt, rb, h, seg, open) => tpl(['cy', rt, rb, h, seg, open ? 1 : 0].map(kf).join('|'), () => new THREE.CylinderGeometry(rt, rb, h, seg, 1, open)),
@@ -633,7 +637,7 @@ function drawStreetPrint(x) {
     x.beginPath(); x.moveTo(140, 96); x.lineTo(108, 170); x.lineTo(134, 170); x.lineTo(112, 248); x.lineTo(160, 156); x.lineTo(134, 156); x.lineTo(156, 96); x.closePath(); x.fill(); x.stroke();
     miniSquid(x, 62, 172, 30, I.cream, I.coraldk, '#fff');
     miniSquid(x, 200, 188, 30, I.cream, I.tealdk, '#fff');
-    txt(x, 'TURF WAR', w / 2, 46, 46, FD, I.navy, I.cream, 10, w - 20);
+    txt(x, 'SOAK WAR', w / 2, 46, 46, FD, I.navy, I.cream, 10, w - 20);
     ribbon(x, w / 2, 282, 170, 44, I.mustard, '#b98f2f');
     txt(x, 'FINALS', w / 2, 284, 36, FD, I.navy, null, 0, 160);
     txt(x, 'SAT · 8PM', w / 2, 326, 22, FT, I.navy, null, 0, w - 30, 'center');
@@ -819,7 +823,7 @@ function drawStreetPrint(x) {
     x.fillStyle = I.lav; splatShape(x, 420, 70, 50, 9, 1);
     miniSquid(x, 108, 118, 52, I.navy, '#fff', I.navy);
     txt(x, 'SOAK THE TOWN', 336, 88, 50, FD, I.navy, null, 0, 300);
-    txt(x, 'TURF WAR · SEASON 3', 336, 140, 26, FD, I.coral, null, 0, 300);
+    txt(x, 'SOAK WAR · SEASON 3', 336, 140, 26, FD, I.coral, null, 0, 300);
     txt(x, 'NEW STAGES · NEW GEAR · SAME SURFERS', 336, 180, 13, FT, I.navy, null, 0, 300);
     x.fillStyle = I.teal; x.fillRect(0, h - 26, w, 26); txt(x, 'KELPLINE TERMINAL NOW OPEN', w / 2, h - 13, 12, FT, I.cream, null, 0, w - 40);
     vignette(x, w, h, 0.14);
@@ -1037,6 +1041,74 @@ function clothMaterial(atlas, uTime) {
   };
   return m;
 }
+// packed sand (the castle's round towers): same look as the level's castle walls (sandShading.js)
+function sandMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNx = NX; sh.uniforms.uSand2 = SAND2;
+    sh.vertexShader = 'varying vec3 vSP; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSP = (modelMatrix * vec4(position, 1.0)).xyz; vSN = normalize(mat3(modelMatrix) * normal);`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uNx; varying vec3 vSP; varying vec3 vSN;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y); }
+${SAND_GLSL}
+vec2 gSandS = vec2(0.0), gSandT = vec2(0.0); float gSandR = 0.74, gSandW = 0.0;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if (uNx > 0.5) {
+        // round walls: blend the two side projections so nothing stretches round the tower
+        float w = smoothstep(0.6, 0.8, abs(vSN.x)), px = length(fwidth(vSP));
+        vec3 c0 = diffuseColor.rgb, ca = c0, cb = c0; float ra = 0.74, rb = 0.74; vec2 sa = vec2(0.0), sb = vec2(0.0);
+        if (w < 0.999) sa = sandWall(vSP.xy, px, ca, ra);
+        if (w > 0.001) sb = sandWall(vSP.zy, px, cb, rb);
+        diffuseColor.rgb = mix(ca, cb, w); gSandR = mix(ra, rb, w); gSandW = w; gSandS = sa; gSandT = sb;
+      }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gSandR;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (uNx > 0.5) {
+        vec3 n = normalize(vSN);
+        vec3 g = mix(vec3(gSandS.x, gSandS.y, 0.0), vec3(0.0, gSandT.y, gSandT.x), gSandW);
+        normal = normalize((viewMatrix * vec4(normalize(n - (g - n * dot(g, n))), 0.0)).xyz);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'wr-sand-1';
+  return m;
+}
+// running water (fountain jets and where they land): a clear stream with streaks racing along it, bright at its edges
+function jetMaterial(uTime) {
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNx = NX; sh.uniforms.uTime = uTime;
+    sh.vertexShader = 'uniform float uTime; uniform float uNx; varying vec3 vSP; varying vec3 vSN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSP = (modelMatrix * vec4(position, 1.0)).xyz; vSN = normal;
+      transformed += normal * uNx * (normal.y > 0.995 ? 0.0 : 0.028) * (sin(dot(position, vec3(7.0, 9.0, 7.0)) - uTime * 15.0) + 0.6 * sin(dot(position, vec3(-15.0, 13.0, 17.0)) - uTime * 21.0));`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uNx, uTime; varying vec3 vSP; varying vec3 vSN;
+float jh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float jn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(jh(i), jh(i + vec2(1, 0)), u.x), mix(jh(i + vec2(0, 1)), jh(i + vec2(1, 1)), u.x), u.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      if (uNx > 0.5) {
+        float run = (vSP.x + vSP.z) * 2.6, around = atan(vSN.y, vSN.x + vSN.z);
+        float st = jn(vec2(run - uTime * 7.0, around * 2.6)) * 0.6 + jn(vec2(run * 2.3 - uTime * 13.0, around * 5.0 + 4.0)) * 0.4;
+        float foam = smoothstep(0.5, 0.78, st);
+        float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+        diffuseColor.rgb = mix(vec3(0.34, 0.78, 0.95), vec3(0.97, 1.0, 1.0), clamp(foam * 0.85 + rim * rim * 0.6, 0.0, 1.0));
+        diffuseColor.a = clamp(0.38 + 0.5 * foam + 0.45 * rim * rim, 0.0, 0.95);
+        if (vSN.y > 0.995) {   // a level surface is a pool: shallow water over a pale blue floor, light threads drifting on it
+          vec2 q = vSP.xz * 1.9, w = vec2(jn(q * 0.8 + uTime * 0.5), jn(q * 0.8 + 9.0 - uTime * 0.45)) * 1.5;
+          float c1 = 1.0 - abs(jn(q + w + uTime * 0.25) * 2.0 - 1.0), c2 = 1.0 - abs(jn(q * 1.7 - w * 1.2 + 5.0 - uTime * 0.3) * 2.0 - 1.0);
+          float web = pow(c1, 9.0) + 0.6 * pow(c2, 11.0);
+          diffuseColor.rgb = mix(vec3(0.05, 0.56, 0.82), vec3(0.2, 0.74, 0.9), jn(q * 0.5 + w * 0.3)) + web * vec3(0.4, 0.42, 0.4);
+          diffuseColor.a = 0.94;
+        }
+      }`);
+  };
+  m.customProgramCacheKey = () => 'wr-jet-3';
+  return m;
+}
 function clothDepthMaterial(uTime) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
@@ -1082,13 +1154,28 @@ function bannerGeo(w, h) {
 
 // ------------------------------------------------------------------------------------------------ merge
 const _v = new THREE.Vector3(), _nm = new THREE.Matrix3();
-function mergeParts(parts) {
+// own coordinates of a part (metres, x along its longest side, centred across) + id, for the surface detail shaders
+const _bb = new THREE.Box3(), _sz = new THREE.Vector3(), _sc = new THREE.Vector3(), _ax = new THREE.Vector3();
+function partCoords(p, out, o, seed) {
+  const P = p.g.attributes.position; _bb.setFromBufferAttribute(P); _bb.getSize(_sz);
+  _sc.set(_ax.setFromMatrixColumn(p.m, 0).length(), _ax.setFromMatrixColumn(p.m, 1).length(), _ax.setFromMatrixColumn(p.m, 2).length()); _sz.multiply(_sc);
+  const s = [_sz.x, _sz.y, _sz.z], ord = [0, 1, 2].sort((a, b) => s[b] - s[a]), mn = [_bb.min.x, _bb.min.y, _bb.min.z], k = [_sc.x, _sc.y, _sc.z];
+  const mid = ord.map((a, i) => (i ? (mn[a] * k[a] + s[a] / 2) : mn[a] * k[a])), A = P.array, st = P.itemSize;
+  const kind = p.kind ?? (p.uv ? 3 : 0), w = kind + (s[ord[1]] > 0.5 ? 8 : 0) + seed;
+  for (let i = 0; i < P.count; i++) { const j = o + i * 4; for (let q = 0; q < 3; q++) out[j + q] = A[i * st + ord[q]] * k[ord[q]] - mid[q]; out[j + 3] = w; }
+}
+// Half the bytes for what never changes: 16-bit normals and colours look the same, and the detail coordinates keep 2 mm
+// steps (aP / 512, read back in propShading.js). A stage's dressing is the biggest block of vertices there is.
+const pack16 = (a, n, k, Arr, max) => { const out = new Arr(a.length / n * 4); for (let i = 0, j = 0; i < a.length; i += n, j += 4) for (let q = 0; q < n; q++) out[j + q] = Math.round(Math.max(-max, Math.min(max, a[i + q] * k))); return out; };
+function mergeParts(parts, detail = false, pack = false) {
   let nv = 0, ni = 0;
   for (const p of parts) { const c = p.g.attributes.position.count; nv += c; ni += p.g.index ? p.g.index.count : c; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), colr = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const ap = detail ? new Float32Array(nv * 4) : null; let pi = 0;
   let vo = 0, io = 0;
   for (const p of parts) {
+    if (ap) partCoords(p, ap, vo * 4, ((++pi * 0.61803) % 1) * 0.9);
     const g = p.g, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = g.attributes.color;
     _nm.getNormalMatrix(p.m);
     const flip = p.m.determinant() < 0;
@@ -1121,14 +1208,35 @@ function mergeParts(parts) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(colr, 3));
+  g.setAttribute('normal', pack ? new THREE.BufferAttribute(pack16(nor, 3, 32767, Int16Array, 32767), 4, true) : new THREE.BufferAttribute(nor, 3));
+  let bright = !pack; for (let i = 0; i < colr.length && !bright; i++) bright = colr[i] > 1;   // glowing paint goes past 1: full floats
+  g.setAttribute('color', bright ? new THREE.BufferAttribute(colr, 3) : new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(pack16(colr, 3, 65535, Uint16Array, 65535), 4), 3, 0, true));   // (rgb + padding: a 4-wide colour would switch three.js to vertex alpha)
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (ap) g.setAttribute('aP', new THREE.BufferAttribute(pack16(ap, 4, 512, Int16Array, 32767), 4));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   return g;
 }
 const triCountOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+
+// ------------------------------------------------------------------------------------------------ lights after dark
+// Window glass of every stage kit: it goes to its own mesh so most windows can light up at dusk and at night.
+const GLASS = new Set(['#1c2733', '#24485c', '#27323b', '#2b6f8f', '#2c3a44', '#2c3a45', '#2f4658', '#34495a', '#344a58', '#35495a', '#3a4a55', '#46596a', '#4a5e6e', '#4f6a7c', '#52697a', '#557384', '#557386', '#4a4538', '#2a5874']);
+// Same glass as 'gloss' by day. uLit 0…1 lights it from inside: each window (its number travels in the unused uv) is
+// either on, in one of two warm tones, or dark.
+function glassMaterial(src) {
+  const m = src.clone(); m.userData.uLit = { value: 0 };
+  m.defines = { ...m.defines, USE_UV: '' };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLit = m.userData.uLit;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float wOn = step(0.3, vUv.x) * uLit; totalEmissiveRadiance += wOn * mix(vec3(1.0, 0.52, 0.17), vec3(1.0, 0.72, 0.36), fract(vUv.x * 7.0)) * (0.95 + 0.25 * fract(vUv.x * 23.0)); diffuseColor.rgb *= 1.0 - 0.7 * wOn;`);
+  };
+  m.customProgramCacheKey = () => 'litglass';
+  return m;
+}
+const winId = (m) => { const e = m.elements, h = Math.sin(Math.floor(e[12] / 2.6 + 0.37) * 127.1 + Math.floor(e[13] / 2.9 + 0.2) * 311.7 + Math.floor(e[14] / 2.6 + 0.37) * 74.7) * 43758.5453; return h - Math.floor(h); };
 
 // ------------------------------------------------------------------------------------------------ builder context
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -1153,12 +1261,23 @@ class Builder {
   add(mat, g, c, x, y, z, o = {}) {
     let cc = col(c);
     if (o.glow) cc = cc.clone().multiplyScalar(o.glow);
-    this.k._push(mat, { g, m: this._m(x, y, z, o), c: cc, uv: o.uv || null, uvs: o.uvs || null, ao: o.ao === false || mat.startsWith('glow') || mat.startsWith('blob') ? null : this.aoBase });
+    let kind = o.kind ?? (c === 'bark' ? 2 : undefined);
+    if (mat.startsWith('thatch')) { kind = 1; mat = 'wood' + mat.slice(6); } else if (mat.startsWith('trunk')) { kind = 2; mat = 'wood' + mat.slice(5); }
+    const M = this._m(x, y, z, o);
+    if (mat.startsWith('gloss') && GLASS.has(c)) mat = 'glass' + mat.slice(5);
+    if (mat.startsWith('glass')) { const id = winId(M); o = { ...o, uv: [id, 0, id, 0] }; }
+    else if (mat === 'glow' || mat === 'glow~ns') this.k._lamp(M, cc);
+    this.k._push(mat, { g, kind, m: M, c: cc, uv: o.uv || null, uvs: o.uvs || null, ao: o.ao === false || mat.startsWith('glow') || mat.startsWith('blob') ? null : this.aoBase });
     this.tris += triCountOf(g);
   }
+  /** A coloured bulb that is only there after dark (all of a stage's bulbs are one instanced mesh). */
+  bulb(c, r, x, y, z) { this.k._bulbs.push({ m: this._m(x, y, z, { s: r }), c: col(c).clone().multiplyScalar(2.3) }); }
+  /** A warm pool of light on the ground after dark, where a row of bulbs hangs. */
+  pool(x, y, z) { const m = this._m(x, y, z, {}).elements; this.k.lamps.push([m[12], m[13], m[14]]); }
   box(mat, c, w, h, d, x, y, z, o = {}) {
     const r = o.r ?? Math.min(0.045, Math.min(w, h, d) * 0.22);
-    this.add(mat, o.round ? G.rbox(w, h, d, r) : G.cbox(w, h, d, r), c, x, y, z, o);
+    // strips and trims a few cm thick: a chamfer there cannot be seen and costs 4x the triangles (memory on phones)
+    this.add(mat, o.round ? G.rbox(w, h, d, r) : Math.min(w, h, d) <= 0.07 ? G.box(w, h, d) : G.cbox(w, h, d, r), c, x, y, z, o);
   }
   cyl(mat, c, r, h, x, y, z, o = {}) {
     const seg = this.seg(o.seg ?? 12);
@@ -1424,24 +1543,25 @@ D.tree = {
       const top = pts[N];
       B.sph('wood', 'wooddark', 0.16, top[0], top[1] + 0.02, 0, { ws: 9, hs: 6 });
       for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5; B.sph('wood', 'wooddark', 0.1, top[0] + Math.cos(a) * 0.14, top[1] - 0.12, Math.sin(a) * 0.14, { ws: 8, hs: 6 }); }
-      // fronds
-      const g = new GB(), nf = 9, segs = 12;
+      // fronds: a drooping rib with narrow leaflets down both sides (about the same triangle count as a flat leaf)
+      const nf = 10, nl = 19;
       for (let f = 0; f < nf; f++) {
-        const az = (f / nf) * TAU + B.r(-0.2, 0.2), len = B.r(1.7, 2.1), lift = f % 2 ? 0.55 : 0.35;
+        const g = new GB();
+        const az = (f / nf) * TAU + B.r(-0.2, 0.2), len = B.r(1.9, 2.35), lift = f % 2 ? 0.75 : 0.4, sag = f % 2 ? 1.35 : 1.5;
         const dx = Math.cos(az), dz = Math.sin(az), lx = -dz, lz = dx;
-        for (let s = 0; s <= segs; s++) {
-          const t = s / segs;
-          const px = top[0] + dx * len * t, pz = dz * len * t, py = top[1] + 0.05 + lift * t - 1.25 * t * t;
-          const w = 0.34 * Math.pow(Math.sin(PI * Math.min(1, t * 1.08 + 0.02)), 0.7) * (s % 2 ? 1 : 0.62);
-          const shadeK = 0.78 + 0.35 * t;
-          const ny = 1, nx = dx * (2.5 * t - lift) * 0.5, nz = dz * (2.5 * t - lift) * 0.5;
-          g.v(px, py + w * 0.18, pz, nx, ny, nz, 0, t, shadeK);
-          g.v(px + lx * w, py - w * 0.14, pz + lz * w, nx + lx * 0.3, ny, nz + lz * 0.3, 0, t, shadeK * 1.04);
-          g.v(px - lx * w, py - w * 0.14, pz - lz * w, nx - lx * 0.3, ny, nz - lz * 0.3, 0, t, shadeK * 1.04);
-          if (s > 0) { const b = g.p.length / 3 - 3, a = b - 3; g.quad(a, a + 1, b + 1, b); g.quad(a, b, b + 2, a + 2); }
+        const at = (t) => [top[0] + dx * len * t, top[1] + 0.05 + lift * t - sag * t * t, dz * len * t];
+        const rib = [0, 0.5, 1].map((t) => { const p = at(t), w = 0.03 * (1 - t) + 0.008; return [g.v(p[0] + lx * w, p[1] + 0.01, p[2] + lz * w, 0, 1, 0, 0, t, 1.15), g.v(p[0] - lx * w, p[1] + 0.01, p[2] - lz * w, 0, 1, 0, 0, t, 1.15)]; });
+        g.quad(rib[0][0], rib[0][1], rib[1][1], rib[1][0]); g.quad(rib[1][0], rib[1][1], rib[2][1], rib[2][0]);
+        for (let i = 0; i < nl; i++) for (const sd of [1, -1]) {
+          const t = 0.1 + 0.9 * (i + (sd > 0 ? 0 : 0.5)) / nl, p = at(t), q = at(Math.min(1.06, t + 0.055));
+          const L = 0.62 * Math.pow(Math.sin(PI * (0.12 + 0.84 * t)), 0.75) * B.r(0.88, 1.08), fw = 0.3 + 0.5 * t, dn = 0.34 + 0.25 * t;
+          const tx = p[0] + (lx * sd + dx * fw) * L, ty = p[1] - dn * L, tz = p[2] + (lz * sd + dz * fw) * L;
+          const nx = lx * sd * 0.45 + dx * 0.2, nz = lz * sd * 0.45 + dz * 0.2, k = 0.82 + 0.3 * t;
+          const a0 = g.v(p[0], p[1], p[2], nx, 1, nz, 0, t, k * 0.86), a1 = g.v(q[0], q[1], q[2], nx, 1, nz, 0, t, k * 0.9), a2 = g.v(tx, ty, tz, nx, 0.9, nz, 0, t, k * 1.16);
+          if (sd > 0) g.tri(a0, a1, a2); else g.tri(a1, a0, a2);
         }
+        B.add('foliage', g.geo(), 'leaf', 0, 0, 0, {});
       }
-      B.add('foliage', g.geo(), 'leaf', 0, 0, 0, {});
       B.col(-0.22, 0, -0.22, 0.22, Ht * 0.7, 0.22); B.blob(1.2, 1.2);
     }
   },
@@ -3057,7 +3177,8 @@ function turbineTemplate() {
 }
 
 // ------------------------------------------------------------------------------------------------ the kit
-const CASTS = { paint: true, gloss: true, metal: true, wood: true, rubber: true, foliage: true, fence: true, glow: false, blob: false };
+const DETAIL = new Set(['wood', 'paint', 'foliage']);   // materials with a surface-detail shader (propShading.js)
+const CASTS = { sand: true, jet: false, paint: true, gloss: true, metal: true, wood: true, rubber: true, foliage: true, fence: true, glass: true, glow: false, blob: false };
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _c1 = new THREE.Color(), _white = new THREE.Color(1, 1, 1);
 
 // Spinner templates registered by packs: kind → () => BufferGeometry (instanced with the metal material, spun about
@@ -3101,7 +3222,7 @@ export class PropKit {
     this._headless = !!opts.headless || typeof document === 'undefined';
     if (!this._headless) this._makeMaterials();
     this._buckets = new Map();
-    this._spin = []; this._blink = []; this._flags = []; this._banners = [];
+    this._spin = []; this._blink = []; this._flags = []; this._banners = []; this._bulbs = []; this.lamps = [];
     this._meshes = []; this._inst = [];
     this._tpl = {};
     this._B = new Builder(this);
@@ -3135,12 +3256,14 @@ export class PropKit {
     this.blobTex = canvasTex(64, 64, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
     this.blobTex.colorSpace = THREE.NoColorSpace;
     this.mat = {
-      paint: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.6, metalness: 0, alphaTest: 0.5 }),
+      paint: detailMaterial(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.6, metalness: 0, alphaTest: 0.5 }), 'paint'),
       gloss: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.36, metalness: 0, clearcoat: 0.65, clearcoatRoughness: 0.2 }),
       metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.7 }),
-      wood: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 }),
+      wood: detailMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0 }), 'wood'),
+      sand: sandMaterial(),
+      jet: jetMaterial(this.uTime),
       rubber: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }),
-      foliage: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, side: THREE.DoubleSide }),
+      foliage: detailMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0, side: THREE.DoubleSide }), 'leaf'),
       glow: new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true }),
       fence: new THREE.MeshStandardMaterial({ map: this.chain, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.4 }),
       blob: new THREE.MeshBasicMaterial({ map: this.blobTex, color: 0x1c2233, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -3149,8 +3272,17 @@ export class PropKit {
       clothDepth: clothDepthMaterial(this.uTime),
     };
     this.mat.fence.alphaToCoverage = true;
+    this.mat.glass = glassMaterial(this.mat.gloss);
   }
 
+  // every warm light on the stage becomes a lamp that can pool on the ground at night (close ones share one)
+  _lamp(M, c) {
+    const flood = Math.min(c.r, c.g, c.b) > 1.5;   // work floods (docks, cranes): a high one pools as if it hung lower
+    if (!flood && !(c.r > 0.3 && c.r > c.b * 1.25 && c.g > c.b)) return;
+    const x = M.elements[12], y = flood ? Math.min(M.elements[13], 5.5) : M.elements[13], z = M.elements[14]; if (Math.abs(x) > 55 || Math.abs(z) > 60 || y > 9) return;
+    const L = this.lamps; for (const l of L) if (Math.abs(l[1] - y) < 2.5 && (l[0] - x) ** 2 + (l[2] - z) ** 2 < 20) return;
+    if (L.length < 90) L.push([x, y, z]);
+  }
   _push(mat, part) { let a = this._buckets.get(mat); if (!a) { a = []; this._buckets.set(mat, a); } a.push(part); }
   _tplGeo(kind) {
     if (!this._tpl[kind]) this._tpl[kind] = SPIN_TEMPLATES.has(kind) ? SPIN_TEMPLATES.get(kind)() : kind === 'fan' ? fanTemplate() : turbineTemplate();
@@ -3167,11 +3299,11 @@ export class PropKit {
     B.begin(pos, rotY, scale, seed, def.mount !== 'wall' || type === 'pipes' || type === 'ladder' || type === 'container_door');
     B.tris = 0;
     // ghost: collision only (the beach remodel swaps a prop's look but keeps its exact colliders); noCol: look only
-    const snap = o.ghost ? { b: new Map([...this._buckets].map(([k, a]) => [k, a.length])), s: this._spin.length, l: this._blink.length, f: this._flags.length, n: this._banners.length } : null;
+    const snap = o.ghost ? { b: new Map([...this._buckets].map(([k, a]) => [k, a.length])), s: this._spin.length, l: this._blink.length, f: this._flags.length, n: this._banners.length, p: this.lamps.length, u: this._bulbs.length } : null;
     def.build(B, o);
     if (snap) {
       for (const [k, a] of this._buckets) a.length = snap.b.get(k) ?? 0;
-      this._spin.length = snap.s; this._blink.length = snap.l; this._flags.length = snap.f; this._banners.length = snap.n;
+      this._spin.length = snap.s; this._blink.length = snap.l; this._flags.length = snap.f; this._banners.length = snap.n; this.lamps.length = snap.p; this._bulbs.length = snap.u;
       B.tris = 0;
     }
     this.lastTris = B.tris;
@@ -3219,7 +3351,7 @@ export class PropKit {
     for (const [bucket, parts] of this._buckets) {
       if (!parts.length) continue;
       const [key, flag] = bucket.split('~');   // 'gloss~ns' = gloss material, no shadow casting
-      const mesh = new THREE.Mesh(mergeParts(parts), this.mat[key]);
+      const mesh = new THREE.Mesh(mergeParts(parts, DETAIL.has(key), true), this.mat[key]);
       mesh.name = 'props:' + bucket;
       mesh.castShadow = this.castShadow && CASTS[key] && flag !== 'ns';
       mesh.receiveShadow = key !== 'glow' && key !== 'blob';
@@ -3253,6 +3385,11 @@ export class PropKit {
       mesh.userData = { recs, cloth: true };
       this.group.add(mesh); this._inst.push(mesh);
     }
+    if (this._bulbs.length) {
+      const mesh = this._bulbMesh = new THREE.InstancedMesh(G.sph(1, 7, 5, false), this.mat.blink, this._bulbs.length);
+      this._bulbs.forEach((r, i) => { mesh.setMatrixAt(i, r.m); mesh.setColorAt(i, r.c); });
+      mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'props:bulbs'; mesh.userData = { recs: [] }; this.group.add(mesh); this._inst.push(mesh);
+    }
     this._applyColors();
     return this;
   }
@@ -3270,6 +3407,10 @@ export class PropKit {
 
   // Time of day: lit windows, signs, festoon globes and screens glow at full strength at dusk and read as "on but
   // daylit" (half strength) by day. k = the environment's night factor (0 day/golden … 1 dusk).
+  /** After dark: lit windows and coloured bulbs. */
+  setLit(k) { this.lit = k; if (this.mat?.glass) this.mat.glass.userData.uLit.value = k; if (this._bulbMesh) this._bulbMesh.visible = k > 0.01; }
+  /** The water park tower's decorative bucket (off while the one that really tips is up: game/bucket.js). */
+  showTub(on) { this._tub = on; for (const m of this._meshes) if (m.name.endsWith('~tub')) m.visible = on; }
   setNight(k = 0) { if (this.mat?.glow) this.mat.glow.color.setScalar(0.5 + 0.5 * Math.min(1, Math.max(0, k))); }
 
   setTeamColors(a, b) {
@@ -3313,13 +3454,13 @@ export class PropKit {
   _disposeMeshes() {
     for (const m of this._meshes) { m.geometry.dispose(); this.group.remove(m); }
     for (const m of this._inst) { if (m.userData.cloth) m.geometry.dispose(); m.dispose?.(); this.group.remove(m); }
-    this._meshes = []; this._inst = [];
+    this._meshes = []; this._inst = []; this._bulbMesh = null;
   }
 
   clear() {
     this._disposeMeshes();
     this._buckets.clear();
-    this._spin = []; this._blink = []; this._flags = []; this._banners = [];
+    this._spin = []; this._blink = []; this._flags = []; this._banners = []; this._bulbs = []; this.lamps = [];
     this.count = 0;
   }
 

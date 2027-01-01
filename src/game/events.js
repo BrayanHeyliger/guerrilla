@@ -1,6 +1,7 @@
 // Match surprises: a giant wave that sweeps the stage, and life rings that drop with a short power.
 // Offline matches only (turf / zones): online play is host-authoritative and these are not synced yet.
 import { buzz } from './juice.js';
+import { GiantBucket, bucketHere } from './bucket.js';
 import * as THREE from 'three';
 import { G, on } from '../core/ctx.js';
 import { PLAYER } from '../config.js';
@@ -8,12 +9,13 @@ import { GroundHit } from './physics.js';
 
 // waves come at fixed points of the clock, so every match has at least two and they never pile up
 const waveTimes = (duration) => (duration <= 120 ? [0.25, 0.62] : [0.2, 0.5, 0.78]).map((k) => duration * k);
-const WAVE = { warn: 3, speed: 15, height: 5 };
+// carry / drag: who it catches flat-footed travels with the front for that long, at that share of its speed
+const WAVE = { warn: 3, speed: 15, height: 5, carry: 1.3, drag: 0.9 };
 const RING = { first: 12, every: 22, max: 2, radius: 1.3 };
 const KINDS = [
   { id: 'triple', label: 'TRIPLE SPLASH', color: '#27b6ff', time: 8 },
   { id: 'shield', label: 'BUBBLE SHIELD', color: '#2fd9b4', time: 6 },
-  { id: 'jump', label: 'SUPER JUMP', color: '#ffb020', time: 10 },
+  { id: 'jump', label: 'SKY HOPS', color: '#ffb020', time: 10 },
 ];
 const UP = new THREE.Vector3(0, 1, 0);
 const FOAM = new THREE.Color('#eafcff');
@@ -31,6 +33,7 @@ export function initEvents(game) {
   const say = (title, sub, color, secs = 2.4) => {
     banner.innerHTML = `<b style="color:${color}">${title}</b><span>${sub}</span>`;
     banner.style.borderColor = color;
+    document.querySelectorAll('.iw-bn[data-g="low"]').forEach((b) => b.remove());   // one notice at a time: the newest
     banner.classList.add('is-on');
     bannerT = secs;
   };
@@ -155,15 +158,19 @@ export function initEvents(game) {
     if (a.isLocal) { say(k.label, `for ${k.time} seconds`, k.color); G.audio?.play('swim_splash', { volume: 0.9 }); buzz('MEDIUM', 40); }
   };
 
+  let bucket = null;   // Volcán Splash: the giant bucket (bucket.js)
   let match = null, wave = null, waves = [], nextRing = 0, dir = 1, base = 0, ext = null;
   const clear = () => {
     while (rings.length) removeRing(0);
     if (wave) { G.scene.remove(waveGroup); wave = null; }
     banner.classList.remove('is-on'); bannerT = 0;
+    bucket?.dispose(); bucket = null;
   };
   const start = (m) => {
     clear();
-    match = m; waves = waveTimes(m.duration); nextRing = RING.first;
+    match = m; waves = waveTimes(m.duration);
+    if (bucketHere(game.mapDef?.id)) { bucket = new GiantBucket(say); waves = []; }   // its own surprise instead of the wave
+    nextRing = RING.first;
     const nodes = G.nav?.nodes || [];
     ext = null;
     if (!nodes.length) return;
@@ -179,6 +186,7 @@ export function initEvents(game) {
 
   return {
     get wave() { return wave; },
+    get bucket() { return bucket; },
     update(dt) {
       if (bannerT > 0 && (bannerT -= dt) <= 0) banner.classList.remove('is-on');
       const m = game.match;
@@ -188,12 +196,17 @@ export function initEvents(game) {
       if (m.state !== 'playing') { if (m.state !== 'intro') clear(); return; }
       if (m.paused || !ext) return;
       const t = m.duration - m.time;
+      bucket?.update(dt, m, t);
 
       for (const a of m.actors) {
         const b = (a.buffs ||= { triple: 0, jump: 0, boost: 0, push: 0, dir: 0 });
         b.triple = Math.max(0, b.triple - dt); b.jump = Math.max(0, b.jump - dt); b.boost = Math.max(0, b.boost - dt);
         if (b.triple > 0) a.ink = PLAYER.inkMax;
-        if (b.push > 0 && a.alive) { b.push -= dt; a.vel.x = floorAhead(a, b.dir) ? b.dir * 7 : 0; }
+        if (b.push > 0 && a.alive) {
+          b.push -= dt;
+          // set down at the end of the ride (and at any edge): no speed left over to slide off the stage with
+          a.vel.x = b.push <= 0 || !floorAhead(a, b.dir) ? 0 : b.dir * WAVE.speed * WAVE.drag;
+        }
       }
 
       // wave
@@ -228,7 +241,7 @@ export function initEvents(game) {
               a.vel.y = 11; a.grounded = false; a.buffs.boost = 5;
               if (a.isLocal) say('NICE RIDE!', 'Speed up for 5 seconds', '#2fd9b4');
             } else {
-              a.vel.y = 3.5; a.grounded = false; a.buffs.push = 0.45; a.buffs.dir = dir;
+              a.vel.y = 5; a.grounded = false; a.buffs.push = WAVE.carry; a.buffs.dir = dir;
               if (a.isLocal) { say('WIPEOUT!', 'Jump next time', '#ff8a6a', 1.8); game.rig?.addShake(0.3); buzz('HEAVY', 80); }
             }
           }

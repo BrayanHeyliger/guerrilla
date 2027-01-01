@@ -75,8 +75,11 @@ export class NetMatch {
       this._setupActor(a);
     }
     for (const ev of FORWARD) this.unsubs.push(on(ev, (e) => this._onLocalEvent(ev, e)));
-    // humans-only stage: anyone who left while the match was loading (no NetMatch yet to hear it) is dropped now
-    if (mapNoBots(this.cfg.map)) for (const a of [...this.byNid.values()]) if (a.owner !== this.myId && !this.s._members.has(a.owner)) this._remove(a);
+    // anyone who left while the match was loading (no NetMatch yet to hear it): a bot takes over, or on a humans-only stage
+    // their squidkid is dropped
+    const gone = new Set();
+    for (const a of this.byNid.values()) if (a.owner !== this.myId && !this.s._members.has(a.owner)) gone.add(a.owner);
+    for (const id of gone) this.onLeave(id, false);
     this.unsubs.push(on('match:state', ({ state, match: m }) => { if (m === this.match && this.isHost) this._sendNow({ k: 'st', s: state, t: r2(m.time) }); }));
   }
 

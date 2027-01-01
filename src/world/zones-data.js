@@ -49,3 +49,4 @@ export const ZONE_DEFS = {
     side: { poly: [[14.4, -27.1], [20, -22.5], [20, -15.2], [14.4, -10.6]], y0: -0.3, y1: 0.4 },
   },
 };
+ZONE_DEFS.paraiso = ZONE_DEFS.tidewater;

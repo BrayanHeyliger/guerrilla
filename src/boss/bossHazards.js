@@ -30,7 +30,11 @@ export const HZ = {
   beamLen: 17, beamW: 0.95, beamDps: 170,
   chargeSpeed: [0, 13, 14.5, 16], chargeRamp: 0.35, chargeDmg: 55, chargeMin: 6, stun: [0, 4.2, 3.7, 3.3],
   frenzyR: 8.8, frenzyDps: 52,
-  crabR: 2.1, crabDmg: 40, crabHp: 30, crabLife: 12, crabSpeed: [0, 4.4, 4.4, 5.2],
+  crabR: 2.1, crabDmg: 40, crabHp: 90, crabLife: 24, crabSpeed: [0, 4.4, 4.6, 5.2],
+  // small crabs that keep coming out all fight and nip whoever they reach: damage per nip, and the pause between nips
+  bite: 12, biteEvery: 1.2, biteWindup: 0.45,
+  // the swarm, by boss phase: seconds between waves, crabs per wave, and the most alive at once (kept low for phones)
+  swarm: { first: 8, every: [0, 12, 10, 9], batch: [0, 2, 2, 3], cap: [0, 3, 4, 5] },
 };
 const SAFE_PAD = 0.6;      // squidkids standing on a spawn pad (+ this) are out of reach of every hazard
 const REACH_N = 96;        // headings for the floor-clipped extent of rings / danger zones

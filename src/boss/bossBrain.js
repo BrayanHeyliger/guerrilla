@@ -24,7 +24,7 @@ export class BossBrain {
     this.cool = adopt ? 1.0 : 2.4;
     this.path = null; this.pi = 0; this.goal = null; this.goalT = 0; this.stuckT = 0;
     this.attn = new Map(); this.dmgBy = new Map();
-    this.last = null; this.cd = { crablets: 0, frenzy: 0 };
+    this.last = null; this.cd = { crablets: 0, frenzy: 0 }; this.swarmT = HZ.swarm.first;
     this.retarget = 0; this.plan = null; this.speed = 0;
     this.pendingPhase = 0;
     let maxId = 0;
@@ -57,6 +57,7 @@ export class BossBrain {
     if (b.anim === 2 && b.bt - b.animT0 >= BOSS.roarLen) { b.anim = 0; b.invuln = false; this.cool = Math.min(this.cool, 0.9 * this.pace); }
     if (!b.dead && b.visible) {
       if (st === 'playing') {
+        this._swarm(dt);
         this._crabs(dt);
         if (b.move) this._runMove(dt);
         else if (b.anim === 2) { /* roaring */ }
@@ -327,6 +328,29 @@ export class BossBrain {
   }
 
   // ---------------------------------------------------------------------------------------------- crablets (host)
+  // small crabs crawl out of the sand near the squad all match long: they come to fight, so someone has to watch them
+  _swarm(dt) {
+    const b = this.b, nav = b.nav, S = HZ.swarm;
+    if ((this.swarmT -= dt) > 0 || this.swarmOff) return;
+    this.swarmT = S.every[b.phase] * this.pace;
+    let room = S.cap[b.phase] - [...b.crabs.values()].filter((c) => !c.dead).length;
+    const squad = G.actors.filter((a) => a.alive && a.team === 0 && !nav.inPad(a.pos.x, a.pos.z, 2));
+    if (room <= 0 || !squad.length) return;
+    // the player is the first one they look for
+    const who = squad.find((a) => a.isLocal) || squad[(this.rnd() * squad.length) | 0];
+    let n = Math.min(S.batch[b.phase], room);
+    for (let i = 0; i < 40 && n > 0; i++) {
+      const ang = this.rnd() * Math.PI * 2, d = 6 + this.rnd() * 4;
+      const x = who.pos.x + Math.sin(ang) * d, z = who.pos.z + Math.cos(ang) * d;
+      const g = G.level.groundHeight(x, z, who.pos.y + 1.2);
+      if (!(g > PLAYER.waterY + 0.3) || Math.abs(g - who.pos.y) > 1.2 || nav.inPad(x, z, 2) || G.level.pointInside(_v.set(x, g + 0.3, z), 0)) continue;
+      const c = { id: this.crabSeq++, x, y: g, z, yaw: ang + Math.PI, hp: HZ.crabHp, age: 0, tgt: -1, speed: 0, dead: false, retgt: 0 };
+      b.crabs.set(c.id, c);
+      G.fx?.burst(_v.set(x, g + 0.4, z), undefined, G.teamColors[1], { count: 14, speed: 4, size: 0.11 });
+      n--;
+    }
+  }
+
   _spawnCrabs(n) {
     const b = this.b, bx = -Math.sin(b.yaw), bz = -Math.cos(b.yaw);
     for (let i = 0; i < n; i++) {
@@ -344,7 +368,7 @@ export class BossBrain {
     for (const c of b.crabs.values()) {
       if (c.dead) continue;
       c.age += dt; c.retgt -= dt;
-      if (c.age > HZ.crabLife) { b.crabPop(c, false); continue; }
+      if (c.age > HZ.crabLife) { b.crabPop(c, false); continue; }   // unanswered, it still bursts
       if (c.retgt <= 0) {
         c.retgt = 0.4;
         let best = null, bd = 30;
@@ -356,9 +380,10 @@ export class BossBrain {
         c.tgt = best ? best.nid ?? best.slot : -1;
       }
       const t = c.tgt >= 0 ? G.actors.find((a) => (a.nid ?? a.slot) === c.tgt) : null;
-      if (t && t.alive && Math.hypot(t.pos.x - c.x, t.pos.z - c.z) < 1.05 && Math.abs(t.pos.y - c.y) < 1.3) { b.crabPop(c, false); continue; }
+      const near = t && t.alive && Math.hypot(t.pos.x - c.x, t.pos.z - c.z) < 0.85;
       let moved = false;
-      if (t && t.alive) {
+      if (near) c.yaw = Math.atan2(t.pos.x - c.x, t.pos.z - c.z);   // face to face
+      else if (t && t.alive) {
         const want = Math.atan2(t.pos.x - c.x, t.pos.z - c.z);
         for (const o of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]) {
           const yaw = want + o, nx = c.x + Math.sin(yaw) * sp * dt, nz = c.z + Math.cos(yaw) * sp * dt;

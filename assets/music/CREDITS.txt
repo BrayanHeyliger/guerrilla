@@ -1,0 +1,2 @@
+Water Rumble match and menu music: original, composed for this game.
+Acoustic instruments rendered with the FluidR3 GM SoundFont, (c) 2000-2002, 2008 Frank Wen, MIT License.

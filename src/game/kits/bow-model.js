@@ -50,31 +50,16 @@ function buildBow() {
   const B = BRACE, RX = -0.013;   // the riser body sits to the right of the arrows (they pass its left flank)
   // ---- riser: a chunky cream body (upper + lower blocks) with the rubber grip between, a windowed ink tank in the
   // upper block, the arrow shelf and a sight pin on the left flank
-  P.add(at(superEllipsoid(0.0125, 0.086, 0.025, 0.42, 0.5, 12, 14, (q) => { q.z += 0.012 * (q.y / 0.086) ** 2; }), RX, 0.084, B + 0.018), C.cream, M.gloss);
-  P.add(at(superEllipsoid(0.0135, 0.058, 0.023, 0.42, 0.5, 12, 12, (q) => { q.z += 0.01 * ((q.y + 0.058) / 0.116) ** 2 - 0.004; }), 0, -0.14, B + 0.018), C.cream, M.gloss);
-  // ink tank window: the capsule shows through both flanks of the upper block
-  I.add(at(superEllipsoid(0.0152, 0.044, 0.0142, 0.9, 1, 10, 12), RX, 0.1, B + 0.0185), INK);
-  for (const y of [0.052, 0.148]) P.add(at(superEllipsoid(0.0142, 0.0035, 0.0155, 0.5, 0.6, 10, 4), RX, y, B + 0.02), C.dark, M.satin);
+  // (the riser itself is the sculpted manta, toy-meshes.js 'bow': character-weapons.js lays it over these parts)
   // rubber grip (the left fist's handle) + thumb shelf / throat
   P.add(sweepY([[0, -0.092, B + 0.005], [0, -0.068, B + 0.001], [0, -0.045, B - 0.001], [0, -0.022, B + 0.001], [-0.004, -0.004, B + 0.006]], () => 0.0148, 0.86), C.rubber, M.rubber);
   P.add(at(superEllipsoid(0.0165, 0.005, 0.02, 0.5, 0.6, 10, 5), RX * 0.5, -0.001, B + 0.012), C.dark, M.satin);
   // arrow shelf (a cream ledge the three shafts ride over) + strike plate
   P.add(at(superEllipsoid(0.012, 0.0032, 0.017, 0.45, 0.5, 8, 4), -0.006, -0.0085, B + 0.01), C.cream, M.gloss);
-  P.add(at(superEllipsoid(0.0018, 0.012, 0.012, 0.5, 0.6, 5, 6), RX + 0.0118, 0.012, B + 0.012), C.gunmetal, M.metal);
-  // limb pockets (the limbs bolt in here) + bolts
-  for (const [y, s] of [[0.166, 1], [-0.19, -1]]) {
-    P.add(at(superEllipsoid(0.0175, 0.022, 0.021, 0.45, 0.55, 10, 8), RX * 0.4, y - s * 0.004, B + 0.026), C.dark, M.satin);
-    const bolt = latheZ([[0, -0.004], [0.0058, -0.004], [0.0062, 0.001], [0, 0.002]], 10); bolt.rotateY(Math.PI / 2);
-    for (const sx of [1, -1]) { const b = bolt.clone(); if (sx < 0) b.rotateY(Math.PI); P.add(at(b, RX * 0.4 + sx * 0.0175, y, B + 0.026), C.metal, M.metal); }
-  }
   // stabiliser: a short rod forward off the lower block, with an ink-capped end weight
   P.add(at(latheZ([[0, 0], [0.004, 0], [0.004, 0.11], [0, 0.11]], 8), 0, -0.13, B + 0.035), C.gunmetal, M.metal);
   P.add(at(latheZ(_smooth([[0, 0], [0.0095, 0.002], [0.0108, 0.014], [0.0095, 0.028], [0, 0.03]]), 12), 0, -0.13, B + 0.14), C.dark, M.gloss);
   I.add(at(latheZ([[0, 0], [0.011, 0], [0.011, 0.005], [0, 0.005]], 12), 0, -0.13, B + 0.152), INK);
-  // sight pin on the left flank (a small ring with a bead)
-  const ring = torus(0.0095, 0.0018, 5, 16); ring.rotateY(Math.PI / 2); P.add(at(ring, 0.02, 0.05, B + 0.05), C.dark, M.satin);
-  P.add(at(superEllipsoid(0.0035, 0.004, 0.022, 0.6, 0.6, 5, 5), 0.009, 0.05, B + 0.034), C.dark, M.satin);
-  P.add(at(superEllipsoid(0.0024, 0.0024, 0.0024, 1, 1, 6, 5), 0.02, 0.05, B + 0.05), C.hazard, M.led);
   // charge bands round the upper block: the lower one lights at ring 1, the upper one at full draw
   for (const y of [0.158, 0.137]) GL.add(at(superEllipsoid(0.0152, 0.0045, 0.0282, 0.5, 0.5, 10, 4), RX, y, B + 0.018 + 0.012 * ((y - 0.084) / 0.086) ** 2), '#ffffff');
   // ---- limbs: team-ink laminate, cream tip caps with a string groove

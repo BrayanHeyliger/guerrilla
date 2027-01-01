@@ -1,4 +1,4 @@
-// Beach backdrop behind the main menu, the Locker and the results screen: flat pre-rendered layers (the lens blur is baked
+// Beach backdrop behind the main menu and the results screen (the Locker has its own street, cabins.js): flat pre-rendered layers (the lens blur is baked
 // into the pictures) drawn straight to the canvas under the showcase surfers. Only palms, boat and birds move, so it costs
 // a handful of textured quads; while it covers the screen the arena behind is not drawn at all.
 import * as THREE from 'three';
@@ -13,6 +13,18 @@ const DAY = {
   palmL: { file: 'palmL', x: 0, y: 51, w: 438, h: 169, px: 169, py: 133 },
   palmR: { file: 'palmR', x: 916, y: 31, w: 364, h: 167, px: 1148, py: 111 },
 };
+// The menu is Brayan's own picture: a lit beach with the stand already painted in. `edge` is where the
+// navy panel ends at the top (fraction of the screen, and the same spot in the picture); `feet`/`tall` place the surfer.
+export const SCENES = {
+  home: { file: 'assets/menu/bg.webp', w: 1493, h: 640, edge: [0.5, 745], feet: [980, 503], tall: 372 },
+};
+/** Where that picture sits on a W×H screen, and where the surfer's feet and height fall. */
+export function sceneFrame(mode, W, H) {
+  const d = SCENES[mode];
+  const s = Math.max(H / d.h, (W * (1 - d.edge[0])) / (d.w - d.edge[1]), W / d.w);
+  const ox = Math.min(0, Math.max(W - d.w * s, W * d.edge[0] - d.edge[1] * s)), oy = (H - d.h * s) / 2;
+  return { s, ox, oy, x: ox + d.feet[0] * s, y: oy + d.feet[1] * s, tall: d.tall * s };
+}
 const WIN = {
   bg: { file: 'win-bg', x: 0, y: 0, w: 1280, h: 720 },
   palmL: { file: 'win-palmL', x: 0, y: 0, w: 405, h: 162, px: 181, py: 113 },
@@ -21,7 +33,6 @@ const WIN = {
 // sand castles, anchored at a 3D point of the showcase stage: ax, ay = where that point is inside the picture,
 // ppm = picture pixels per metre
 const CASTLE = {
-  locker: { file: 'castle', ax: 344, ay: 61, ppm: 215 },
   results: { file: 'win-castle', ax: 695, ay: -67, ppm: 215.3 },   // point = (0, 1.27, 0), above the top tower
 };
 const HORIZON_WIN = 240, HORIZON_BELOW = 0.248;   // results: the horizon sits this many metres under the anchor point
@@ -32,6 +43,8 @@ export class Beach {
     this.tex = new Map();
     this.plane = new THREE.PlaneGeometry(1, 1);
     this.sets = { day: this._set(DAY), win: this._set(WIN) };
+    this.scenes = {};
+    for (const [k, d] of Object.entries(SCENES)) this.scenes[k] = this._quad(d.file);
     this.castles = {};
     for (const [k, c] of Object.entries(CASTLE)) this.castles[k] = { ...c, ...this._quad(c.file) };
   }
@@ -40,12 +53,15 @@ export class Beach {
     let t = this.tex.get(file);
     if (!t) {
       t = { ready: false, map: null };
-      t.map = new THREE.TextureLoader().load(`${DIR}${file}.webp`, () => { t.ready = true; });
+      t.map = new THREE.TextureLoader().load(file.includes('/') ? file : `${DIR}${file}.webp`, () => { t.ready = true; });
       t.map.colorSpace = THREE.SRGBColorSpace;
       this.tex.set(file, t);
     }
     return t;
   }
+
+  // menu pictures leave the chip while a match runs; three.js uploads them again the next time one is drawn
+  freeTextures() { for (const t of this.tex.values()) t.map.dispose(); }
 
   _quad(file) {
     const t = this._texture(file);
@@ -64,6 +80,7 @@ export class Beach {
 
   /** Pictures for this screen are in (until then the arena stays behind, as before). */
   ready(mode) {
+    if (this.scenes[mode]) return this.scenes[mode].t.ready;
     const set = mode === 'results' ? this.sets.win : this.sets.day;
     if (!set.bg.t.ready) return false;
     const c = this.castles[mode];
@@ -88,6 +105,12 @@ export class Beach {
   /** anchor: { x, y, k } = screen position (CSS px) and pixels per metre of the castle's anchor point, or null. */
   render(r, mode, W, H, t, alpha, anchor) {
     if (this.cam.right !== W || this.cam.bottom !== -H) { this.cam.right = W; this.cam.bottom = -H; this.cam.updateProjectionMatrix(); }
+    const q = this.scenes[mode];
+    if (q) {
+      const f = sceneFrame(mode, W, H), d = SCENES[mode];
+      this._draw(r, q, f.ox, f.oy, d.w * f.s, d.h * f.s, alpha);
+      return;
+    }
     const win = mode === 'results', set = win ? this.sets.win : this.sets.day;
     let s = Math.max(W / DW, H / DH), ox, oy;
     if (win && anchor) {

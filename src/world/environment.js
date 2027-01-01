@@ -53,7 +53,7 @@ const THEMES = {
     haze: [1 / 1850, 0.9, 260],
     fog: [25, 900],   // a breath of aerial perspective across the arena itself (≈ 4 % at the far spawn)
     night: 0,
-    grade: { uExposure: 0.95, uSat: 1.14, uVib: 0.42, uContrast: 1.09, uLift: 0.0, uVignette: 0.2, uShadowTint: [1.0, 0.97, 1.04], uHighTint: [1.08, 1.015, 0.915] },
+    grade: { uExposure: 0.95, uSat: 1.24, uVib: 0.60, uContrast: 1.09, uLift: 0.0, uVignette: 0.09, uShadowTint: [1.0, 0.97, 1.04], uHighTint: [1.08, 1.015, 0.915] },
     marina: { channel: '#0b4552', shade: '#05121a', calm: 0.55, lap: 1.0, caustic: 2.0, wet: 0.5 },
   },
   sunset: {
@@ -73,11 +73,33 @@ const THEMES = {
     fog: [25, 800],
     night: 1,
     grade: {
-      uExposure: 1.0, uSat: 1.12, uVib: 0.34, uContrast: 1.07, uLift: 0.0, uVignette: 0.28, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
+      uExposure: 1.0, uSat: 1.22, uVib: 0.52, uContrast: 1.07, uLift: 0.0, uVignette: 0.13, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
       bloom: [0.4, 0.55, 1.7],   // lanterns, lit windows and the sun's halo bloom a little at dusk
     },
     // marina stages at dusk (Halyard): ink-blue channels, near-black under the decks, orange caustics off the low sun
     marina: { channel: '#132140', shade: '#04060d', calm: 0.55, lap: 1.0, caustic: 1.7, wet: 0.55 },
+  },
+  // Full moon over the water: a cool, bright key that still throws clear shadows, a deep blue sky with stars, a silver path
+  // on the sea, and every street lamp, torch and lit window doing the rest. Kept bright enough to read a rival at range.
+  night: {
+    sunAz: 222, sunEl: 34,
+    sunColor: '#b4ccff', sunIntensity: 2.25, skySun: 1.15,
+    hemiSky: '#7d9ef0', hemiGround: '#6a80b4', hemiGroundK: 1.5, hemiIntensity: 0.9, envK: 0.7,
+    zenith: '#07103a', skyMid: '#142f78', horizon: '#3762ac', ground: '#14264e',
+    horizonGlow: '#4f7fd0', horizonGlowK: 0.22, glowColor: '#9dbcf5',
+    glow: [150, 0.32, 6.0, 0.12],
+    sunDisk: '#f6f8ff', sunDiskK: 3.4, sunRadius: 2.3,
+    cloudLit: '#6f8cc8', cloudLitK: 0.6, cloudShade: '#16244e', cloud: [0.3, 1.0, 1.0, 0.36], cloudCov: 0.13, cloudSeed: 11.0,
+    seaDeep: '#081d4e', seaShallow: '#125a90', seaCrest: '#3a78b4', foam: '#c9dcff',
+    seaAmbientK: 0.55, sunSpec: 2.4, waveStrength: 1.0,
+    haze: [1 / 1400, 0.9, 260],
+    fog: [30, 1000],
+    night: 1, stars: 1,
+    grade: {
+      uExposure: 1.24, uSat: 1.1, uVib: 0.45, uContrast: 1.05, uLift: 0.0, uVignette: 0.14, uShadowTint: [0.9, 0.97, 1.14], uHighTint: [1.03, 1.0, 0.96],
+      bloom: [0.5, 0.6, 1.5],
+    },
+    marina: { channel: '#0a1838', shade: '#03050c', calm: 0.55, lap: 1.0, caustic: 1.2, wet: 0.55 },
   },
   // Halyard Marina: late afternoon. Warm low sun from the west (−X, over the islands) side-lights both lanes the same way
   // (fair to both teams: nobody spawns facing it), cool sky fill in the long shadows, warm haze, and the sheltered
@@ -97,7 +119,7 @@ const THEMES = {
     fog: [30, 1000],
     night: 0,
     shafts: 1,
-    grade: { uExposure: 1.0, uSat: 1.15, uVib: 0.45, uContrast: 1.1, uLift: 0.0, uVignette: 0.22, uShadowTint: [1.0, 0.975, 1.03], uHighTint: [1.1, 1.02, 0.9] },
+    grade: { uExposure: 1.0, uSat: 1.25, uVib: 0.63, uContrast: 1.1, uLift: 0.0, uVignette: 0.10, uShadowTint: [1.0, 0.975, 1.03], uHighTint: [1.1, 1.02, 0.9] },
     marina: {
       channel: '#0b6a66',   // water colour hugging hulls / quay faces (bottle green, darker)
       shade: '#06110f',     // water under the floating decks
@@ -128,34 +150,37 @@ function weatherTheme(name, weather) {
   if (_wCache.has(key)) return _wCache.get(key);
   const wet = weather === 'rain';
   const dusk = B.night > 0;                       // keep a trace of the warm horizon at dusk
-  const k = wet ? 0.93 : 0.86;                    // how far the sky goes grey
-  const sky = wet
+  const k = wet ? 0.55 : 0.4;                    // how far the sky goes grey
+  const moon = B.stars > 0;                       // night: the overcast is slate blue, not daylight grey
+  const sky = moon
+    ? { zenith: '#1a2340', skyMid: '#26335a', horizon: '#3f5078', ground: '#1e2a48' }
+    : wet
     ? { zenith: '#4c5868', skyMid: '#76828f', horizon: '#a3acb5', ground: '#55636e' }
     : { zenith: '#6d7d90', skyMid: '#9ba7b5', horizon: '#cdd3d9', ground: '#6b7d89' };
   const g = B.grade;
   const T = {
     ...B,
-    sunIntensity: B.sunIntensity * (wet ? 0.1 : 0.16), skySun: (B.skySun ?? B.sunIntensity) * (wet ? 0.32 : 0.45),
+    sunIntensity: B.sunIntensity * (wet ? 0.45 : 0.65), skySun: (B.skySun ?? B.sunIntensity) * (wet ? 0.6 : 0.75),
     sunColor: mixHex(B.sunColor, '#f2f0ea', 0.5),
-    hemiSky: mixHex(B.hemiSky, '#d9dfe6', 0.6), hemiGroundK: (B.hemiGroundK ?? 1) * 0.7,
-    hemiIntensity: B.hemiIntensity * (wet ? 1.55 : 1.85), envK: (B.envK ?? 0.66) * (wet ? 1.45 : 1.7),
+    hemiSky: mixHex(B.hemiSky, moon ? '#8fa0c8' : '#d9dfe6', 0.6), stars: 0, hemiGroundK: (B.hemiGroundK ?? 1) * 0.7,
+    hemiIntensity: B.hemiIntensity * (wet ? 1.3 : 1.25), envK: (B.envK ?? 0.66) * (wet ? 1.2 : 1.2),
     zenith: mixHex(B.zenith, sky.zenith, k), skyMid: mixHex(B.skyMid, sky.skyMid, k),
     horizon: mixHex(B.horizon, sky.horizon, dusk ? k - 0.2 : k), ground: mixHex(B.ground, sky.ground, k),
     horizonGlowK: B.horizonGlowK * (dusk ? 0.45 : 0.25), glow: [B.glow[0], B.glow[1] * 0.5, B.glow[2], B.glow[3] * 0.3],
     sunDiskK: B.sunDiskK * (wet ? 0.04 : 0.12), sunRadius: B.sunRadius * 1.8,
-    cloudLit: mixHex(B.cloudLit, wet ? '#c9ced5' : '#eceff3', 0.7), cloudLitK: wet ? 0.8 : 0.9,
-    cloudShade: mixHex(B.cloudShade, wet ? '#5b6370' : '#7e8794', 0.75),
+    cloudLit: mixHex(B.cloudLit, moon ? '#5a6a90' : wet ? '#c9ced5' : '#eceff3', 0.7), cloudLitK: moon ? 0.5 : wet ? 0.8 : 0.9,
+    cloudShade: mixHex(B.cloudShade, moon ? '#1c2744' : wet ? '#5b6370' : '#7e8794', 0.75),
     cloud: [wet ? 0.95 : 0.85, 1.0, (B.cloud[2] || 1) * (wet ? 2.2 : 1.4), B.cloud[3]], cloudCov: wet ? 1.0 : 0.95,
-    seaDeep: mixHex(B.seaDeep, wet ? '#203f55' : '#2a5470', 0.55), seaShallow: mixHex(B.seaShallow, wet ? '#3f7378' : '#4e8d92', 0.55),
-    seaCrest: mixHex(B.seaCrest, '#8fa9ae', 0.5), foam: mixHex(B.foam, '#eef2f4', 0.5),
+    seaDeep: mixHex(B.seaDeep, wet ? '#203f55' : '#2a5470', 0.25), seaShallow: mixHex(B.seaShallow, wet ? '#3f7378' : '#4e8d92', 0.25),
+    seaCrest: mixHex(B.seaCrest, moon ? '#4a6a90' : '#8fa9ae', 0.5), foam: mixHex(B.foam, moon ? '#b4c4de' : '#eef2f4', 0.5),
     seaAmbientK: B.seaAmbientK * 1.15, sunSpec: B.sunSpec * (wet ? 0.2 : 0.35), waveStrength: B.waveStrength * (wet ? 1.45 : 1.15),
     haze: [B.haze[0] * (wet ? 2.8 : 1.6), B.haze[1], B.haze[2]],
-    fog: wet ? [10, B.fog[1] * 0.3] : [20, B.fog[1] * 0.6],
+    fog: wet ? [20, B.fog[1] * 0.6] : [25, B.fog[1] * 0.85],
     shafts: 0,
     rain: wet ? 1 : 0,
     grade: {
       ...g,
-      uExposure: g.uExposure * (wet ? 1.0 : 1.03), uSat: g.uSat * (wet ? 0.84 : 0.9), uVib: g.uVib * 0.6, uContrast: g.uContrast * 0.97,
+      uExposure: g.uExposure * (wet ? 1.0 : 1.03), uSat: g.uSat * (wet ? 0.98 : 1.0), uVib: g.uVib, uContrast: g.uContrast * 0.97,
       uShadowTint: mixArr(g.uShadowTint, [0.98, 1.0, 1.04], 0.7), uHighTint: mixArr(g.uHighTint, [1.0, 1.0, 1.0], 0.75),
     },
     marina: B.marina && { ...B.marina, caustic: B.marina.caustic * 0.25 },
@@ -397,6 +422,7 @@ ${GLSL_SKY_COMMON}
 ${GLSL_NOISE}
 uniform vec3 uSunDisk;
 uniform float uSunCos;
+uniform float uStars;
 uniform vec3 uCloudLit;
 uniform vec3 uCloudShade;
 uniform vec4 uCloudParams;   // x overhead coverage, y horizon bank amount, z drift speed, w bank height
@@ -453,6 +479,18 @@ void main() {
   // ---- sun disk + tight halo (HDR → blooms) ----
   float aa = 0.00012;
   float disk = smoothstep(uSunCos - aa, uSunCos + aa, sd);
+  if (uStars > 0.0) {   // night: stars on a cube grid (two sizes, slow twinkle) and a moon with grey seas on it
+    vec3 ad = abs(d); float m = max(ad.x, max(ad.y, ad.z));
+    vec2 q = ad.y == m ? d.xz / d.y : ad.x == m ? d.yz / d.x + 7.0 : d.xy / d.z + 13.0;
+    float st = 0.0;
+    for (int i = 0; i < 2; i++) { vec2 g = q * (i == 0 ? 34.0 : 78.0), id = floor(g), f = fract(g) - 0.5;
+      float h = fract(sin(dot(id, vec2(127.1, 311.7)) + float(i) * 9.7) * 43758.5453), h2 = fract(h * 57.31), h3 = fract(h * 913.7);
+      float r = length(f - (vec2(h2, h3) - 0.5) * 0.7), on = step(i == 0 ? 0.82 : 0.8, h);
+      st += on * smoothstep(i == 0 ? 0.075 : 0.13, 0.0, r) * (i == 0 ? 1.5 : 0.5) * (0.4 + 0.6 * h2) * (0.75 + 0.25 * sin(uTime * (1.0 + 3.0 * h3) + h2 * 40.0)); }
+    col += vec3(0.85, 0.92, 1.0) * st * smoothstep(0.03, 0.3, d.y) * (1.0 - cloudA) * (1.0 - smoothstep(uSunCos - 0.004, uSunCos, sd)) * uStars;
+    vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uSunDir)), my = cross(uSunDir, mx); vec2 mp = vec2(dot(d, mx), dot(d, my)) / sqrt(1.0 - uSunCos * uSunCos);
+    disk *= 0.72 + 0.38 * smoothstep(-0.25, 0.3, fbm2(mp * 1.5 + 3.1) - 0.5 + 0.25 * length(mp));
+  }
   col += uSunDisk * disk * (1.0 - cloudA * 0.94);
   col += uSunDisk * 0.02 * pow(max(sd, 0.0), 1400.0) * (1.0 - cloudA * 0.6);
 #else
@@ -1574,7 +1612,7 @@ export class Environment {
       uTime: { value: 0 }, uSunDir: V3(),
       uZenith: C(), uSkyMid: C(), uHorizon: C(), uGround: C(), uHorizonGlow: C(), uGlowColor: C(),
       uGlowParams: { value: new THREE.Vector4() }, uHaze: { value: new THREE.Vector4() }, uNight: { value: 0 },
-      uSunDisk: C(), uSunCos: { value: 0.9998 }, uCloudLit: C(), uCloudShade: C(), uCloudParams: { value: new THREE.Vector4() },
+      uSunDisk: C(), uStars: { value: 0 }, uSunCos: { value: 0.9998 }, uCloudLit: C(), uCloudShade: C(), uCloudParams: { value: new THREE.Vector4() },
       uRects: { value: Array.from({ length: MAX_RECTS }, () => new THREE.Vector4()) }, uRectCount: { value: 0 },
       uRectAx: { value: Array.from({ length: MAX_RECTS }, () => new THREE.Vector2(1, 0)) },
       uWaveTex: { value: null }, uFoamTex: { value: null }, uFoamRect: { value: new THREE.Vector4() },
@@ -3105,7 +3143,7 @@ export class Environment {
     U.uHorizonGlow.value.copy(lin(T.horizonGlow, T.horizonGlowK)); U.uGlowColor.value.set(T.glowColor);
     U.uGlowParams.value.set(...T.glow);
     U.uHaze.value.set(T.haze[0], T.haze[1], T.haze[2], 0);
-    U.uNight.value = T.night;
+    U.uNight.value = T.night; U.uStars.value = T.stars || 0;
     U.uSunDisk.value.copy(lin(T.sunDisk, T.sunDiskK));
     U.uSunCos.value = Math.cos(T.sunRadius * DEG);
     U.uCloudLit.value.copy(lin(T.cloudLit, T.cloudLitK)); U.uCloudShade.value.set(T.cloudShade);

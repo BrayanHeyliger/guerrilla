@@ -34,7 +34,7 @@ export const MUZZLE = new V3(0, AY, 0.678);
 const RUNNER_Z0 = 0.305, RUNNER_Z1 = 0.47;    // runner collar: furled → open
 const TEAM_GORE = (k) => (k & 1) === 1;       // odd gores wear the team ink
 
-const CREAM = '#f4efe4', CREAM_HEM = '#e0d4bd', WHITE = '#ffffff', WHITE_HEM = '#cfcfcf', HANDLE = '#c08a58', HANDLE_DK = '#8a5a33';
+const CREAM = '#ffdbe8', CREAM_HEM = '#ff8fbb', WHITE = '#ffffff', WHITE_HEM = '#cfcfcf', HANDLE = '#c08a58', HANDLE_DK = '#8a5a33';
 
 // gore-local point on the dome: crown at the origin, axis +Z, gore centred on +Y, azimuth ps toward +X
 function gp(th, ps, off, out = new V3()) {
@@ -157,7 +157,7 @@ export function canopyOpenGeo() {
     (TEAM_GORE(k) ? ink : cream).push(g);
   }
   const H = new Parts();
-  H.add(latheZ(smoothProfile([[0, -0.03], [0.02, -0.028], [0.032, -0.012], [0.034, 0.004], [0.026, 0.02], [0, 0.026]], 8), 16), C.dark, M.gloss);
+  H.add(latheZ(smoothProfile([[0, -0.03], [0.02, -0.028], [0.032, -0.012], [0.034, 0.004], [0.026, 0.02], [0, 0.026]], 8), 16), '#5a2f8f', M.gloss);
   H.add(latheZ([[0, -0.2], [0.011, -0.2], [0.011, -0.02], [0, -0.02]], 10), C.metal, M.metal);             // shaft stub
   H.add(latheZ(smoothProfile([[0, -0.13], [0.019, -0.128], [0.021, -0.11], [0.019, -0.09], [0, -0.088]], 6), 12), C.darker, M.satin);   // runner
   _openGeo = { ink: mergeGeometries(ink, false), cream: mergeGeometries(cream, false), hub: H.build() };

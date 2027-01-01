@@ -50,7 +50,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.action-games</string>
 	<key>NSGKFriendListUsageDescription</key>
-	<string>Para mostrar el ranking entre tus amigos de Game Center.</string>
+	<string>To show the ranking among your Game Center friends. / Para mostrar el ranking entre tus amigos de Game Center.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

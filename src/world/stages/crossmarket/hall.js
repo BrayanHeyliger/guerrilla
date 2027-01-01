@@ -140,7 +140,7 @@ export function registerHall(D, H, KIT) {
       for (const s of [-1, 1]) {
         B.push(0, 0, s * (Z0 + 0.05), s > 0 ? 0 : PI);
         // raked iron verges
-        for (const sx of [-1, 1]) { B.push(sx * (NX + 0.3) / 2, (EC + RIDGE) / 2 + 0.06, 0, 0, 0, sx * navePitch); B.box('metal', IRON, naveL + 0.3, 0.18, 0.2, 0, 0, 0, { r: 0.02 }); B.pop(); }
+        for (const sx of [-1, 1]) { B.push(sx * (NX + 0.3) / 2, (EC + RIDGE) / 2 + 0.06, 0, 0, 0, -sx * navePitch); B.box('metal', IRON, naveL + 0.3, 0.18, 0.2, 0, 0, 0, { r: 0.02 }); B.pop(); }
         // tympanum: glass + tracery (fan window over a transom)
         B.add(NS('gloss'), tpl('tymp', () => { const g = new GB(), c = cx3('#8aa3b0'); const p = [g.v(-NX, EN + 0.2, 0, 0, 0, 1, ...c), g.v(NX, EN + 0.2, 0, 0, 0, 1, ...c), g.v(NX, EC, 0, 0, 0, 1, ...c), g.v(0, RIDGE, 0, 0, 0, 1, ...c), g.v(-NX, EC, 0, 0, 0, 1, ...c)]; g.quad(p[0], p[1], p[2], p[4]); g.tri(p[4], p[2], p[3]); return g.geo(); }), 'white', 0, 0, -0.04, {});
         const fr = 2.4, fy = EN + 0.95;

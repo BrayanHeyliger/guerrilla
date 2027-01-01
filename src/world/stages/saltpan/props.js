@@ -809,6 +809,11 @@ export function register(D, H) {
         B.cyl('glow', K.lamp, 0.1, 0.01, 0, -0.115, 0.22, { seg: 10, glow: 1.8 });
         B.pop();
       }
+      // after dark: bulbs up the four legs, and their light on the staging round the tower
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        for (let i = 0; i < 15; i++) { const y = 1.0 + i * 0.52, s = half(y) + 0.05; B.bulb(['#ffd88a', '#ff9fc4', '#8fe8ff', '#ffe9b8'][i % 4], 0.07, sx * s, y, sz * s); }
+        B.pool(sx * 3.2, 3.0, sz * 3.2);
+      }
       // the braced bottom bay of the tower is see-through: a rail on each face keeps kids out of the lattice
       for (const [ax, az, bx, bz] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) railCols(B, [ax * 1.2, 0, az * 1.2], [bx * 1.2, 0, bz * 1.2], 2.4, 0.16, 99);
       // ladder up the -X face

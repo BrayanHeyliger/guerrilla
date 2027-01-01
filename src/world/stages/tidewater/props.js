@@ -548,6 +548,161 @@ export function register(D, H) {
     B.cyl(NS('gloss'), K.gold, 0.05, 0.05, 0, 0, 0.07, { rx: HP, seg: 10 });
     B.pop();
   }
+  // ------------------------------------------------------------------------------------------ water park (sample)
+  // Built like a real one: a painted steel slide tower with timber decks and stairs, fibreglass flumes with flanged
+  // joints on their own columns, a tipping bucket, a lazy river, a bowl slide over the sea and mushroom showers.
+  const WP = { red: '#ef4444', yellow: '#ffc21f', blue: '#1f7fe0', aqua: '#19c3c9', purple: '#7c55e8', pink: '#ff5a8c', orange: '#ff8a1f', steel: '#f4f6f8', deck: '#b9834f', deck2: '#a5713f', water: '#57d8f5', foam: '#eafcff', tile: '#2aa7c9', coping: '#efe6d3' };
+  const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
+  // a swept cross-section along a path (both faces)
+  function sweep(B, mat, colr, pts, prof) {
+    const N = pts.length - 1, w = prof.length, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const t = pts[Math.min(N, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize();
+      const s = t.cross(UP).normalize();
+      for (const [a, b] of prof) pos.push(pts[i].x + s.x * a, pts[i].y + b, pts[i].z + s.z * a);
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < w - 1; j++) { const q = i * w + j; idx.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); }
+    const uv = new Float32Array((pos.length / 3) * 2), col_ = new Float32Array(pos.length).fill(1);
+    for (const flip of [false, true]) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.BufferAttribute(col_, 3));
+      g.setIndex(flip ? idx.map((_, k) => idx[k - (k % 3) + (2 - (k % 3))]) : idx);
+      g.computeVertexNormals();
+      B.add(mat, g, colr, 0, 0, 0);
+    }
+  }
+  const post = (B, x, z, y0, y1, r = 0.14, c = WP.steel) => { if (y1 - y0 < 0.2) return; B.cyl('paint', c, r, y1 - y0, x, (y0 + y1) / 2, z, { seg: 10 }); B.cyl(NS('paint'), K.graniteDk, r * 1.9, 0.14, x, y0 + 0.07, z, { seg: 10 }); };
+  const beam = (B, a, b, r, c, mat = NS('paint')) => B.tube(mat, c, [a, b], r, { radial: 6 });
+  // flume: trough + inner water + yellow lips + flanges + columns under it
+  function flume(B, pts, c, o = {}) {
+    const R = o.r ?? 0.85;
+    const arc = (r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [Math.sin(a) * r, -Math.cos(a) * r + r * 0.82]; });
+    sweep(B, 'gloss', c, pts, arc(R, -1.75, 1.75, 12));
+    sweep(B, NS('gloss'), shade(c, 0.78), pts, arc(R + 0.07, -1.75, 1.75, 12));
+    sweep(B, NS('gloss'), WP.water, pts, arc(R - 0.04, -0.75, 0.75, 6));
+    const N = pts.length - 1;
+    const side = (i, k) => { const t = pts[Math.min(N, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize().cross(UP).normalize(); const p = pts[i]; return [p.x + t.x * k, p.y, p.z + t.z * k]; };
+    for (const s of [-1, 1]) B.tube(NS('paint'), WP.steel, pts.map((p, i) => { const q = side(i, s * R * 0.99); return [q[0], p.y + R * 0.98, q[2]]; }), 0.075, { radial: 6 });
+    for (let i = 1, j = 0; i < N; i += 3, j++) for (const sd of [-1, 1]) { const q = side(i, sd * R * 1.06); B.bulb(['#ffe9b0', '#8fe8ff', '#ffb0d4'][(j + (sd > 0 ? 1 : 0)) % 3], 0.1, q[0], pts[i].y + R * 1.05, q[2]); }   // fairground bulbs (night)
+    for (let i = 3; i < N - 2; i += 6) sweep(B, NS('paint'), WP.steel, [pts[i], pts[i].clone().lerp(pts[i + 1], 0.22)], arc(R + 0.14, -1.8, 1.8, 10));
+    for (let i = 6; i < N - 3; i += (o.every ?? 12)) { const p = pts[i], g = o.ground ?? 0; if (p.y - g < 1.2) continue; post(B, p.x, p.z, g, p.y - 0.2, 0.13); B.box('paint', WP.steel, R * 1.7, 0.16, 0.16, p.x, p.y - 0.14, p.z, { ry: Math.atan2(pts[i + 1].x - p.x, pts[i + 1].z - p.z), r: 0.03 }); }
+  }
+  const splash = (B, x, y, z, R, n) => { for (let i = 0; i < n; i++) { const a = B.r(0, TAU), t = B.r(0, 1); B.sph(NS('gloss'), i % 3 ? WP.foam : WP.water, B.r(0.06, 0.17), x + Math.cos(a) * R * t, y + (1 - t * t) * B.r(0.05, R * 0.55), z + Math.sin(a) * R * t, { ws: 6, hs: 4 }); } };
+  const pool = (B, x, y, z, R) => { B.cyl(NS('gloss'), WP.water, R, 0.1, x, y + 0.16, z, { seg: 28 }); B.tor('paint', WP.coping, R + 0.12, 0.2, x, y + 0.2, z, { rx: HP, ts: 32, rs: 8 }); B.tor(NS('paint'), WP.tile, R + 0.12, 0.09, x, y + 0.36, z, { rx: HP, ts: 32 }); };
+  function deck(B, y, half, inner, rails = true) {
+    const n = Math.round(half * 2 / 0.42);
+    for (let i = 0; i < n; i++) { const x = -half + (i + 0.5) * (half * 2 / n), c = i % 2 ? WP.deck : WP.deck2;
+      if (Math.abs(x) < inner) for (const s of [-1, 1]) B.box('wood', c, half * 2 / n - 0.03, 0.14, half - inner, x, y, s * (half + inner) / 2, { r: 0.02 });
+      else B.box('wood', c, half * 2 / n - 0.03, 0.14, half * 2, x, y, 0, { r: 0.02 }); }
+    for (let s = 0; s < 4; s++) { B.push(0, 0, 0, s * HP);
+      B.box('paint', WP.blue, half * 2 + 0.1, 0.26, 0.16, 0, y - 0.14, half, { r: 0.04 });
+      if (rails) { B.box('paint', WP.yellow, half * 2, 0.09, 0.1, 0, y + 1.05, half, { r: 0.03 }); const nb = Math.round(half * 2 / 0.34); for (let i = 0; i <= nb; i++) B.cyl(NS('paint'), i % 5 ? WP.steel : WP.yellow, i % 5 ? 0.025 : 0.06, 1.05, -half + i * (half * 2 / nb), y + 0.53, half, { seg: 6 }); }
+      B.pop(); }
+  }
+
+  D.tidewater_slidetower = {
+    desc: 'Water park slide tower dressing the 3.4 m tower block (pos = centre of its base on the dais)', params: {}, variants: 1, mount: 'ground',
+    build(B) {
+      B.aoBase = null;
+      const H3 = [3.7, 7.6, 11.6], half = 3.1;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) post(B, sx * (half - 0.15), sz * (half - 0.15), 0, 12.9, 0.19, WP.red);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B.col(sx * (half - 0.15) - 0.2, 0, sz * (half - 0.15) - 0.2, sx * (half - 0.15) + 0.2, 3.6, sz * (half - 0.15) + 0.2);
+      let y0 = 0.4;
+      for (const y of H3) {
+        for (let s = 0; s < 4; s++) { B.push(0, 0, 0, s * HP); const a = half - 0.15; beam(B, [-a, y0, a], [a, y - 0.3, a], 0.05, WP.red); beam(B, [a, y0, a], [-a, y - 0.3, a], 0.05, WP.red); B.pop(); }
+        deck(B, y, half, 1.75);
+        y0 = y + 0.2;
+      }
+      // the core of the tower, clad in painted boards, with round port windows
+      for (let s = 0; s < 4; s++) { B.push(0, 0, 0, s * HP); for (let i = 0; i < 8; i++) B.box('wood', i % 2 ? WP.aqua : shade(WP.aqua, 1.12), 0.42, 11.3, 0.07, -1.47 + i * 0.42, 5.65, 1.72, { r: 0.02 }); for (const y of [2.0, 5.7, 9.6]) { B.cyl(NS('gloss'), K.glass, 0.45, 0.08, 0, y, 1.78, { rx: HP, seg: 18 }); B.tor('paint', WP.yellow, 0.48, 0.07, 0, y, 1.82, { ts: 20 }); } B.pop(); }
+      // stairs up one face, flight by flight
+      let base = 0;
+      H3.forEach((y, k) => { const n = 12, dir = k % 2 ? -1 : 1; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; B.box('wood', i % 2 ? WP.deck : WP.deck2, 0.34, 0.09, 1.1, dir * (-2.5 + t * 5), base + t * (y - base), half + 0.7, { r: 0.02 }); }
+        beam(B, [dir * -2.6, base + 1.0, half + 1.25], [dir * 2.6, y + 1.0, half + 1.25], 0.06, WP.yellow); for (const t of [0, 0.5, 1]) B.cyl(NS('paint'), WP.steel, 0.035, 1.0, dir * (-2.6 + t * 5.2), base + t * (y - base) + 0.5, half + 1.25, { seg: 6 }); base = y; });
+      // the decorative bucket ('~tub' = its own meshes): offline matches swap it for the one that really tips (game/bucket.js)
+      // tipping bucket on its A-frames, pouring
+      for (const s of [-1, 1]) { beam(B, [s * 2.3, 11.7, -1.3], [s * 1.75, 15.6, 0], 0.13, WP.blue, 'paint~tub'); beam(B, [s * 2.3, 11.7, 1.3], [s * 1.75, 15.6, 0], 0.13, WP.blue, 'paint~tub'); B.sph('metal~tub', 'galv', 0.22, s * 1.75, 15.6, 0, { ws: 10, hs: 8 }); }
+      B.cyl('metal~tub', 'galv', 0.09, 3.6, 0, 15.6, 0, { rz: HP, seg: 8 });
+      B.push(0, 15.5, 0, 0, 0.75);
+      B.lathe('gloss~tub', WP.yellow, [[0, -1.3], [0.95, -1.25], [1.25, -0.4], [1.55, 1.15], [1.68, 1.22], [1.55, 1.3], [1.4, 1.15]], 0, 0, 0, { seg: 28 });
+      for (const [y, r] of [[-0.45, 1.29], [0.45, 1.45]]) B.tor('paint~tub', WP.red, r, 0.09, 0, y, 0, { rx: HP, ts: 32 });
+      B.cyl('gloss~tub', WP.water, 1.4, 0.06, 0, 1.0, 0, { seg: 26 });
+      B.pop();
+      const fallA = []; for (let i = 0; i <= 14; i++) { const t = i / 14; fallA.push(new V3(0, 16.0 - 15.6 * t * t, 1.5 + 4.6 * t)); }
+      for (let i = -5; i <= 5; i++) B.tube('gloss~tub', i % 2 ? WP.foam : WP.water, fallA.map((p, k) => [i * 0.2 * (1 + k / 14), p.y + Math.sin(i * 2 + k) * 0.06, p.z + Math.cos(i * 3 + k) * 0.08]), 0.085, { radial: 5 });
+      pool(B, 0, -0.1, 6.4, 1.9); splash(B, 0, 0.2, 6.4, 1.9, 60);
+      // two flumes spiralling down from the top deck
+      [[0.5, WP.pink, 1], [0.5 + PI, WP.purple, 1]].forEach(([a0, c]) => {
+        const pts = []; const N = 84;
+        for (let i = 0; i <= N; i++) { const t = i / N, a = a0 + t * TAU * 1.3, r = 3.1 + 3.5 * Math.sin(Math.min(1, t * 2.2) * HP) + t * 0.6; pts.push(new V3(Math.sin(a) * r, 11.75 - 11.6 * (t * t * (3 - 2 * t) * 0.6 + t * 0.4), Math.cos(a) * r)); }
+        flume(B, pts, c, { ground: -0.1 });
+        const e = pts[N], d = e.clone().sub(pts[N - 3]).setY(0).normalize(); pool(B, e.x + d.x * 1.2, -0.1, e.z + d.z * 1.2, 1.35); splash(B, e.x + d.x, 0.2, e.z + d.z, 1.2, 30);
+      });
+      // flags on the corner posts
+      [[-1, -1, WP.pink], [1, -1, WP.yellow], [1, 1, WP.blue], [-1, 1, WP.orange]].forEach(([sx, sz, c]) => { B.cyl('metal', 'galv', 0.035, 1.5, sx * (half - 0.15), 13.6, sz * (half - 0.15), { seg: 6 }); B.box('paint', c, 0.8, 0.45, 0.03, sx * (half - 0.15) + 0.42, 14.1, sz * (half - 0.15), { r: 0.005 }); B.sph('metal', K.gold, 0.08, sx * (half - 0.15), 14.4, sz * (half - 0.15), { ws: 8, hs: 6 }); });
+    } };
+
+  D.tidewater_lazyriver = {
+    desc: 'Lazy river round the Jubilee terrace (pos = map centre at street level)', params: {}, variants: 1, mount: 'ground',
+    build(B) {
+      B.aoBase = null;
+      const r0 = 9.1, r1 = 11.3;
+      for (const q of [0, 1, 2, 3]) {
+        const a0 = q * HP + 0.27, a1 = (q + 1) * HP - 0.27, N = 20, at = (r, i, y) => new V3(Math.cos(a0 + (a1 - a0) * i / N) * r, y, Math.sin(a0 + (a1 - a0) * i / N) * r);
+        const line = (r, y) => Array.from({ length: N + 1 }, (_, i) => at(r, i, y));
+        const mid = (r0 + r1) / 2, hw = (r1 - r0) / 2;
+        sweep(B, NS('gloss'), WP.water, line(mid, 0.1), [[-hw, 0], [-hw * 0.4, 0.02], [hw * 0.4, -0.01], [hw, 0]]);
+        for (const r of [r0, r1]) { sweep(B, 'paint', WP.coping, line(r, 0), [[-0.22, 0], [-0.2, 0.34], [0.2, 0.34], [0.22, 0]]); sweep(B, NS('gloss'), WP.tile, line(r + (r === r0 ? 0.23 : -0.23), 0), [[-0.015, 0.06], [-0.015, 0.3], [0.015, 0.3]]); }
+        for (const e of [a0, a1]) B.box('paint', WP.coping, 0.34, 0.34, r1 - r0 + 0.44, Math.cos(e) * mid, 0.17, Math.sin(e) * mid, { ry: HP - e, r: 0.08 });
+        for (let k = 0; k < 4; k++) { const a = a0 + (a1 - a0) * (0.15 + k * 0.23) + B.r(-0.04, 0.04), r = mid + B.r(-0.35, 0.35); B.tor('gloss', [WP.red, WP.yellow, WP.pink, WP.purple, WP.orange][(q + k) % 5], 0.48, 0.19, Math.cos(a) * r, 0.24, Math.sin(a) * r, { rx: HP, ts: 20, rs: 8 }); }
+        for (let k = 0; k < 14; k++) { const a = a0 + (a1 - a0) * B.r(0.03, 0.97), r = mid + B.r(-0.7, 0.7); B.tor(NS('gloss'), WP.foam, B.r(0.12, 0.3), 0.012, Math.cos(a) * r, 0.125, Math.sin(a) * r, { rx: HP, ts: 14, rs: 3 }); }
+      }
+    } };
+
+  D.tidewater_bowlslide = {
+    desc: 'Bowl slide on pilings over the sea (pos = sea level beside the promenade)', params: {}, variants: 1, mount: 'ground',
+    build(B) {
+      B.aoBase = null;
+      // launch tower
+      const tx = -1, tz = -9;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { post(B, tx + sx * 1.6, tz + sz * 1.6, -1, 13.2, 0.18, WP.blue); }
+      for (const y of [4, 8]) for (let s = 0; s < 4; s++) { B.push(tx, 0, tz, s * HP); beam(B, [-1.6, y - 4, 1.6], [1.6, y, 1.6], 0.05, WP.blue); beam(B, [1.6, y - 4, 1.6], [-1.6, y, 1.6], 0.05, WP.blue); B.pop(); }
+      B.push(tx, 0, tz); deck(B, 10.6, 1.9, 0); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; B.add(NS('paint'), triGeo(1.35, 1.7), i % 2 ? WP.red : WP.steel, Math.sin(a) * 0.95, 12.9, Math.cos(a) * 0.95, { ry: a, rx: -0.95 }); } B.sph('metal', K.gold, 0.16, 0, 14.3, 0, { ws: 8, hs: 6 }); B.pop();
+      // feed flume into the bowl
+      const feed = new THREE.CatmullRomCurve3([new V3(tx + 1.6, 10.6, tz), new V3(4.4, 9.2, -6.5), new V3(5.2, 7.6, -1.5), new V3(2.6, 6.6, 2.9)]).getPoints(46);
+      flume(B, feed, WP.orange, { ground: -1, r: 0.95, every: 10 });
+      // the bowl: a wide striped funnel
+      const bowl = [[0.9, 2.2], [1.7, 2.6], [3.0, 3.6], [4.1, 4.8], [4.7, 6.2], [4.9, 6.9]];
+      for (let i = 0; i < 16; i++) { const a0 = (i / 16) * TAU, a1 = ((i + 1) / 16) * TAU, pos = [], idx = [];
+        for (let j = 0; j < bowl.length; j++) for (let k = 0; k <= 3; k++) { const a = a0 + (a1 - a0) * k / 3; pos.push(Math.cos(a) * bowl[j][0], bowl[j][1], Math.sin(a) * bowl[j][0]); }
+        for (let j = 0; j < bowl.length - 1; j++) for (let k = 0; k < 3; k++) { const q = j * 4 + k; idx.push(q, q + 4, q + 1, q + 1, q + 4, q + 5); }
+        for (const flip of [false, true]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length).fill(1), 3)); g.setIndex(flip ? idx.map((_, k) => idx[k - (k % 3) + (2 - (k % 3))]) : idx); g.computeVertexNormals(); B.add('gloss', g, i % 2 ? WP.yellow : WP.aqua, 0, 0, 0); } }
+      B.tor('paint', WP.steel, 4.95, 0.2, 0, 6.95, 0, { rx: HP, ts: 48, rs: 8 });
+      for (const [r, y] of [[4.1, 4.85], [2.4, 3.15]]) B.tor(NS('gloss'), WP.foam, r - 0.05, 0.05, 0, y, 0, { rx: HP, ts: 40 });
+      B.tor(NS('paint'), WP.blue, 0.98, 0.14, 0, 2.2, 0, { rx: HP, ts: 24 });
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; post(B, Math.cos(a) * 3.7, Math.sin(a) * 3.7, -1, 4.35, 0.2); beam(B, [Math.cos(a) * 3.7, 4.3, Math.sin(a) * 3.7], [Math.cos(a) * 1.5, 2.55, Math.sin(a) * 1.5], 0.1, WP.steel); }
+      // exit chute down into the sea
+      flume(B, new THREE.CatmullRomCurve3([new V3(0, 1.7, 0), new V3(0.4, 0.9, 2.6), new V3(0, 0.15, 6.2)]).getPoints(20), WP.blue, { ground: -1, r: 1.0, every: 8 });
+      splash(B, 0, 0.1, 6.8, 2.4, 70);
+    } };
+
+  D.tidewater_mushroom = {
+    desc: 'Mushroom shower for a splash pad (pos = floor)', params: {}, variants: 1, mount: 'ground',
+    build(B) {
+      B.aoBase = null;
+      pool(B, 0, 0, 0, 2.2);
+      B.cyl('paint', WP.steel, 0.24, 3.0, 0, 1.5, 0, { r2: 0.34, seg: 14 });
+      B.col(-0.32, 0, -0.32, 0.32, 2.9, 0.32);
+      for (const y of [0.5, 1.3, 2.1]) B.tor(NS('paint'), WP.aqua, 0.3, 0.06, 0, y, 0, { rx: HP, ts: 16 });
+      B.lathe('gloss', WP.red, [[0, 4.0], [0.9, 3.85], [1.6, 3.45], [2.0, 2.95], [1.85, 2.85], [0.5, 3.0], [0, 3.0]], 0, 0, 0, { seg: 28 });
+      B.tor(NS('paint'), WP.steel, 1.95, 0.09, 0, 2.93, 0, { rx: HP, ts: 32 });
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; B.sph(NS('paint'), WP.steel, 0.2, Math.cos(a) * 1.3, 3.56, Math.sin(a) * 1.3, { ws: 10, hs: 6, sy: 0.5 }); }
+      for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; B.tube(NS('gloss'), i % 2 ? WP.foam : WP.water, [[Math.cos(a) * 1.92, 2.88, Math.sin(a) * 1.92], [Math.cos(a) * 2.02, 1.6, Math.sin(a) * 2.02], [Math.cos(a) * 2.05, 0.25, Math.sin(a) * 2.05]], 0.028, { radial: 4 }); }
+      splash(B, 0, 0.2, 0, 2.1, 24);
+    } };
+
   D.tidewater_clocktower = {
     desc: 'Jubilee clock tower dressing for the 3.4 m square tower block (pos = centre of its base on the terrace, block rises 11.3 m): granite quoins, drinking-fountain troughs (±X) and JUBILEE plaques (±Z) on the plinth, string courses, tall lancet slots, four gabled clock stages with glowing dials, then (above the block) an open belfry with a bell, a balustrade, the copper ogee dome, a lantern and a ship weather vane (~18 m). Mirror-symmetric; place once (mirror:false).',
     params: {}, variants: 1, mount: 'ground',

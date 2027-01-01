@@ -27,7 +27,7 @@ import { TOY_MESHES } from './toy-meshes.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { superEllipsoid, lathe, smoothProfile, sweep, finalize, torus as torusG, HAND } from './character-geo.js';
-import { WMAT } from './character-mats.js';
+import { WMAT, TOY_KEY } from './character-mats.js';
 
 const V3 = THREE.Vector3;
 const M = WMAT;
@@ -36,10 +36,54 @@ const C = {
   gunmetal: '#5b616c', rubber: '#26282e', lens: '#0b0f16', red: '#ff3b30', green: '#3dff7a', amber: '#ffb000', decal: '#f7f7f5', hazard: '#ffcf33',
 };
 
+// A piece can be built in its own colours: withPalette(pal, build) swaps the shared palette's names while build() runs
+// (pal: { cream: '#…', cream_gloss: '#…', dark: '#…' …}; "<name>_gloss" wins on gloss parts).
+const C_NAME = Object.fromEntries(Object.entries(C).map(([k, v]) => [v, k]));
+let _pal = null;
+export function withPalette(pal, build) { const p0 = _pal; _pal = pal; try { return build(); } finally { _pal = p0; } }
+const palCol = (col, mat) => { const n = _pal && C_NAME[col]; return n ? (mat === M.gloss && _pal[n + '_gloss']) || _pal[n] || col : col; };
+
+/** Contact shade: how buried each vertex is among the piece's own parts (0 open … 1 tucked away), from a coarse grid of the
+ *  surface blurred twice and read a little way out along the normal. A few ms per piece, once. */
+export function contactShade(g) {
+  const p = g.attributes.position, n = g.attributes.normal, ix = g.index, nv = p.count, out = new Float32Array(nv);
+  g.computeBoundingBox(); const b = g.boundingBox, sz = b.getSize(new V3()), L = Math.max(sz.x, sz.y, sz.z);
+  if (nv < 60 || !(L > 0)) return out;
+  const c = L / 46, pad = 4, N = [sz.x, sz.y, sz.z].map((v) => Math.ceil(v / c) + pad * 2 + 1), [nx, ny, nz] = N, sy = nx, sz_ = nx * ny;
+  let a = new Float32Array(nx * ny * nz), t = new Float32Array(a.length);
+  const A = new V3(), B = new V3(), D = new V3(), q = new V3();
+  const ox = b.min.x - pad * c, oy = b.min.y - pad * c, oz = b.min.z - pad * c;
+  for (let i = 0; i < ix.count; i += 3) {
+    A.fromBufferAttribute(p, ix.getX(i)); B.fromBufferAttribute(p, ix.getX(i + 1)).sub(A); D.fromBufferAttribute(p, ix.getX(i + 2)).sub(A);
+    const m = Math.min(24, Math.ceil(Math.max(B.length(), D.length(), q.subVectors(B, D).length()) / c * 1.3));
+    for (let u = 0; u < m; u++) for (let v = 0; v < m - u; v++) {
+      const fu = (u + 0.33) / m, fv = (v + 0.33) / m;
+      a[((A.x + B.x * fu + D.x * fv - ox) / c | 0) + ((A.y + B.y * fu + D.y * fv - oy) / c | 0) * sy + ((A.z + B.z * fu + D.z * fv - oz) / c | 0) * sz_] = 1;
+    }
+  }
+  for (let pass = 0; pass < 2; pass++) for (const st of [1, sy, sz_]) { for (let i = st; i < a.length - st; i++) t[i] = (a[i - st] + a[i] + a[i + st]) / 3; [a, t] = [t, a]; }
+  const read = (x, y, z) => {
+    x = (x - ox) / c - 0.5; y = (y - oy) / c - 0.5; z = (z - oz) / c - 0.5;
+    const i = Math.max(0, Math.min(nx - 2, x | 0)), j = Math.max(0, Math.min(ny - 2, y | 0)), k = Math.max(0, Math.min(nz - 2, z | 0)), fx = x - i, fy = y - j, fz = z - k, o = i + j * sy + k * sz_;
+    const l = (e) => (a[e] * (1 - fx) + a[e + 1] * fx), f = (e) => l(e) * (1 - fy) + l(e + sy) * fy;
+    return f(o) * (1 - fz) + f(o + sz_) * fz;
+  };
+  for (let i = 0; i < nv; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = n.getX(i) * c, ay = n.getY(i) * c, az = n.getZ(i) * c;
+    const near = read(x + ax * 1.7, y + ay * 1.7, z + az * 1.7), far = read(x + ax * 3.2, y + ay * 3.2, z + az * 3.2);
+    out[i] = Math.min(0.9, Math.max(0, (near - 0.17) * 2.1) + Math.max(0, (far - 0.05) * 1.5));
+  }
+  return out;
+}
+
+/** A clear tank for the ink material from the part's own box: [centre, −half height]. */
+const autoTank = (g) => { g.computeBoundingBox(); const b = g.boundingBox; return [(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2, -(b.max.y - b.min.y) / 2]; };
 class Parts {
   constructor() { this.list = []; }
-  add(geo, color, mat = M.satin) {
+  /** tank: true (from the part's box) or [x, y, z, −r]: a see-through water tank (ink parts only). */
+  add(geo, color, mat = M.satin, tank = null, uv = null) {
     const g = geo.index ? geo : finalize(geo);
+    color = palCol(color, mat); if (tank === true) tank = autoTank(g);
     const n = g.attributes.position.count; const col = new Float32Array(n * 3); const c = new THREE.Color(color);
     for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
     const out = new THREE.BufferGeometry();
@@ -47,10 +91,19 @@ class Parts {
     out.setAttribute('normal', g.attributes.normal.clone());
     out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     out.setAttribute('aMat', new THREE.Float32BufferAttribute(new Float32Array(n).fill(mat), 1));
+    // a see-through water tank: its centre and -radius (the ink material draws the level, always flat with the world)
+    const T = new Float32Array(n * 4); if (tank) for (let i = 0; i < n; i++) T.set(tank, i * 4);
+    out.setAttribute('aTank', new THREE.Float32BufferAttribute(T, 4));
+    out.setAttribute('uv', new THREE.Float32BufferAttribute(uv || new Float32Array(n * 2).fill(0.002), 2));   // (no uv: the white corner of a toy's paint sheet)
     out.setIndex(g.index.clone());
     this.list.push(out); return this;
   }
-  build() { return this.list.length ? mergeGeometries(this.list, false) : null; }
+  build() {
+    if (!this.list.length) return null;
+    const g = mergeGeometries(this.list, false);
+    g.setAttribute('aAo', new THREE.Float32BufferAttribute(contactShade(g), 1));
+    return g;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------- helpers
@@ -1173,7 +1226,7 @@ function buildZooka() {
   P.add(at(superEllipsoid(0.042, 0.016, 0.08, 0.45, 0.5, 12, 6, (q) => { q.y -= 9 * q.x * q.x; }), 0, yT - R - 0.004, -0.14), C.rubber, M.rubber);
   // team-ink canister riding on top: cage bars, dark caps, saddles, valve, feed pipe, swirl decal on the front cap
   const yC = yT + R + 0.043, zC = -0.01;
-  I.add(at(latheZ(smoothProfile([[0, -0.118], [0.03, -0.116], [0.0355, -0.104], [0.0355, 0.104], [0.03, 0.116], [0, 0.118]], 8), 16), 0, yC, zC));
+  I.add(at(latheZ(smoothProfile([[0, -0.118], [0.03, -0.116], [0.0355, -0.104], [0.0355, 0.104], [0.03, 0.116], [0, 0.118]], 8), 16), 0, yC, zC), C.white, M.gloss, true);
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; P.add(at(superEllipsoid(0.0031, 0.0031, 0.1, 0.6, 0.6, 4, 5), Math.cos(a) * 0.0378, yC + Math.sin(a) * 0.0378, zC), C.dark, M.satin); }
   for (const s of [-1, 1]) P.add(at(latheZ([[0, -0.011 * s], [0.0372, -0.011 * s], [0.0402, -0.005 * s], [0.0402, 0.007 * s], [0.035, 0.0115 * s], [0, 0.012 * s]], 18), 0, yC, zC + s * 0.114), C.dark, M.gloss);
   for (const z of [-0.07, 0.06]) {
@@ -1256,7 +1309,7 @@ function buildBlower() {
   for (let k = 0; k < 4; k++) P.add(bt(hring(0.0135, 0.0011, -0.018 + k * 0.012, 3, 12)), C.darker, M.satin);
   P.add(bt(lathe([[0, 0.032], [0.0165, 0.032], [0.0182, 0.037], [0.0165, 0.047], [0, 0.048]], 14)), C.dark, M.gloss);
   P.add(bt(lathe([[0, -0.034], [0.0172, -0.034], [0.0192, -0.039], [0.0188, -0.046], [0, -0.046]], 16)), C.cream, M.gloss);
-  I.add(bt(lathe(smoothProfile([[0, -0.044], [0.018, -0.046], [0.03, -0.058], [0.0345, -0.078], [0.033, -0.098], [0.024, -0.11], [0, -0.113]], 12), 18)));
+  I.add(bt(lathe(smoothProfile([[0, -0.044], [0.018, -0.046], [0.03, -0.058], [0.0345, -0.078], [0.033, -0.098], [0.024, -0.11], [0, -0.113]], 12), 18)), C.white, M.gloss, true);
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; P.add(bt(at(superEllipsoid(0.0026, 0.024, 0.0026, 0.6, 0.6, 4, 5), Math.cos(a) * 0.0335, -0.078, Math.sin(a) * 0.0335)), C.dark, M.satin); }
   P.add(bt(lathe([[0, -0.119], [0.018, -0.119], [0.0215, -0.1155], [0.02, -0.108], [0, -0.107]], 16)), C.dark, M.gloss);
   return {
@@ -1283,7 +1336,7 @@ function buildJetgun() {
   for (const z of [-0.035, 0.12]) P.add(J(at(torus(0.0535, 0.0042, 5, 24), 0, 0, z)), C.dark, M.gloss);
   for (const sx of [1, -1]) {
     P.add(wrapZ(superEllipsoid(0.052, 0.018, 0.003, 0.4, 0.4, 12, 6), 0.0538, sx > 0 ? 0 : Math.PI, 0.04, yJ), C.dark, M.gloss);
-    I.add(wrapZ(superEllipsoid(0.046, 0.0125, 0.0038, 0.5, 0.45, 12, 6), 0.0538, sx > 0 ? 0 : Math.PI, 0.04, yJ));
+    I.add(wrapZ(superEllipsoid(0.046, 0.0125, 0.0038, 0.5, 0.45, 12, 6), 0.0538, sx > 0 ? 0 : Math.PI, 0.04, yJ), C.white, M.gloss, true);
     // intake pods low on the flanks: dark cans with a team ring and a metal grille
     const px = sx * 0.058, py = yJ - 0.036;
     P.add(at(latheZ(smoothProfile([[0, -0.03], [0.014, -0.029], [0.019, -0.02], [0.019, 0.034], [0.022, 0.044], [0.022, 0.05]], 8).concat([[0, 0.05]]), 14), px, py, 0.02), C.dark, M.gloss);
@@ -1433,7 +1486,7 @@ function buildStamp() {
       P.add(head(at(st, -0.15 + k * 0.05, s * 0.1732, 0.165)), k % 2 ? C.dark : C.hazard, M.print);
     }
     P.add(placeXY(superEllipsoid(0.07, 0.028, 0.003, 0.45, 0.4, 12, 6), HT, HU, hp(s * 0.2482, 0, 0.162)), C.dark, M.gloss);
-    I.add(placeXY(superEllipsoid(0.062, 0.02, 0.0036, 0.55, 0.5, 12, 6), HT, HU, hp(s * 0.2482, 0, 0.162)));
+    I.add(placeXY(superEllipsoid(0.062, 0.02, 0.0036, 0.55, 0.5, 12, 6), HT, HU, hp(s * 0.2482, 0, 0.162)), C.white, M.gloss, true);
     for (const t of [1, -1]) screw(P, hp(s * 0.21, t * 0.135, 0.2195), HU, 0.005);
   }
   P.add(orient(superEllipsoid(0.005, 0.0024, 0.005, 1, 1, 8, 4), HU, hp(0.16, -0.12, 0.2195)), C.amber, M.led);
@@ -1460,6 +1513,7 @@ const BUILDERS = {
 // changes. k: model units → metres, o: [y, z] of the model origin (or of `pivot`), tilt: levels a long handle.
 const TOY_FIT = {
   shooter: { k: 0.08, o: [0.072, 0.042], muzzle: [0.069, 0.194] },
+  pinza: { k: 0.08, o: [0.072, 0.042], muzzle: [0.072, 0.222] },
   twins: { k: 0.08, o: [0.058, 0.03], muzzle: [0.058, 0.124] },
   blaster: { k: 0.1, o: [0.08, 0.05], muzzle: [0.08, 0.197], gripL: 0.11 },
   spinner: { k: 0.09, o: [0.072, 0.045], muzzle: [0.072, 0.17], gripL: 0.095 },
@@ -1468,18 +1522,23 @@ const TOY_FIT = {
   roller: { k: 0.27, o: [-0.022, 0.7], pivot: [0.75, -0.75], tilt: 0.744, muzzle: [-0.022, 0.7] },
   brush: { k: 0.27, o: [0, 0.63], pivot: [0.75, -0.5], tilt: 0.719, muzzle: [-0.1, 0.78] },
 };
+// the beach-toy shooters share the Spritzer's rules, size and grips
+for (const [id, x, z = 0] of [['tiburon', 1.85], ['rana', 1.65], ['coco', 1.65, 0.05], ['estrella', 1.65, 0.02], ['pez', 1.52, -0.03], ['caracola', 1.56, 0.08]])
+  TOY_FIT[id] = { k: 0.08, o: [0.072, 0.042], muzzle: [z * 0.08 + 0.072, (x + 0.08) * 0.08 + 0.042] };
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
-function toyPart(kind, name, fit, atOrigin) {
+const toyPart = (kind, name, fit, atOrigin) => sculpt(TOY_MESHES[kind], name, fit, atOrigin);
+/** One named part of a sculpted piece (rows of toy-meshes.js / trap-meshes.js) as Parts, in game axes (+Z forward, +Y up). */
+export function sculpt(rows, name, fit = { k: 1, o: [0, 0] }, atOrigin = false) {
   const P = new Parts(), { k, pivot = [0, 0], tilt = 0 } = fit, [oy, oz] = atOrigin ? [0, 0] : fit.o;
   const cs = Math.cos(tilt), sn = Math.sin(tilt);
-  for (const [part, col, p64, n64, i64] of TOY_MESHES[kind]) {
+  for (const [part, col, mat, p64, n64, i64, tank, u64] of rows) {
     if (part !== name) continue;
     const p = new Int16Array(bytes(p64)), n = new Int8Array(bytes(n64));
     const pos = new Float32Array(p.length), nor = new Float32Array(p.length);
+    // model (+X forward, +Y side, +Z up) → weapon (+Z forward, +X side, +Y up)
+    const put = (out, i, x, y, z) => { x -= pivot[0]; z -= pivot[1]; out[i] = y * k; out[i + 1] = (x * sn + z * cs) * k + oy; out[i + 2] = (x * cs - z * sn) * k + oz; };
     for (let i = 0; i < p.length; i += 3) {
-      // model (+X forward, +Y side, +Z up) → weapon (+Z forward, +X side, +Y up)
-      const x = p[i] / 1000 - pivot[0], y = p[i + 1] / 1000, z = p[i + 2] / 1000 - pivot[1];
-      pos[i] = y * k; pos[i + 1] = (x * sn + z * cs) * k + oy; pos[i + 2] = (x * cs - z * sn) * k + oz;
+      put(pos, i, p[i] / 1000, p[i + 1] / 1000, p[i + 2] / 1000);
       const nx = n[i] / 127, ny = n[i + 1] / 127, nz = n[i + 2] / 127;
       nor[i] = ny; nor[i + 1] = nx * sn + nz * cs; nor[i + 2] = nx * cs - nz * sn;
     }
@@ -1487,7 +1546,9 @@ function toyPart(kind, name, fit, atOrigin) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(i64)), 1));
-    P.add(g, col, M.gloss);
+    let T = null; if (tank) { T = [0, 0, 0, -tank[3] * k]; put(T, 0, tank[0], tank[1], tank[2]); }
+    let uv = null; if (u64) { const u = new Uint16Array(bytes(u64)); uv = new Float32Array(u.length); for (let i = 0; i < u.length; i++) uv[i] = u[i] / 65535; }
+    P.add(g, col, mat, T, uv);
   }
   return P;
 }
@@ -1502,8 +1563,15 @@ function toyDef(kind, old) {
   d.muzzle = new V3(0, fit.muzzle[0], fit.muzzle[1]);
   if (fit.gripL) d.gripL = { pos: new V3(0, 0.012, fit.gripL), handZ: new V3(0, 0, 1), handY: new V3(0.8, -0.55, -0.1) };
   delete d.glow;
-  if (kind === 'roller') Object.assign(d, { drum: toyPart(kind, 'drum', fit, true).build(), drumCaps: toyPart(kind, 'caps', fit, true).build(), drumAt: new V3(0, -0.022, 0.7), drumR: 0.124 });
-  if (kind === 'spinner') Object.assign(d, { spin: toyPart(kind, 'spin', fit, true).build(), spinAt: new V3(0, fit.o[0], fit.o[1]) });
+  d._keyColor = new THREE.Color(TOY_KEY[kind]).toArray();
+  d.paint = kind;   // body, far copy and moving plastic parts are painted from assets/weapons/skin/<kind>.webp
+  // a light copy for distant players (the whole weapon in two draws)
+  const far = toyPart(kind, 'body_far', fit), farInk = toyPart(kind, 'ink_far', fit);
+  if (kind === 'spinner') far.list.push(...toyPart(kind, 'spin_far', fit).list);
+  if (far.list.length) d.bodyFar = far.build();
+  if (farInk.list.length) d.inkFar = farInk.build();
+  if (kind === 'roller') Object.assign(d, { drum: toyPart(kind, 'drum', { ...fit, pivot: [0, 0] }, true).build(), drumCaps: toyPart(kind, 'caps', { ...fit, pivot: [0, 0] }, true).build(), drumAt: new V3(0, -0.022, 0.7), drumR: 0.124 });
+  if (kind === 'spinner') Object.assign(d, { spin: toyPart(kind, 'spin', fit).build(), spinAt: new V3(0, fit.o[0], fit.o[1]) });
   return d;
 }
 for (const kind of Object.keys(TOY_FIT)) { const old = BUILDERS[kind]; BUILDERS[kind] = () => toyDef(kind, old); }
@@ -1514,27 +1582,31 @@ export const SPECIAL_WEAPON_KINDS = Object.keys(BUILDERS).filter((k) => k.starts
 // Kit weapons (src/game/kits/*.js) bring their own model + part animation: build() returns the same shape as the
 // builders above ({ kind, body, ink, parts?, gripR, gripL, … }); animate(w, st) runs after the built-in part animation.
 const KIT_ANIM = {};
-// (the four with moving parts keep their build and take the remodel's colour and a pair of eyes)
+// The four with moving parts keep their build, in the remodels' colours and with the same glassy eyes.
 const KIT_TOY = {
-  brolly: { col: '#ff7fb0', eyes: [0.016, 0.088, 0.1, 0.014] },
-  bow: { col: '#31507f', eyes: [0.02, 0.03, 0.028, 0.012] },
-  blade: { col: '#6f9fbd', eyes: [0.016, 0.03, 0.09, 0.012] },
-  mitts: { col: '#ef4a3c', eyes: [0.022, 0.082, -0.03, 0.016] },
+  brolly: { key: '#ff7fb0', pal: { cream: '#ff7fb0', cream_gloss: '#ff7fb0', bone: '#e85f96', dark: '#5a2f8f', darker: '#3a1f66', rubber: '#2a1c4c', hazard: '#ffc233', gunmetal: '#a8b2c2', decal: '#fbfaf4' }, eyes: [0.0225, 0.083, 0.074, 0.0155, '#8a4fd0', 0.35] },
+  bow: { key: '#2f6fb5', pal: { cream: '#2f6fb5', bone: '#f4ecd8', dark: '#173562', darker: '#0f2342', rubber: '#16233f', hazard: '#ffc233', decal: '#fbfaf4' }, sculpt: true },
+  blade: { key: '#2f86b8', pal: { cream: '#2f86b8', dark: '#ffc233', darker: '#173562', rubber: '#16233f', gunmetal: '#ffc233', hazard: '#ffc233', decal: '#8fa6bd' }, sculpt: true },
+  mitts: { key: '#ef4a3c', pal: { cream: '#ef4a3c', bone: '#c92f2a', dark: '#fbf3e2', darker: '#8f1e1c', rubber: '#fbf3e2', decal: '#ef4a3c', metal: '#ffc233' }, eyes: [0.026, 0.083, -0.064, 0.0175, '#33302a', 0.4] },
 };
+/** A glassy eye looking along d: white ball, iris, pupil, glint, and a lid in the toy's own colour. */
+function toyEye(P, p, d, r, iris, lid) {
+  const f = d.clone().normalize(), up = new V3(0, 1, 0).addScaledVector(f, -f.y).normalize();
+  P.add(at(new THREE.SphereGeometry(r, 16, 12), p.x, p.y, p.z), '#fdfbf4', M.gloss);
+  const disc = (k, h, off, col, mat, n = 16) => P.add(orient(lathe([[0, 0], [r * k, 0], [r * k * 0.8, r * h * 0.7], [0, r * h]], n), f, p.clone().addScaledVector(f, r * off).addScaledVector(up, -0.03 * r)), col, mat);
+  disc(0.66, 0.16, 0.78, iris, M.gloss); disc(0.4, 0.1, 0.9, '#0c0f1c', M.gloss);
+  P.add(at(new THREE.SphereGeometry(r * 0.13, 8, 6), ...p.clone().addScaledVector(f, r * 0.96).addScaledVector(up, r * 0.26).toArray()), '#ffffff', M.gloss);
+  const lidG = new THREE.SphereGeometry(r * 1.1, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.36); P.add(orient(lidG, up.clone().multiplyScalar(1).addScaledVector(f, -0.35), p), lid, M.skin ?? M.gloss);
+}
 function toyKit(kind, build) {
   const t = KIT_TOY[kind];
   return () => {
-    const d = build(), c = new THREE.Color(t.col), [x, y, z, r] = t.eyes;
-    const col = d.body.attributes.color;
-    // light plastic and metal take the toy's colour; the dark rubber stays
-    for (let i = 0; i < col.count; i++) if (col.getX(i) * 0.3 + col.getY(i) * 0.6 + col.getZ(i) * 0.1 > 0.12) col.setXYZ(i, c.r, c.g, c.b);
-    const E = new Parts();
-    for (const s of [-1, 1]) {
-      E.add(at(new THREE.SphereGeometry(r, 10, 8), s * x, y, z), '#fbf8f0', M.gloss);
-      E.add(at(new THREE.SphereGeometry(r * 0.5, 8, 6), s * (x + r * 0.7), y, z + r * 0.5), '#1e2442', M.gloss);
-    }
-    d.body = mergeGeometries([d.body, E.build()], false);
-    return d;
+    const d = withPalette(t.pal, build), E = new Parts();
+    d.body.deleteAttribute('aAo'); E.list.push(d.body); d._keyColor = new THREE.Color(t.key).toArray();
+    if (t.sculpt) { E.list.push(...toyPart(kind, 'body', { k: 0.1, o: [0, 0] }).list); d.body = E.build(); d.paint = kind; return d; }
+    const [x, y, z, r, iris, turn] = t.eyes;
+    for (const s of [-1, 1]) toyEye(E, new V3(s * x, y, z), new V3(s * (1 - turn), 0.05, turn), r, iris, t.key);
+    d.body = E.build(); return d;
   };
 }
 export function registerWeaponModel(kind, build, animate) {
@@ -1622,6 +1694,15 @@ export function animateWeapon(w, st) {
   }
   if (!near) return;
   const shotK = pulseE(ts, 0.006, 30);
+  if (d.paint && w.body) {
+    // soft rubber toys: each shot squeezes the body back from the nozzle and it wobbles home; a held charge swells it
+    if (ts < dt * 1.5) ps[11] -= kind === 'blaster' ? 5.5 : kind === 'spinner' ? 1.1 : kind === 'bucket' ? 4 : 2.3;
+    if ((st.sinceRelease ?? 99) < dt * 1.5) ps[11] -= 5;
+    const hold = kind === 'charger' ? 0.05 * (st.charge || 0) : 0;
+    const q = Math.max(-0.15, Math.min(0.1, sprE(ps, 10, -hold, 8.5, 0.24, dt)));
+    w.body.scale.set(1 - q * 0.55, 1 - q * 0.55, 1 + q); if (w.ink && w.ink.parent === w.body.parent) w.ink.scale.copy(w.body.scale);
+    if (w.drum) w.drum.scale.copy(w.body.scale);
+  }
   if (P.trigger) {
     const want = kind === 'charger' ? ((st.charge || 0) > 0.01 ? 1 : 0) : kind === 'splatling' ? (R ? (R.charging || R.streaming ? 1 : 0) : (st.firing ? 1 : 0))
       : kind === 'blaster' || kind === 'dualies' ? (ts < 0.07 ? 1 : 0) : (st.firing && u < 0.16 ? 1 : 0);
@@ -1713,7 +1794,7 @@ function buildBomb() {
   P.add(lathe([[0, 0.015], [0.0048, 0.015], [0.0048, 0.021], [0.0062, 0.0225], [0, 0.024]], 8), C.metal, M.metal);
   P.add(lathe(smoothProfile([[0, -0.03], [0.022, -0.029], [0.0215, -0.019], [0.0142, -0.0145], [0, -0.014]], 6), 16), C.dark, M.gloss);
   const bulb = lathe(smoothProfile([[0, -0.118], [0.03, -0.114], [0.047, -0.098], [0.052, -0.074], [0.046, -0.05], [0.031, -0.034], [0.0185, -0.027], [0, -0.026]], 14), 20);
-  I.add(bulb);
+  I.add(bulb, C.white, M.gloss, true);
   P.add(at(torus(0.0515, 0.0042, 5, 20), 0, 0, 0).rotateX(Math.PI / 2).translate(0, -0.074, 0), C.cream, M.gloss);
   for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; const fin = superEllipsoid(0.0035, 0.018, 0.012, 0.6, 0.6, 4, 5); fin.rotateY(a); P.add(at(fin, Math.sin(a) * 0.043, -0.052, Math.cos(a) * 0.043), C.cream, M.gloss); }
   const led = superEllipsoid(0.0028, 0.0028, 0.0028, 1, 1, 8, 5); P.add(at(led, 0, -0.022, 0.0205), C.red, M.led);
@@ -1815,7 +1896,7 @@ function buildSticky() {
   // ink windows on the flanks (dark gasket, bulging team pane)
   for (const az of [Math.PI / 2, -Math.PI / 2]) {
     P.add(wrapY(superEllipsoid(0.031, 0.0135, 0.003, 0.45, 0.4, 12, 6), 0.0818, az, 0.062), C.dark, M.gloss);
-    I.add(wrapY(superEllipsoid(0.0265, 0.0098, 0.0038, 0.55, 0.5, 12, 6), 0.0818, az, 0.062));
+    I.add(wrapY(superEllipsoid(0.0265, 0.0098, 0.0038, 0.55, 0.5, 12, 6), 0.0818, az, 0.062), C.white, M.gloss, true);
   }
   // squid decal (front), team chevrons pointing down at the pad (back)
   P.add(wrapLathe(decal(squidShape(0.03)), dome, 0, 0.061), C.dark, M.print);
@@ -1839,7 +1920,7 @@ function buildBurst() {
   P.add(Z(latheZ([[0, 0.027]].concat(smoothProfile([[0.0334, 0.027], [0.0334, 0.033], [0.031, 0.042], [0.0245, 0.0498], [0.0165, 0.0545]], 8), [[0, 0.055]]), 20)), C.cream, M.gloss);
   for (const z of [-0.0185, 0.0265]) P.add(Z(latheZ([[0, z - 0.0034], [0.0322, z - 0.0034], [0.0345, z - 0.0016], [0.0345, z + 0.0016], [0.0322, z + 0.0034], [0, z + 0.0034]], 20)), C.dark, M.gloss);
   // ink core + cage bars
-  I.add(Z(latheZ(smoothProfile([[0, -0.018], [0.0302, -0.0178], [0.0316, -0.008], [0.0319, 0.004], [0.0316, 0.016], [0.0302, 0.0258], [0, 0.026]], 8), 20)));
+  I.add(Z(latheZ(smoothProfile([[0, -0.018], [0.0302, -0.0178], [0.0316, -0.008], [0.0319, 0.004], [0.0316, 0.016], [0.0302, 0.0258], [0, 0.026]], 8), 24)), C.white, M.gloss, true);
   for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; P.add(Z(at(superEllipsoid(0.0024, 0.0024, 0.0205, 0.6, 0.6, 4, 5), Math.cos(a) * 0.0323, Math.sin(a) * 0.0323, 0.004)), C.dark, M.satin); }
   // nose: hazard collar, rubber trigger nub, metal plunger
   P.add(Z(latheZ([[0, 0.0505], [0.0178, 0.0505], [0.0186, 0.0525], [0.0178, 0.0548], [0, 0.0548]], 16)), C.hazard, M.gloss);
@@ -1884,7 +1965,7 @@ function buildSeeker() {
   }
   // chassis, ink shell, rear block + tail lights, front bumper
   P.add(at(superEllipsoid(0.056, 0.017, 0.118, 0.4, 0.45, 12, 6), 0, 0.04, 0), C.dark, M.gloss);
-  I.add(at(superEllipsoid(0.058, 0.044, 0.098, 0.75, 0.8, 18, 12, (q) => { if (q.z < 0) q.y *= 1 + 0.08 * (-q.z / 0.098); }), 0, 0.078, -0.004));
+  I.add(at(superEllipsoid(0.058, 0.044, 0.098, 0.75, 0.8, 18, 12, (q) => { if (q.z < 0) q.y *= 1 + 0.08 * (-q.z / 0.098); }), 0, 0.078, -0.004), C.white, M.gloss, true);
   P.add(at(superEllipsoid(0.046, 0.016, 0.014, 0.45, 0.55, 10, 6), 0, 0.044, -0.124), C.dark, M.satin);
   for (const sx of [1, -1]) led(P, new V3(sx * 0.028, 0.048, -0.1375), new V3(0, 0, -1), C.red, 0.0042);
   P.add(at(superEllipsoid(0.052, 0.0145, 0.0135, 0.5, 0.6, 12, 6), 0, 0.041, 0.126), C.cream, M.gloss);
@@ -1962,7 +2043,7 @@ function buildCurtain() {
   }
   // long team window on the front
   P.add(at(superEllipsoid(0.126, 0.0158, 0.004, 0.35, 0.4, 18, 5), 0, 0.042, 0.0392), C.dark, M.gloss);
-  I.add(at(superEllipsoid(0.1205, 0.0118, 0.0047, 0.5, 0.45, 18, 5), 0, 0.042, 0.0392));
+  I.add(at(superEllipsoid(0.1205, 0.0118, 0.0047, 0.5, 0.45, 18, 5), 0, 0.042, 0.0392), C.white, M.gloss, true);
   for (const sx of [1, -1]) screw(P, new V3(sx * 0.14, 0.043, 0.0398), new V3(0, 0, 1), 0.0028);
   // manifold + nozzles (ink domes welling in the mouths)
   P.add(at(superEllipsoid(0.166, 0.0078, 0.0172, 0.4, 0.45, 18, 4), 0, 0.0795, 0), C.dark, M.gloss);
@@ -2153,12 +2234,22 @@ export const SUB_KINDS = Object.keys(SUB_BUILDERS);
 /** Kit subs (src/game/kits/*.js): build() returns { kind, body, ink, glow?, grip, … } like the builders above. */
 export function registerSubModel(kind, build) { SUB_BUILDERS[kind] = build; _subCache.delete(kind); if (!SUB_KINDS.includes(kind)) SUB_KINDS.push(kind); }
 const _subCache = new Map();
+// every throwable in its own beach-toy colours (the clear parts show the team's water)
+const NV = '#1f2c5c', NVD = '#141d40', GOLD = '#ffc233', WH = '#fbfaf4';
+const base = { dark: NV, darker: NVD, decal: WH, rubber: '#1c2340' };
+const SUB_PAL = {
+  bomb: { ...base, cream: '#ffcb2e', dark: '#f2553d' }, sticky: { ...base, cream: '#ff6b57', hazard: GOLD }, burst: { ...base, cream: '#ff9a2b', hazard: WH },
+  seeker: { ...base, cream: '#ee4438' }, scan: { ...base, white: '#29bfb8', dark: NV }, curtain: { ...base, cream: '#ffc02e', hazard: WH },
+  sprinkler: { ...base, cream: '#4fbf58', hazard: GOLD }, mine: { ...base, cream: '#8e6ce0', hazard: GOLD }, beacon: { ...base, cream: '#ff7fb0', dark: '#7a3fb0' },
+  mist: { ...base, cream: '#f7f2ff', dark: '#5b74ea', hazard: GOLD }, shaker: { ...base, cream: '#22b3d6', hazard: GOLD }, waddle: { ...base, cream: WH, hazard: '#ff9a2b' },
+  torpedo: { ...base, cream: '#f0523c', hazard: GOLD }, tracer: { ...base, cream: '#7ccf45', hazard: GOLD }, boomerang: { ...base, cream: '#ffb02e', hazard: WH },
+};
 /** Sub-weapon prop for the LEFT hand: { body, ink, handL:{pos,quat} (hand in prop space), inHandL:{pos,quat} (prop in hand space) }
  *  plus the kind's extras (see the builders). Attach like a weapon: prop group under handL at inHandL (plastic body + team
  *  ink material). Unknown kinds fall back to the splat bomb. */
 export function getSubDef(kind = 'bomb') {
   if (!_subCache.has(kind)) {
-    const d = (SUB_BUILDERS[kind] || buildBomb)();
+    const d = withPalette(SUB_PAL[kind] || base, SUB_BUILDERS[kind] || buildBomb);
     d.handL = handInWeapon(d.grip, GRIP_HOLE_L);
     const inv = new THREE.Matrix4().compose(d.handL.pos, d.handL.quat, new V3(1, 1, 1)).invert();
     d.inHandL = { pos: new V3(), quat: new THREE.Quaternion() };
@@ -2168,6 +2259,11 @@ export function getSubDef(kind = 'bomb') {
   return _subCache.get(kind);
 }
 
+// the specials' own colours, like the throwables
+export const SP_PAL = {
+  sp_zooka: { ...base, cream: '#ff6b57', hazard: GOLD }, sp_blower: { ...base, cream: '#ffc02e', hazard: WH }, sp_jetgun: { ...base, cream: '#22b3d6', hazard: GOLD }, sp_stamp: { ...base, cream: '#ff9a2b', hazard: WH },
+  kraken: { ...base }, speaker: { ...base, cream: '#8e6ce0', white: '#8e6ce0', hazard: GOLD }, missile: { ...base, cream: '#ee4438', hazard: GOLD }, jetpack: { ...base, cream: '#ffc02e', hazard: WH }, crab: { ...base, cream: '#f2513a', hazard: GOLD, bone: '#ffe0b8' },
+};
 /** Split a builder's output: bodyStatic/inkStatic (never move), parts re-centred on their pivots, and body/ink = the
  *  complete weapon at rest (static + parts merged in place) for tools that render it whole. */
 function finishParts(d) {
@@ -2189,7 +2285,7 @@ function finishParts(d) {
 
 export function getWeaponDef(kind) {
   if (!_cache.has(kind)) {
-    const d = finishParts((BUILDERS[kind] || buildShooter)());
+    const d = finishParts(withPalette(SP_PAL[kind] || _pal, BUILDERS[kind] || buildShooter));
     d.handR = handInWeapon(d.gripR, GRIP_HOLE_R);
     d.handL = handInWeapon(d.gripL, GRIP_HOLE_L);
     // weapon relative to right hand bone
@@ -2213,4 +2309,5 @@ export function getWeaponDef(kind) {
 export const GEO_KIT = {
   Parts, C, M, latheZ, torus, at, rbox, orient, screw, decal, placeXY, squidShape, chevronShape, chevrons, deformG, rng, seX,
   hring, wrapY, wrapZ, profR, wrapLathe, onSphere, sphDir, sphZone, swirlShapes, gripSleeve, led, roundRect, refine,
+  pistolGrip, part, GRIP_PISTOL, TRIGGER_PIVOT,
 };

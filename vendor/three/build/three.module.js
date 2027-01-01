@@ -9499,7 +9499,8 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 					} else {
 
-						shadow.map = new WebGLRenderTarget( _shadowMapSize.x, _shadowMapSize.y );
+						// (Water Rumble: one channel, not RGBA. Only the depth texture is read; 2048 x 2048 kept 12 MB for nothing)
+						shadow.map = new WebGLRenderTarget( _shadowMapSize.x, _shadowMapSize.y, { format: RedFormat } );
 						shadow.map.depthTexture = new DepthTexture( _shadowMapSize.x, _shadowMapSize.y, UnsignedIntType );
 
 					}

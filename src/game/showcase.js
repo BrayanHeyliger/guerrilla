@@ -31,9 +31,15 @@ import { isTouchDevice } from '../core/touch.js';
 import { WEAPONS } from '../config.js';
 import { weaponKeyColor } from './character.js';
 import { getWeaponDef } from './character-weapons.js';
+import { trimKids } from './character-geo.js';
+import { trimCast } from './newkid.js';
+import { LOD_QUALITY, TIERS, T_GAME } from './character-lod.js';
+import { trimHeadgear } from './headgear.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { GUN_SKINS } from './character-style.js';
-import { Beach } from './beach.js';
+import { Beach, sceneFrame } from './beach.js';
+import { createMenuWater } from '../fx/menuWater.js';
+import { Cabins } from './cabins.js';
 
 // ================================================================================================ helpers
 const TAU = Math.PI * 2;
@@ -65,9 +71,10 @@ const CHAR_H = 1.62; // squidkid height incl. hair
 const LOAD_FOCUS_Y = 0.76; // camera aims here on the loadout character (feet at 0)
 const PEDESTAL = new Set(['loadout', 'locker', 'home']); // modes that stand one squidkid on the ink pedestal
 const OVERLAY = new Set(['loadout', 'locker', 'home', 'results']); // studio modes drawn over the live world (or the beach)
-const BEACH = new Set(['home', 'locker', 'results']); // studio modes with the beach backdrop (beach.js) behind them
+const STREET = new Set(['locker', 'loadout']);       // on the float in front of the beach huts (cabins.js)
+const BEACH = new Set(['home', 'results']); // studio modes with the beach backdrop (beach.js) behind them
 // Online hub + room: staged in the LobbySet (src/game/lobbySet.js), drawn full-frame (see the lobby set section).
-// the two other stands a surfer can be on: planks and a blue light ring (main menu), a sand castle (locker).
+// the two other stands a surfer can be on: planks and a blue light ring (main menu), a low float in the water (locker).
 // The deck the feet rest on stays at y = 0, like the drum's.
 const flat = (color, extra) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...extra });
 function disc(r0, r1, y0, y1, mat, x = 0, z = 0) {
@@ -122,13 +129,14 @@ function woodStand(R) {
   }
   return out;
 }
-function sandCastle(R) {
-  const sand = flat('#d9b574'), top = flat('#ecd095'), dark = flat('#8a6a3a');
-  const out = [disc(R * 1.22, R * 1.02, -1.3, -0.07, sand), disc(R * 1.08, R * 1.08, -0.07, PED.ink, top)];
-  for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; out.push(disc(0.07, 0.06, PED.ink, 0.1, top, Math.sin(a) * R * 0.98, Math.cos(a) * R * 0.98)); }
-  for (const x of [-R * 1.3, R * 1.3]) out.push(disc(0.24, 0.19, -1.3, -0.2, sand, x, 0.2), disc(0.23, 0.23, -0.2, -0.13, top, x, 0.2));
-  out.push(disc(0.16, 0.12, -0.62, -0.34, dark, 0, R * 1.02));
-  return out;
+// the Locker's stage: a low navy drum floating in front of the huts, with a coral band and a light round its deck
+const FLOAT = 0.226;   // how far its deck is above the water (cabins.js STAGE)
+function floatStage(R) {
+  const navy = flat('#15274d', { roughness: 0.45 }), deck = flat('#22365f', { roughness: 0.5 }), line = flat('#2c4473', { roughness: 0.5 });
+  const coral = new THREE.MeshBasicMaterial({ color: '#ff6a5c' }), cyan = new THREE.MeshBasicMaterial({ color: '#63e6ff' });
+  const ring = (r, tube, y, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 72), mat); m.rotation.x = Math.PI / 2; m.position.y = y; m.visible = false; return m; };
+  return [disc(R * 1.10, R * 1.10, -FLOAT - 0.02, -0.03, navy), disc(R * 1.08, R * 1.06, -0.03, PED.ink, deck),
+    ring(R * 0.97, 0.014, PED.ink, cyan), ring(R * 0.55, 0.004, PED.ink, line), ring(R * 1.10, 0.022, -0.055, line), ring(R * 1.10, 0.030, -0.125, coral), ring(R * 1.105, 0.016, -FLOAT + 0.012, cyan)];
 }
 
 const SET_MODES = new Set(['hub', 'lobby']);
@@ -1065,6 +1073,8 @@ export class Showcase {
 
     this.stageL = null; this.stageR = null; // built lazily (first show)
     this.beach = typeof Image === 'function' && typeof document.createElementNS === 'function' ? new Beach() : null;
+    this.cabins = new Cabins(renderer);   // the Locker's street of huts
+    this.cabins.target = () => this._target();
     this.beachK = 0; this.beachMode = null; this._anchor = { x: 0, y: 0, k: 0 };
     // locker: current look, an in-flight look change (+ one queued behind it), camera framing blend between modes
     this.style = null; this.look = null; this.lookNext = null; this.emT0 = 0; this.danceBack = -1;
@@ -1151,11 +1161,15 @@ export class Showcase {
     const parts = this._sunsetDrum(PED.R, PED);
     group.add(...parts);
     for (const m of parts) m.visible = false;   // the old drum: the loadout now stands on the barrel
-    const stands = { loadout: woodStand(PED.R), home: woodStand(PED.R), locker: sandCastle(PED.R) };
-    group.add(...stands.loadout, ...stands.home, ...stands.locker);
+    const stands = { home: woodStand(PED.R), locker: floatStage(PED.R) };
+    group.add(...stands.home, ...stands.locker);
+    const water = createMenuWater();
+    water.group.position.y = PED.ink;
+    water.group.visible = false;
+    group.add(water.group);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts, stands };
+    return { group, parts, stands, water };
   }
 
   _buildResultsStage() {
@@ -1175,12 +1189,29 @@ export class Showcase {
   _bindDrag() {
     const el = document.getElementById('app');
     if (!el) return;
-    el.addEventListener('pointerdown', (e) => {
+    addEventListener('pointerdown', (e) => {
       if (!PEDESTAL.has(this.mode)) return;
+      // the menus lie over the picture: in the street a touch on no button of theirs is for the street
+      if (!el.contains(e.target) && !(STREET.has(this.mode) && e.target.classList?.contains('iw-screen'))) return;
+      if (STREET.has(this.mode)) {
+        // on the surfer: turn them round. Anywhere else: walk along the street
+        const h = this.cabins.hero, body = Math.abs(e.clientX - h.x) < h.k * 0.42 && e.clientY < h.y + h.k * 0.1 && e.clientY > h.y - h.k * 1.7;
+        if (body) { this.drag = { x: e.clientX, t: performance.now() }; this.spinVel = 0; }
+        else if (this.cabins.list && !this.cabins.aside) { this.walk = { x: e.clientX, x0: e.clientX, far: 0, t: performance.now() }; this.cabins.press(); }
+        return;
+      }
       const edge = this.ui.s ? this.ui.s.panelR : innerWidth * 0.52;
       if (e.clientX > edge) { this.drag = { x: e.clientX, t: performance.now() }; this.spinVel = 0; }
     });
     addEventListener('pointermove', (e) => {
+      const w = this.walk;
+      if (w) {
+        const now = performance.now(), dx = e.clientX - w.x;
+        w.far = Math.max(w.far, Math.abs(e.clientX - w.x0));
+        if (w.far > 6) this.cabins.drag(dx, (now - w.t) / 1000);
+        w.x = e.clientX; w.t = now;
+        return;
+      }
       const d = this.drag;
       if (!d) return;
       const now = performance.now(), dx = e.clientX - d.x, dts = Math.max(0.008, (now - d.t) / 1000);
@@ -1189,7 +1220,21 @@ export class Showcase {
       d.x = e.clientX; d.t = now;
       this.sinceDrag = 0;
     });
-    addEventListener('pointerup', () => { this.drag = null; });
+    const up = (e) => {
+      this.drag = null;
+      const w = this.walk; if (!w) return;
+      this.walk = null;
+      if (performance.now() - w.t > 90) this.cabins.vel = 0;   // the finger had stopped
+      this.cabins.release();
+      if (w.far <= 6 && e.type === 'pointerup') this.cabins.goTo(this.cabins.at(e.clientX));   // a tap: that hut
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    let roll = 0;
+    addEventListener('wheel', (e) => {
+      if (e.target.closest?.('.wr-lk__strip') || this.mode !== 'locker' || !this.cabins.list || this.cabins.aside) return;
+      roll += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const n = Math.trunc(roll / 60); if (n) { roll -= n * 60; this.cabins.goTo(this.cabins.goal + n); }
+    }, { passive: true });
   }
 
   // ---------------------------------------------------------------------------------------------- lifecycle
@@ -1235,7 +1280,7 @@ export class Showcase {
     if (fresh) {
       this._clear();
       if (!this.stageL) this.stageL = this._buildLoadoutStage();
-      const c = new this.CharacterClass({ color: color.clone(), weapon, style: { ...look }, name: 'preview', isLocal: false });
+      const c = new this.CharacterClass({ color: color.clone(), weapon, style: { ...look }, name: 'preview', isLocal: false, tier: menuTier() });
       c._a = this._anim(); c._a.grounded = false;
       c._y = -1.6; c.root.position.set(0, -1.6, 0);
       this.scene.add(c.root);
@@ -1275,10 +1320,12 @@ export class Showcase {
     }
   }
 
-  // the 3D stand of this screen; on the beach the Locker's sand castle and the results towers are pictures instead
+  // the 3D stand of this screen; on the beach the results towers are pictures instead
   _showStands() {
     const mode = this._lastMode, beach = !!this.beach?.ready(mode);
-    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === mode && !(beach && mode === 'locker');
+    if (this.stageL) for (const [name, meshes] of Object.entries(this.stageL.stands)) for (const m of meshes) m.visible = name === (STREET.has(mode) ? 'locker' : mode) && !(beach && mode === 'home');   // that picture paints its own stand
+    const w = this.stageL?.water?.group;
+    if (w) { const on = STREET.has(mode); w.visible = mode === 'home' || on; w.position.y = on ? -FLOAT - 0.01 : PED.ink; w.scale.setScalar(on ? 0.9 : 1); }
     if (this.stageR && mode === 'results') for (const d of this.stageR.drums) for (const m of d.children) m.visible = !beach;
   }
 
@@ -1291,7 +1338,7 @@ export class Showcase {
     const kind = cause === 'preset' || cause === 'random' ? 'dip' : 'pop';
     const L = this.look;
     // still before the swap point of the running change → just retarget it
-    if (L && !L.swapped) { L.style = look; if (kind === 'dip' && L.kind === 'pop') { L.kind = 'dip'; } L.cause = cause; return; }
+    if (L && !L.swapped) { L.style = look; L.prep = this._prepare(look); if (kind === 'dip' && L.kind === 'pop') { L.kind = 'dip'; } L.cause = cause; return; }
     if (L || this.phase !== 'pose') { this.lookNext = { style: look, cause, kind }; return; }
     this._startLook(look, cause, kind);
   }
@@ -1299,15 +1346,34 @@ export class Showcase {
   _startLook(style, cause, kind) {
     // full turns only (they end where they started, so nothing has to unwind): outfit spins one way, hair the other
     const spin = cause === 'outfit' ? TAU : cause === 'hair' ? -TAU : 0;
-    this.look = { style, cause, kind, t0: this.t, swapped: false, landed: false, spin, dove: false };
+    this.look = { style, cause, kind, t0: this.t, prep: this._prepare(style), swapped: false, landed: false, spin, dove: false };
     this.danceBack = -1;
     if (kind === 'dip') { this.phase = 'dip'; this.chars[0].trigger('jump'); }
+  }
+
+  /** A real match (or its results) is in memory: cards are made one at a time, nothing kept between them. */
+  _busyWorld() { const m = G.game?.match; return !!m && !m.attract; }
+
+  /** A look is made in short steps, a few milliseconds per frame, while the kid on the stand keeps moving; the change itself
+   *  happens when it is ready. */
+  _prepare(style, tier = menuTier(), name = 'preview') {
+    const P = this.CharacterClass.prepare;
+    return { it: P ? P.call(this.CharacterClass, style, T_NAME[tier] || tier, name) : null, done: !P };
+  }
+  /** Runs one preparation until `end` (ms clock); true when finished. */
+  _advance(job, end) {
+    while (!job.done) {
+      let q; try { q = job.it.next(); } catch (e) { console.error('[showcase] prepare', e); q = { done: true }; }
+      if (q.done) job.done = true;
+      else if (q.value === 'wait' || performance.now() >= end) return false;
+    }
+    return true;
   }
 
   /** Replace the pedestal kid with one wearing `style` (pre-warmed off-screen so it appears mid-pose, not T-posed). */
   _swapChar(style, dance = 'lobby_pose') {
     const old = this.chars[0];
-    const c = new this.CharacterClass({ color: this.color.clone(), weapon: this.weapon || 'shooter', style: { ...style }, name: 'preview', isLocal: false });
+    const c = new this.CharacterClass({ color: this.color.clone(), weapon: this.weapon || 'shooter', style: { ...style }, name: 'preview', isLocal: false, tier: menuTier() });
     c._a = old ? old._a : this._anim();
     if (old) { c.root.position.copy(old.root.position); c.root.rotation.copy(old.root.rotation); c.root.scale.copy(old.root.scale); }
     if (dance) {
@@ -1318,7 +1384,7 @@ export class Showcase {
       for (let i = 0; i < n; i++) { a.time += warm / n; c.update(warm / n, a); }
       a.grounded = g;
     }
-    if (old) { this.scene.remove(old.root); old.dispose?.(); }
+    if (old) { this.scene.remove(old.root); old.dispose?.(c.shapes?.()); }
     this.scene.add(c.root);
     this.chars[0] = c;
     this.style = { ...style };
@@ -1389,12 +1455,21 @@ export class Showcase {
       if (this._out <= 0) { this._clear(); return; }
       mode = this._lastMode;
     }
+    if (!mode && G.mode === 'match' && this.cabins.ready && !this.cabins.cold) this.cabins.free();   // a match needs the memory
     if (!mode || !this.chars.length) return;
     this.t += dt;
     this.shotT += dt;
+    if (!this.cabins.loading && this._warmState === 'done' && (STREET.has(mode) || (mode === 'home' && this.t > 1.5))) this.cabins.prepare();   // ahead of the first visit
+    else if (this.cabins.cold && mode === 'home' && this.t > 1.5) this.cabins.warm();   // back from a match
     const beach = BEACH.has(mode) && !!this.beach?.ready(mode);
-    if (beach) this.beachMode = mode;
-    this.beachK = beach ? Math.min(1, this.beachK + dt / 0.25) : Math.max(0, this.beachK - dt / 0.25);
+    // the street of huts fades in over whatever was there, and out again over the next screen
+    const street = STREET.has(mode) && this.cabins.ready && !!this.cabins.list, was = this.cabins.k01;
+    this.cabins.k01 = street ? Math.min(1, was + dt / 0.25) : Math.max(0, was - dt / 0.25);
+    if (!street && was > 0 && this.cabins.k01 <= 0 && this.cabins.closing) { this.cabins._drop(); this.cabins.list = null; }
+    this.cabins.update(dt);
+    if (beach) { this.beachMode = mode; if (was >= 1) this.beachK = 1; }
+    if (STREET.has(mode)) this.beachK = this.cabins.k01 >= 1 ? 0 : this.beachK;   // the menu's picture waits underneath
+    else this.beachK = beach ? Math.min(1, this.beachK + dt / 0.25) : Math.max(0, this.beachK - dt / 0.25);
     this._showStands();
     this.fadeIn = Math.min(1, this.fadeIn + dt / 0.25);
     if (PEDESTAL.has(mode)) this._updateLoadout(dt);
@@ -1418,6 +1493,7 @@ export class Showcase {
     // pedestal rises in
     const stageY = -0.95 * (1 - backOut(t / 0.6, 1.25));
     st.group.position.y = stageY;
+    if (st.water?.group.visible) st.water.update(this.t);
     const deckY = stageY + PED.ink;
     // turntable: user drag + momentum; otherwise a slow sway that drifts home
     const rx = PEDESTAL.has(this.mode) && G.input?.padAxis ? G.input.padAxis(2) : 0;
@@ -1459,7 +1535,8 @@ export class Showcase {
           this.fx.ripple(0, PED.ink, 0, 0.1, 0.7, 0.7);
           G.audio?.play?.('squid_in', { volume: 0.7 });
         }
-        if (x >= 1) {
+        if (x >= 1 && !L.prep.done) y = y1;      // stays under until the new look is made
+        else if (x >= 1) {
           c = this._swapChar(L.style, null);
           c._a.form = 'kid'; c._a.grounded = false;
           L.swapped = true;
@@ -1523,6 +1600,7 @@ export class Showcase {
       sy = 1 - 0.13 * wobble(tl, 15, 6.5);
       // look change: squash (anticipation) → swap at full squash under an ink pop → stretch hop with a twirl → settle
       if (L && L.kind === 'pop') {
+        if (!L.swapped && !L.prep.done) L.t0 = t;   // starts when the new look is made
         const lt = t - L.t0, ant = 0.085, T = 0.34, H = L.cause === 'outfit' ? 0.2 : 0.13;
         if (lt < ant) { sy *= 1 - 0.15 * Math.sin((Math.PI * 0.5 * lt) / ant); y -= 0.015 * (lt / ant); }
         else {
@@ -1571,7 +1649,7 @@ export class Showcase {
 
     // idle life: a few ink bubbles drifting up off the pedestal, glints around the kid
     if (t > 1.2) {
-      this.emit.bubble += dt * 0.85;
+      this.emit.bubble += this.mode === 'home' ? 0 : dt * 0.85;
       while (this.emit.bubble >= 1) {
         this.emit.bubble -= 1;
         const ang = rnd() * TAU, rr = 0.36 + rnd() * 0.34;
@@ -1720,6 +1798,7 @@ export class Showcase {
   /** True while the lobby set covers the whole frame: main.js may skip drawing (and simulating) the world. It is false
    *  during the set's cross-dissolves, which need the live world underneath (render() handles either case). */
   get fullFrame() {
+    if (STREET.has(this.mode) && this.chars.length && this.fadeIn >= 1 && (this.cabins.k01 >= 1 || this.beachK >= 1 || !this.cabins.ready)) return true;
     if (BEACH.has(this.mode) && this.chars.length && this.fadeIn >= 1 && this.beachK >= 1) return true;
     return this.lobbyCovers;
   }
@@ -2890,11 +2969,8 @@ export class Showcase {
         return { l: x, t: y, r: x + el.offsetWidth, b: y + el.offsetHeight };
       };
       if (PEDESTAL.has(this.mode) || PEDESTAL.has(this._lastMode)) {
-        const b = box('.wr-shop:not(.is-leaving) .wr-card') || box('.iw-locker:not(.is-leaving) .iw-locker__body') || box('.iw-loadout:not(.is-leaving) .iw-loadout__body') || box('.iw-online:not(.is-leaving) .iw-hub__body');
+        const b = box('.wr-shop:not(.is-leaving) .wr-card') || box('.iw-online:not(.is-leaving) .iw-hub__body');
         if (b && b.r > W * 0.2 && b.r < W * 0.8) U.panelR = b.r;
-        const col = this.mode === 'loadout' && box('.iw-loadout.wr-mod:not(.is-leaving) .wr-mod__hero');
-        U.s.column = !!(col && col.l > W * 0.4);
-        if (U.s.column) U.panelR = col.l - W * 0.015;
       } else {
         const tt = box('.iw-results:not(.is-leaving) .iw-res__title'), hd = box('.iw-results:not(.is-leaving) .iw-res__head'), bd = box('.iw-results:not(.is-leaving) .iw-res__body');
         if (tt && tt.r < W * 0.75) U.titleR = tt.r;
@@ -2930,28 +3006,33 @@ export class Showcase {
   }
 
   // Pedestal framing for a mode → o { fy, yaw, pitch, dist, fov, sx, sy, roll }. Loadout: whole kid + pedestal in the free
-  // area right of the panel. Locker: closer, a touch lower angle, the kid fills more of the frame (the look is the point).
+  // area right of the panel. Locker: on the stage in front of the huts.
   _pedestalShot(mode, W, H, U, o) {
-    const t = this.t, locker = mode === 'locker', hub = mode === 'hub';
-    if (mode === 'home') {
-      // whole kid and stand, right of the menu panel, feet about four fifths down the screen
-      const hf = 25, k = (0.56 * H) / CHAR_H, e = eOut3(t / 1.45);
-      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = W * 0.66; o.sy = 0.75 * H - LOAD_FOCUS_Y * k; o.roll = 0;
-      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.09;
+    const t = this.t, hub = mode === 'hub';
+    if (STREET.has(mode)) {
+      // on the stage in front of the huts, seen from the same height as the street behind
+      const C = this.cabins, h = C.layout(W, H, C.room.top, C.room.bottom);
+      o.fy = LOAD_FOCUS_Y; o.fov = 24; o.sx = h.x; o.sy = h.y - LOAD_FOCUS_Y * h.k; o.roll = 0; o.yaw = 0;
+      o.dist = H / (2 * h.k * Math.tan((24 * Math.PI) / 360)); o.pitch = -Math.asin(Math.min(0.3, (h.lift - LOAD_FOCUS_Y) / o.dist));
       return o;
     }
-    const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);
+    if (mode === 'home') {
+      // feet on the painted stand, at the size the picture was drawn for
+      const hf = 24, F = sceneFrame(mode, W, H), k = F.tall / CHAR_H, e = eOut3(t / 1.45);
+      o.fy = LOAD_FOCUS_Y; o.fov = hf; o.sx = F.x; o.sy = F.y - LOAD_FOCUS_Y * k; o.roll = 0;
+      o.dist = H / (2 * k * Math.tan((hf * Math.PI) / 360)); o.yaw = 0.3 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e; o.pitch = -0.08;
+      return o;
+    }
+    const fov = 25, tanH = Math.tan((fov * Math.PI) / 360);
     const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
-    const fy = locker ? 0.86 : LOAD_FOCUS_Y;
-    const phone = locker && H <= 500;   // a phone held sideways: the surfer has to be big enough to judge the clothes
-    const column = mode === 'loadout' && U.column;   // Loadout's own column: the whole stand stays above the Practice button
-    const kV = ((column ? 0.45 : phone ? 0.68 : locker ? 0.56 : hub ? 0.5 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
+    const fy = LOAD_FOCUS_Y;
+    const kV = ((hub ? 0.5 : 0.6) * H) / CHAR_H, kW = (0.84 * freeW) / (2 * (PED.R + PED.flange.out));
     const k = Math.min(kV, kW);
     let dist = H / (2 * k * tanH);
-    const sx = (freeL + freeR) * 0.5, sy = (column ? 0.575 : phone ? 0.9 : locker ? 0.8 : hub ? 0.68 : 0.735) * H - fy * k;
+    const sx = (freeL + freeR) * 0.5, sy = (hub ? 0.68 : 0.735) * H - fy * k;
     const e = eOut3(t / 1.45);
     let yaw = 0.36 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e;
-    let pitch = (locker ? -0.07 : -0.1) - 0.05 * (1 - e) + 0.012 * Math.sin(t * 0.29 + 1.3) * e;
+    let pitch = -0.1 - 0.05 * (1 - e) + 0.012 * Math.sin(t * 0.29 + 1.3) * e;
     dist *= 1 + 0.3 * (1 - e) + 0.012 * Math.sin(t * 0.23 + 2.1) * e;
     let roll = 0;
     const tw = t - this.hopT;
@@ -3017,7 +3098,7 @@ export class Showcase {
   // compiled, and portraits match the pedestal look), rendered into a small MSAA HDR target, tone mapped + sRGB encoded
   // by a resolve pass (straight alpha, transparent background) and read back into a 2D canvas. One per frame; cached.
   portrait(req, cb) {
-    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '', req.yaw ?? '',
+    const key = [req.kind || 'head', req.size | 0 || 128, '#' + this._c2.set(req.color || this.color).getHexString(), req.weapon || '', req.smile ? 'smile' : '', req.yaw ?? '', req.pose ? JSON.stringify(req.pose) : '',
       ...Object.keys(req.style || {}).sort().map((k) => `${k}:${JSON.stringify(req.style[k])}`)].join('|');
     const hit = this._pcache.get(key);
     if (hit) {
@@ -3032,19 +3113,52 @@ export class Showcase {
     return { cancel: () => { const i = q.cbs.indexOf(cb); if (i >= 0) q.cbs.splice(i, 1); } };
   }
 
+  /** A match needs the memory: drop the menu pictures and their render targets (they are drawn again when asked). */
+  /** A match is up: nobody sees the podium until the menus return, so its full-screen target (~45 MB on a phone) goes. */
+  freeTarget() {
+    this._rt?.dispose(); this._rt = null;
+    for (const l of [this.key, this.lob?.key]) if (l?.shadow?.map) { l.shadow.map.depthTexture?.dispose(); l.shadow.map.dispose(); l.shadow.map = null; }
+    this.beach?.freeTextures?.(); this.cabins.free();
+  }
+  freePortraits() {
+    trimKids(); trimCast(); trimHeadgear();
+    this._pq = []; this._pkid?.dispose(); this._pkid = null;
+    this._pcache.clear();
+    if (this._pflight) return;   // a read-back is still out: its target stays until the next match
+    this._prt?.dispose(); this._prt8?.dispose();
+    this._prt = this._prt8 = this._pbuf = null;
+  }
+
   _portraitStep() {
     // the podium lights are aimed at the results stage; portraits wait until it's gone. Shaders first (see _warmup).
-    if (this.mode === 'results' || (!OVERLAY.has(this.mode) && this._out > 0 && this._lastMode === 'results')) return;
-    if (this._warmState !== 'done' || (this._pflight || 0) >= 2) return;
-    while (this._pq.length && !this._pq[0].cbs.length) this._pq.shift();
-    const job = this._pq.shift();
-    if (!job) return;
-    const t0 = performance.now();
+    if (this.mode === 'results' || (!OVERLAY.has(this.mode) && this._out > 0 && this._lastMode === 'results')) {
+      for (const j of this._pq) j.prep = null;   // half-made kids don't sit in memory beside a match
+      return;
+    }
+    if (this._warmState !== 'done') return;
+    const busy = (this._pflight || 0) >= 4;   // pictures still on their way back: go on making the next kids meanwhile
+    for (let i = this._pq.length - 1; i >= 0; i--) if (!this._pq[i].cbs.length) this._pq.splice(i, 1);
+    if (!this._pq.length) return;
+    // the first few are made side by side: while one waits for its pictures the next one goes on
+    const side = this._busyWorld() ? 1 : 4;
+    const t0 = performance.now(), until = t0 + SLICE, ok = (j) => j.req.kind === 'gun' || !!j.prep?.done;
+    let at = this._pq.findIndex((j, i) => i < side && ok(j));
+    if (at < 0 || busy) {
+      for (let i = 0; i < side && i < this._pq.length && performance.now() < until; i++) {
+        const j = this._pq[i];
+        if (ok(j)) continue;
+        if (!j.prep) j.prep = this._prepare(j.req.style, cardTier(j.req), 'portrait');
+        this._advance(j.prep, until);
+      }
+      at = this._pq.findIndex((j, i) => i < side && ok(j));
+      if (at < 0 || busy || performance.now() - t0 > 2) return;   // the picture itself gets a frame of its own
+    }
+    const job = this._pq.splice(at, 1)[0];
     let read = null;
     try { read = this._renderPortrait(job.req); } catch (e) { console.error('[showcase] portrait', e); }
     this.portraitMs = performance.now() - t0;
     const finish = (cv) => {
-      if (cv) { this._pcache.set(job.key, cv); if (this._pcache.size > 96) this._pcache.delete(this._pcache.keys().next().value); }
+      if (cv) { this._pcache.set(job.key, cv); if (this._pcache.size > (G.game?.touchMode ? 40 : 96)) this._pcache.delete(this._pcache.keys().next().value); }
       for (const cb of job.cbs) { try { cb(cv ? copyCanvas(cv) : null); } catch (e) { console.error('[showcase] portrait cb', e); } }
     };
     if (!read) { finish(null); return; }
@@ -3066,10 +3180,10 @@ export class Showcase {
   _gunModel(kind, skinIndex, color) {
     const d = getWeaponDef(kind), skin = GUN_SKINS[skinIndex | 0];
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })), new THREE.Mesh(d.ink, getInkMaterial(color)));
+    g.add(new THREE.Mesh(d.body, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint)), new THREE.Mesh(d.ink, getInkMaterial(color)));
     // the turning parts some weapons keep apart from their shell
-    if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }))); g.add(m); }
-    if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) })));
+    if (d.drum) { const m = new THREE.Group(); m.position.copy(d.drumAt); m.add(new THREE.Mesh(d.drum, getInkMaterial(color)), new THREE.Mesh(d.drumCaps, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint))); g.add(m); }
+    if (d.spin) g.add(new THREE.Mesh(d.spin, getPlasticMaterial(skin && { ...skin, key: weaponKeyColor(d) }, d.paint)));
     g.userData.box = new THREE.Box3().setFromObject(g);
     // a pair of pistols shows as a pair, the second one tucked low behind the first (as on its card)
     if (d.dual || d.mirrorDual) {
@@ -3148,12 +3262,17 @@ export class Showcase {
     if (idle) { this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout'); this._setColor(col); }
     // kind 'gun': the water gun alone, in the colour picked for it, side on (Loadout's big picture)
     const gun = kind === 'gun' ? this._gunModel(req.weapon || 'shooter', req.style?.guns?.[req.weapon] ?? req.style?.gun, col) : null;
-    const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
+    const tier = gun ? undefined : T_NAME[cardTier(req)];
+    const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false, tier });
+    if (tier && isTouchDevice()) c.setLod?.(tier);
     const a = this._anim();
     c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
     if (req.smile) c.smile?.();
     this.scene.add(c.root);
-    for (let i = 0; i < 14; i++) { a.time = i / 30; c.update(1 / 30, a); }
+    // req.pose { d: dance, v: variant, t: seconds into it }: freeze that moment, so tiles side by side differ
+    let frames = 14;
+    if (req.pose && !gun) { c.setDance(req.pose.d); c.danceVar = req.pose.v | 0; frames = Math.max(14, Math.round(req.pose.t * 30)); }
+    for (let i = 0; i < frames; i++) { a.time = i / 30; c.update(1 / 30, a); }
     // framing
     const cam = this._pcam || (this._pcam = new THREE.PerspectiveCamera(18, 1, 0.05, 40));
     // three-quarter view from the kid's right (the key-lit side); tiles put a name label over the bottom ~25 %, so
@@ -3210,7 +3329,9 @@ export class Showcase {
     r.autoClear = prevAuto;
     r.shadowMap.needsUpdate = true; // the pedestal render after us needs its own shadow pass
     // restore
-    this.scene.remove(c.root); c.dispose?.();
+    // the last card's kid leaves when the next one is drawn: the shapes they share stay on the graphics card
+    this.scene.remove(c.root); this._pkid?.dispose(c.shapes?.()); this._pkid = null;
+    if (this._pq.length && c.shapes && !this._busyWorld()) this._pkid = c; else c.dispose?.();
     for (const o of hidden) o.visible = true;
     if (idle) this._setColor(keepCol);
     return read.then(() => {
@@ -3235,7 +3356,7 @@ export class Showcase {
       if (!this.stageL) this.stageL = this._buildLoadoutStage();
       const stageWas = this.stageL.group.visible;
       this.stageL.group.visible = true;
-      const c = (this._warmChar = new this.CharacterClass({ color: this.color.clone(), weapon: 'shooter', style: this._profileStyle(), name: 'warm', isLocal: false }));
+      const c = (this._warmChar = new this.CharacterClass({ color: this.color.clone(), weapon: 'shooter', style: this._profileStyle(), name: 'warm', isLocal: false, tier: menuTier() }));
       this.scene.add(c.root);
       this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout');
       this.scene.environment = G.env?.envMap || null;
@@ -3273,12 +3394,12 @@ export class Showcase {
     return this._rt;
   }
 
-  // where on screen the sand castle picture hangs: the Locker's under the surfer's feet, the results' on the towers
+  // where on screen the results' sand castle picture hangs
   _castleAnchor(mode, W, H) {
-    if (mode !== 'locker' && mode !== 'results') return null;
+    if (mode !== 'results') return null;
     const cam = this.camera, v = this._pv, A = this._anchor;
     cam.updateMatrixWorld();
-    if (mode === 'locker') { if (!this.chars[0] || !this.stageL) return null; v.set(0, this.stageL.group.position.y, 0); } else v.set(0, 1.27, 0);
+    v.set(0, 1.27, 0);
     const dist = v.distanceTo(cam.position);
     v.project(cam);
     A.x = (v.x + 1) * W / 2; A.y = (1 - v.y) * H / 2;
@@ -3311,8 +3432,23 @@ export class Showcase {
     r.render(this._bd, this.compCam);
   }
 
+  /** Shaders made for the menus stay ready: three drops a shader with the last kid wearing it, so every new look compiled
+   *  the same ones again, and on a phone that is most of the wait after a tap. */
+  _keepShaders(from) {
+    const P = this.r.info.programs; if (!P) return;
+    for (let i = Math.max(0, from); i < P.length; i++) if (!P[i].iwKept && (this._kept = this._kept || 0) < 120) { P[i].iwKept = true; P[i].usedTimes++; this._kept++; }
+  }
+
   render() {
-    if (this._pq.length) this._portraitStep();
+    const n0 = this.r.info.programs?.length || 0;
+    this._render();
+    this._keepShaders(n0);
+  }
+  _render() {
+    const prep = this.look && !this.look.swapped ? this.look.prep : null;
+    if (prep && !prep.done) this._advance(prep, performance.now() + SLICE);   // what was tapped comes before the cards
+    else if (this._pq.length) this._portraitStep();
+    if (this._pkid && (!this._pq.length || this.mode === 'results')) { this._pkid.dispose(); this._pkid = null; }   // no more cards coming: nothing to share with
     const r = this.r, W = innerWidth, H = innerHeight;
     this._fdt = 1 / 60;
     const L = this.lob, setA = L && L.ready && L.set ? L.k : 0;
@@ -3341,17 +3477,27 @@ export class Showcase {
     if (ov) {
       if (PEDESTAL.has(om)) this._cameraPedestal(om, W, H); else this._cameraResults(W, H);
       const opacity = OVERLAY.has(this.mode) ? eOut3(this.fadeIn) : c01(this._out / (this._outDur || 0.2));
+      const C = this.cabins, street = C.ready && C.list ? C.k01 : 0;   // 1 = the huts fill the screen and share the surfer's pass
       if (this.beachMode && this.beachK > 0) {
         r.setRenderTarget(prevRT);
         this.beach.render(r, this.beachMode, W, H, this.t, this.beachK * opacity, this._castleAnchor(this.beachMode, W, H));
       }
-      if (om === 'loadout') { r.setRenderTarget(prevRT); this._loadoutBackdrop(r, opacity); }
+      if (STREET.has(om) && !C.ready && !this.beachK) { r.setRenderTarget(prevRT); this._loadoutBackdrop(r, opacity); }
+      if (street > 0 && street < 1) {
+        if (!STREET.has(om)) C.layout(W, H, C.room.top, C.room.bottom);
+        r.setRenderTarget(target); r.setClearColor(0x000000, 0); r.clear(true, true, false);
+        C.render();
+        r.setRenderTarget(prevRT);
+        this.compMat.uniforms.tMap.value = target.texture; this.compMat.uniforms.uOpacity.value = street * opacity;
+        r.render(this.compScene, this.compCam);
+      }
       this.scene.environment = G.env?.envMap || null;
       this.scene.environmentIntensity = (this.mood || MOODS.loadout).env;
       r.shadowMap.needsUpdate = true;
       r.setRenderTarget(target);
       r.setClearColor(0x000000, 0);
       r.clear(true, true, false);
+      if (street >= 1) C.render();
       r.render(this.scene, this.camera);
       r.setRenderTarget(prevRT);
       this.compMat.uniforms.tMap.value = target.texture;
@@ -3364,6 +3510,11 @@ export class Showcase {
   }
 }
 const _c1 = new THREE.Color();
+const SLICE = 7;   // ms of a menu frame that may go to building looks
+const T_NAME = TIERS;
+// on a phone's small card a whole kid looks the same one level down; heads (helmets, hats, masks) fill theirs and keep the close-up one
+const cardTier = (req) => (isTouchDevice() && req.kind !== 'head' && req.kind !== 'face' ? T_GAME : menuTier());
+const menuTier = () => (LOD_QUALITY[G.settings?.quality] || LOD_QUALITY.high).menu;
 // a live layout box (offset chain: transform-free, so mid-animation panels measure where they will rest)
 function domBox(sel) {
   const list = document.querySelectorAll(sel);

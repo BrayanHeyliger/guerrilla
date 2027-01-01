@@ -320,3 +320,29 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
 }
 /* upright: the match tip sits above the thumb buttons, not across them */
 @media (orientation: portrait) and (max-width: 600px) { .is-touchui .iw-prompt { bottom: 300px; font-size: 12px; white-space: nowrap; } }
+
+/* iPad (large touch screens): "how to play" was tiny and ran under the title. */
+@media (min-width: 900px) and (min-height: 650px) and (orientation: landscape) {
+  .is-touchui .iw-howto__body { top: 120px; bottom: 24px; align-items: start; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .is-touchui .iw-howto__left, .is-touchui .iw-howto__ctl { zoom: 1.18; min-width: 0; }
+  .is-touchui .iw-howto__ctl * { min-width: 0; }
+  .is-touchui .iw-howto__ctl .iw-ctl__row { gap: 10px; }
+  .is-touchui .iw-howto__ctl .iw-ctl__act { flex: none; }
+  .is-touchui .iw-howto__ctl .iw-ctl__keys { flex: 1 1 0; white-space: normal; text-align: right; justify-content: flex-end; flex-wrap: wrap; }
+  .is-touchui .iw-howto__modes .iw-seg__opt { font-size: 8.5px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; gap: 4px; }
+  .is-touchui .iw-howto__rules { grid-auto-rows: minmax(210px, auto); }
+}
+@media (min-width: 1200px) and (min-height: 650px) and (orientation: landscape) {
+  .is-touchui .iw-howto__left, .is-touchui .iw-howto__ctl { zoom: 1.3; }
+}
+
+/* Boss fight on touch screens: the health bar stays between the minimap and the buttons, and the points pill sits under it */
+.is-touchui .iw-bb { --bbw: min(calc(var(--u) * 52), calc(100% - 370px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  width: var(--bbw); top: calc(var(--u) * 7.2); left: min(50%, calc(100% - 275px - env(safe-area-inset-right) - var(--bbw) / 2)); }
+.is-touchui .iw-hud.is-boss .iw-turf { top: calc(var(--u) * 16); }
+.is-touchui .iw-bb__open { right: var(--u); top: calc(100% + var(--u) * 2.6); }
+/* tablets: the buttons are bigger, so the bar goes on its own row under them */
+@media (min-height: 600px) {
+  .is-touchui .iw-bb { left: 50%; width: calc(var(--u) * 52); top: calc(var(--u) * 13.2); }
+  .is-touchui .iw-hud.is-boss .iw-turf { top: calc(var(--u) * 21.8); }
+}

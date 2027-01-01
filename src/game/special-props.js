@@ -8,7 +8,7 @@
 // come with a pivot (`…At` / `at`): put a group at the pivot and the mesh inside it at −pivot (like the spinner's spin).
 import * as THREE from 'three';
 import { superEllipsoid, lathe, smoothProfile, sweep, finalize } from './character-geo.js';
-import { GEO_KIT } from './character-weapons.js';
+import { GEO_KIT, SP_PAL, withPalette } from './character-weapons.js';
 
 const { Parts, C, M, latheZ, torus, at, rbox, orient, screw, decal, placeXY, squidShape, chevrons, deformG, hring, wrapY, wrapZ, profR, wrapLathe, sphZone, led, refine } = GEO_KIT;
 const V3 = THREE.Vector3;
@@ -166,7 +166,7 @@ function buildMissile() {
   P.add(latheZ([[0, -0.47]].concat(smoothProfile([[R - 0.012, -0.47], [R, -0.455], [R, 0.3], [R - 0.001, 0.318]], 10), [[0, 0.318]]), 30), C.cream, M.gloss);
   // warhead (ogive) + metal tip + dark seam
   const og = []; for (let i = 0; i <= 12; i++) { const t = i / 12; og.push([(R + 0.002) * Math.sqrt(1 - t * t) * (1 - 0.06 * t) + 0.012 * t, 0.312 + 0.31 * t]); }
-  I.add(latheZ([[0, 0.312]].concat(og, [[0, 0.63]]), 30));
+  I.add(latheZ([[0, 0.312]].concat(og, [[0, 0.63]]), 30), C.white, M.gloss, true);
   P.add(latheZ([[0, 0.61], [0.02, 0.608], [0.024, 0.62], [0.018, 0.64], [0.008, 0.652], [0, 0.655]], 14), C.metal, M.metal);
   P.add(zring(R + 0.002, 0.007, 0, 0, 0.315, 5, 30), C.dark, M.gloss);
   // bands, hazard collar, chevrons, squid decals
@@ -219,7 +219,7 @@ function buildJetpack() {
   // back face: ink window (gasket + pane + level ticks), squid decal, screws
   const bz = hz - 0.088;
   P.add(at(rbox(0.07, 0.19, 0.012, 0.4, 10, 12), 0, 0.012, bz), C.dark, M.gloss);
-  I.add(at(rbox(0.05, 0.168, 0.014, 0.5, 10, 12), 0, 0.012, bz - 0.001));
+  I.add(at(rbox(0.05, 0.168, 0.014, 0.5, 10, 12), 0, 0.012, bz - 0.001), C.white, M.gloss, true);
   for (let k = 0; k < 4; k++) P.add(at(rbox(0.018, 0.004, 0.004, 0.6, 4, 4), 0.016, -0.045 + k * 0.038, bz - 0.008), C.white, M.print);
   for (const [x, y] of [[0.075, 0.12], [-0.075, 0.12], [0.075, -0.1], [-0.075, -0.1]]) screw(P, new V3(x, y, bz + 0.004), new V3(0, 0, -1), 0.0055);
   { const sq = decal(squidShape(0.05)); placeXY(sq, new V3(-1, 0, 0), new V3(0, 1, 0), new V3(0.062, 0.03, bz + 0.0015)); P.add(sq, C.dark, M.print); }
@@ -431,6 +431,6 @@ const _cache = new Map();
 /** Geometry set for a special's world prop (cached per kind; shared — do not dispose). Unknown kinds → null. */
 export function getSpecialProp(kind) {
   if (!BUILDERS[kind]) return null;
-  if (!_cache.has(kind)) _cache.set(kind, BUILDERS[kind]());
+  if (!_cache.has(kind)) _cache.set(kind, withPalette(SP_PAL[kind], BUILDERS[kind]));
   return _cache.get(kind);
 }

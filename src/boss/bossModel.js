@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { G } from '../core/ctx.js';
 import { buildRig, buildParts, buildCrablet, CONT, HEAD, MC } from './bossModelGeo.js';
-import { makeUniforms, makeBossMaterials, makeCrabletMaterial, makeStencilTexture } from './bossMats.js';
+import { makeUniforms, makeBossMaterials, makeStencilTexture } from './bossMats.js';
 import { BossAnimator, C } from './bossAnim.js';
 import { BossFX } from './bossModelFx.js';
 
@@ -174,13 +174,16 @@ export class BossModel {
 const _cq = new THREE.Quaternion(), _ce = new THREE.Euler(0, 0, 0, 'YXZ');
 export class Crablet {
   constructor({ ink = null, weak = null, quality = 'high' } = {}) {
-    this.root = new THREE.Group(); this.root.name = 'crablet';
+    this.root = new THREE.Group(); this.root.name = 'crablet'; this.root.scale.setScalar(1.1);
     const inkC = ink ? new THREE.Color(ink) : G.teamColors?.[1] ? G.teamColors[1].clone() : new THREE.Color('#2f5bff');
     const weakC = weak ? new THREE.Color(weak) : G.teamColors?.[0] ? G.teamColors[0].clone() : rivalOf(inkC);
     const R = buildCrablet(quality);
     this.R = R; this.tris = R.tris;
     this.U = makeUniforms(); this.U.uInk.value.copy(inkC); this.U.uWeak.value.copy(weakC);
-    this.mat = makeCrabletMaterial(this.U);
+    // bright, self-lit a touch so it reads on a phone even in shadow
+    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0 });
+    this.mat.onBeforeCompile = (sh) => { sh.uniforms.uFlash = this.U.uFlash; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.28 + vec3(uFlash * 0.8);'); };
+    this.mat.customProgramCacheKey = () => 'crablet-bright';
     this.skel = new THREE.Skeleton(R.bones);
     this.root.add(R.by.base); this.root.updateMatrixWorld(true);
     this.mesh = new THREE.SkinnedMesh(R.geo, this.mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true;

@@ -6,10 +6,16 @@ final class GameViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(GameCenterPlugin())
         UIApplication.shared.isIdleTimerDisabled = true      // thumbs on glass still count, but cut-scenes do not
+        // two thumbs must never be read as a pinch or a scroll: that cancels both
+        webView?.isMultipleTouchEnabled = true
+        webView?.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView?.scrollView.panGestureRecognizer.isEnabled = false
     }
     override var prefersStatusBarHidden: Bool { true }
     // first swipe from an edge belongs to the game; the second one to the system
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+    // no three-finger undo/copy gestures: they cancel the fingers already playing
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 }
 
 public struct CapacitorView: UIViewControllerRepresentable {

@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { CS, MC, PART } from './character-mats.js';
 import * as K from './character-geo.js';
 import { G } from '../core/ctx.js';
+import { garmentSteps } from './garments.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -519,7 +520,6 @@ function addTee(B, lv) {
     weights: (p) => teeWeights(p),
   });
   addTeeCollar(B, lv, ringAt);
-  for (const s of ['L', 'R']) addSleeve(B, lv, s);
 }
 
 /** Weight field of the tee body (also used by the sleeve tops so they stay hidden inside the lobes). */
@@ -574,8 +574,10 @@ function addTeeCollar(B, lv, ringAt) {
 
 // ---- sleeves ------------------------------------------------------------------------------------------------------
 const SLEEVE = { s0: -0.03, L: 0.098 };
-function addSleeve(B, lv, s) {
+function addSleeve(B, lv, s, spec = null) {
   const [nTh, nS] = RES[lv].sleeve;
+  if (spec?.sleeveless) return;
+  const long = !!spec?.arms;   // a long sleeve (garments.js) carries on from here: no rolled hem, no cuff
   const R = K.REST;
   const sx = s === 'L' ? 1 : -1;
   const sh = R['uArm' + s], el = R['fArm' + s];
@@ -618,7 +620,7 @@ function addSleeve(B, lv, s) {
   const rows = [], sv = [];
   for (const x of xs) { rows.push(Array.from({ length: nTh }, (_, i) => ringPt(x, (i / nTh) * TAU, 0))); sv.push(x); }
   // rolled hem + inner lip
-  for (const [dx, off] of [[0.0012, -0.0006], [0.0021, -0.0024], [0.0012, -0.0043], [-0.004, -0.0049], [-0.013, -0.0046]]) {
+  if (!long) for (const [dx, off] of [[0.0012, -0.0006], [0.0021, -0.0024], [0.0012, -0.0043], [-0.004, -0.0049], [-0.013, -0.0046]]) {
     rows.push(Array.from({ length: nTh }, (_, i) => ringPt(L + dx, (i / nTh) * TAU, off))); sv.push(L + Math.abs(dx) * 0.5 + (dx < 0 ? 0.002 : 0));
   }
   // set-in seam: a slim raised seam allowance along the line where the sleeve leaves the shoulder lobe (hero)
@@ -645,7 +647,7 @@ function addSleeve(B, lv, s) {
       }));
     }
     const sg = K.gridGeo(prow, { wrapU: true, outward: (p2, o) => { const k = p2.clone().sub(sh).dot(d); o.copy(sh).addScaledVector(d, k); }, uv: (i, j) => [i / nS2, 0.0] });
-    B.add(sg, { ex: CS.shirt, uv: true, v3: cl(PART.hem, MC.jersey), weights: (p2) => { const x = p2.clone().sub(sh).dot(d); const k = sstep(0.02, 0.065, x); const w = teeWeights(p2); for (const e of w) e[1] *= 1 - k; w.push(['uArm' + s, k]); return w; } });
+    B.add(sg, { ex: CS.shirt, uv: true, v3: cl(PART.hem, MC.jersey, 0.4), weights: (p2) => { const x = p2.clone().sub(sh).dot(d); const k = sstep(0.02, 0.065, x); const w = teeWeights(p2); for (const e of w) e[1] *= 1 - k; w.push(['uArm' + s, k]); return w; } });
   }
   const g = K.gridGeo(rows, {
     wrapU: true, poles: { start: sh.clone().addScaledVector(d, SLEEVE.s0 - 0.004) },
@@ -654,7 +656,7 @@ function addSleeve(B, lv, s) {
   });
   const uvA = g.attributes.uv;
   B.add(g, {
-    ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, L - SLEEVE.s0),
+    ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, long ? 0.4 : L - SLEEVE.s0),
     weights: (p, i) => {
       const x = uvA.getY(i) + SLEEVE.s0;
       const k = sstep(0.02, 0.065, x);                    // lobe weights at the top → rigid upper arm below the seam
@@ -787,6 +789,9 @@ const shB = (y) => (y < 0.58 ? 0.044 * Math.sqrt(clamp((y - SHX.yc) / (0.58 - SH
 /** Leg lobe / leg tube: centre on the (rest) thigh axis, flaring outward toward the hem; radius grows (A-line). */
 function shLegC(y, sx, out) { const t = (SHX.hipY - y) / 0.275; return out.set(sx * (0.078 + 0.003 * t + 0.0085 * sstep(0.6, SHX.yHem, y)), y, 0.012 * t - 0.004); }
 const shLegR = (y) => (y > 0.6 ? lerp(0.0605, 0.0, sstep(0.605, 0.69, y)) : lerp(0.0605, 0.0728, sstep(0.6, SHX.yHem, y)));
+/** the same leg under long trousers: no flare toward a short hem */
+const trouserC = (y, sx, out) => { shLegC(y, sx, out); out.x -= sx * 0.0075 * sstep(0.6, SHX.yHem, y); return out; };
+const trouserR = (y) => shLegR(y) - 0.0085 * sstep(0.58, SHX.yHem, y);
 function shSec(y) {
   const S = { a: SH_A(y), b: shB(y), n: 2.3, zc: SH_Z(y), lr: shLegR(y), lx: 0, lz: 0 };
   shLegC(y, 1, _lc); S.lx = _lc.x; S.lz = _lc.z;
@@ -893,8 +898,9 @@ function shortsLegFold(psi, y, sx, lvF) {
   return D * lvF;
 }
 
-function addShorts(B, lv) {
+function addShorts(B, lv, spec = null) {
   const R = RES[lv];
+  const full = !!spec?.legs && !spec.legs.under;
   let [nTh, nRows] = R.shorts; nTh = Math.round(nTh / 8) * 8;
   const lvF = R.fold;
   const nrm = new V3();
@@ -926,7 +932,7 @@ function addShorts(B, lv) {
     const nL = R.sLeg[1];
     const lys = K.densitySamples(nL, yEnd, SHX.yc, (y) => 1 + 1.4 * gauss(y - SHX.yc, 0.02) + 1.0 * gauss(y - SHX.yHem, 0.03)).reverse();
     const circ = (y, off) => {
-      const C = shLegC(y, sx, new V3()), r = shLegR(y);
+      const C = (full ? trouserC : shLegC)(y, sx, new V3()), r = full ? trouserR(y) : shLegR(y);
       return Array.from({ length: half }, (_, k) => {
         const psi = (k / half) * TAU;
         const rr = r + shortsLegFold(psi, y, sx, lvF) + off;
@@ -937,7 +943,7 @@ function addShorts(B, lv) {
     for (const y of lys) {
       const bl = Math.pow(sstep(SHX.yc, SHX.yc - 0.07, y), 0.8);
       const c = circ(y, 0);
-      const C0 = shLegC(SHX.yc, sx, new V3()), C1 = shLegC(y, sx, new V3());
+      const C0 = (full ? trouserC : shLegC)(SHX.yc, sx, new V3()), C1 = (full ? trouserC : shLegC)(y, sx, new V3());
       lrows.push(tear.map((t, k) => t.clone().add(C1).sub(C0).setY(y).lerp(c[k], bl)));
       lv2.push(SHX.hipY - y);
     }
@@ -965,6 +971,7 @@ function addShorts(B, lv) {
     // matches the pelvis weights along the shared crotch ring (no seam opening when the legs spread), then pure leg
     const legW = (p) => { const w = thighW(SHX.hipY - p.y) * lerp(sstep(0.012, 0.045, Math.abs(p.x)), 1, sstep(SHX.yc, SHX.yc - 0.03, p.y)); return [['hips', 1 - w], ['thigh' + lg.s, w]]; };
     B.add(lg.geo, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, SHX.hipY - SHX.yHem), weights: legW });
+    if (full) continue;   // trousers (garments.js) carry on from here
     // turned-up cuff: outer face (team), rolled bottom, tucked inside lip; proud of the leg by its own thickness
     const prof = lv >= 4 ? [[-0.0205, -0.0002], [-0.0196, 0.0026], [-0.017, 0.0036], [-0.004, 0.0038], [0.0045, 0.0034], [0.0061, 0.0016], [0.0064, -0.0006], [0.0052, -0.0024], [0.0028, -0.0032], [-0.004, -0.0034], [-0.014, -0.003]]
       : lv >= 3 ? [[-0.0205, -0.0002], [-0.0192, 0.0031], [-0.004, 0.0038], [0.0048, 0.0032], [0.0064, -0.0004], [0.004, -0.0029], [-0.004, -0.0034], [-0.014, -0.003]]
@@ -984,7 +991,7 @@ function addShorts(B, lv) {
     B.add(wg, { ex: CS.shorts, uv: true, v3: cl(PART.cuff, MC.rib, 0), weights: () => [['spine', 0.6], ['hips', 0.4]] });
   }
   // ---- drawcords peeking out under the tee hem: braided cord + metal aglets
-  if (lv >= 1) for (const sx of [1, -1]) {
+  if (lv >= 1 && !spec?.noCord) for (const sx of [1, -1]) {
     const x = 0.011 * sx;
     const pts = [new V3(x, 0.712, 0.0712), new V3(x, 0.7, 0.0748), new V3(x + 0.0018 * sx, 0.684, 0.0848), new V3(x + 0.0036 * sx, 0.668, 0.0932)];
     const sw = K.sweep(pts, { seg: lv >= 3 ? 12 : 7, radial: lv >= 3 ? 8 : 5, capSteps: 2, radius: () => 0.0021, outward: (P, o) => o.set(0, 0, 1) });
@@ -1457,16 +1464,22 @@ function addTankFrame(B, lv, add) {
   }
 }
 
-/** Garments of the cloth mesh (tee, …) at a detail level. */
-export function addOutfit(B, level = 3) {
+/** Garments of the cloth mesh (tee, …) at a detail level, one piece per step (a menu spreads them over several frames). */
+export function* outfitSteps(B, level = 3, spec = null) {
   const lv = clamp(level | 0, 0, 4);
-  addTee(B, lv);
-  addHarness(B, lv);
-  addShorts(B, lv);
-  if (!BARE) addSocks(B, lv);
-  addShoes(B, lv);
-  addTank(B, lv);
+  // these pieces do not change from one look to the next: made once per detail level and copied into each garment
+  B.part('tee' + lv, (b) => addTee(b, lv)); yield;
+  if (!spec?.sleeveless) { B.part(`sleeves${lv}${spec?.arms ? 'long' : ''}`, (b) => { for (const s of ['L', 'R']) addSleeve(b, lv, s, spec); }); yield; }
+  B.part('harness' + lv, (b) => addHarness(b, lv)); yield;
+  B.part(`shorts${lv}${spec?.legs && !spec.legs.under ? 'full' : ''}${spec?.noCord ? 'nocord' : ''}`, (b) => addShorts(b, lv, spec)); yield;
+  if (!BARE) B.part('socks' + lv, (b) => addSocks(b, lv));
+  if (!spec?.shoe) { B.part('shoes' + lv, (b) => addShoes(b, lv)); yield; }
+  B.part('tank' + lv, (b) => addTank(b, lv)); yield;
+  if (spec) yield* garmentSteps(B, lv, spec);
 }
+export function addOutfit(B, level = 3, spec = null) { for (const _ of outfitSteps(B, level, spec)); }
+/** What garments.js builds on: surfaces, sections and weights of the body and the basic garments. */
+export const CUT = { RES, SHX, SK, SLEEVE, FOOT_K, table, tab, sstep, gauss, n1, pos, clamp, lerp, TAU, loftLimb, teeBase, teeNormal, teeFold, teeWeights, onTeeWeights, teeFrameAt, webbing, shRing, shNormal, shSec, shLegC, shLegR, trouserC, trouserR, shortsFold, thighW, skUpper, skUpperN, skOutline, skCollar, skMid, skSpring, ttZ, cl };
 
 // ------------------------------------------------------------------------------------------------
 // CONTACT AO — a point-cloud occlusion bake over skin + cloth at the rest pose (disc-to-point form factors from
@@ -1488,41 +1501,48 @@ function smoothOnMesh(g, v, iters, mask = null) {
     for (let i = 0; i < n; i++) if (cnt[i] > 0 && (!mask || mask[i])) v[i] = 0.5 * v[i] + 0.5 * acc[i] / cnt[i];
   }
 }
-export function bakeBodyAO(skin, cloth, level = 3) {
+const _skinCl = new WeakMap();
+export function bakeBodyAO(skin, cloth, level = 3, clothOnly = false) { for (const _ of aoSteps(skin, cloth, level, clothOnly)); }
+/** The same bake in short steps. */
+export function* aoSteps(skin, cloth, level = 3, clothOnly = false) {
   const lv = clamp(level | 0, 0, 4);
   const cell = [0.016, 0.012, 0.0105, 0.0088, 0.0078][lv];
-  const RAD = 0.04, R2 = RAD * RAD, GC = RAD / 2;
+  const RAD = 0.04, R2 = RAD * RAD, RS = R2 * 1.0002, GC = RAD / 2;
   // ---- emitter clusters (grid cell × dominant normal axis so thin shells keep both faces)
-  const cmap = new Map();
-  let cx = [], cy = [], cz = [], cnx = [], cny = [], cnz = [], ca = [];
-  for (const g of [skin, cloth]) {
-    const P = g.attributes.position, N = g.attributes.normal, ix = g.index.array;
-    const area = new Float32Array(P.count);
+  // (the skin's own clusters come first and are the same for every garment: kept per skin and copied)
+  const key0 = `${cell}`;
+  let S0 = _skinCl.get(skin); if (S0?.key !== key0) S0 = null;
+  const C = S0 ? { map: new Map(S0.map), d: S0.d.slice() } : { map: new Map(), d: [] };
+  const cmap = C.map, D = C.d;   // D: x, y, z, nx, ny, nz, area per cluster
+  for (const g of S0 ? [cloth] : [skin, cloth]) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, ix = g.index.array, count = P.length / 3;
+    const area = new Float32Array(count);
     for (let t = 0; t < ix.length; t += 3) {
-      const a = ix[t], b = ix[t + 1], c = ix[t + 2];
-      const ux = P.getX(b) - P.getX(a), uy = P.getY(b) - P.getY(a), uz = P.getZ(b) - P.getZ(a);
-      const vx = P.getX(c) - P.getX(a), vy = P.getY(c) - P.getY(a), vz = P.getZ(c) - P.getZ(a);
+      const ia = ix[t], ib = ix[t + 1], ic = ix[t + 2], a = ia * 3, b = ib * 3, c = ic * 3;
+      const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+      const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
       const ar = 0.5 * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 3;
-      area[a] += ar; area[b] += ar; area[c] += ar;
+      area[ia] += ar; area[ib] += ar; area[ic] += ar;
     }
-    for (let i = 0; i < P.count; i++) {
+    for (let i = 0; i < count; i++) {
       const A = area[i]; if (A <= 0) continue;
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+      const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
       const anx = Math.abs(nx), any = Math.abs(ny), anz = Math.abs(nz);
       const ax = anx >= any && anx >= anz ? (nx > 0 ? 0 : 1) : any >= anz ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5);
-      const key = `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)},${ax}`;
+      const key = (((Math.floor(x / cell) + 1024) * 2048 + Math.floor(y / cell) + 1024) * 2048 + Math.floor(z / cell) + 1024) * 6 + ax;
       let k = cmap.get(key);
-      if (k === undefined) { k = ca.length; cmap.set(key, k); cx.push(0); cy.push(0); cz.push(0); cnx.push(0); cny.push(0); cnz.push(0); ca.push(0); }
-      cx[k] += x * A; cy[k] += y * A; cz[k] += z * A; cnx[k] += nx * A; cny[k] += ny * A; cnz[k] += nz * A; ca[k] += A;
+      if (k === undefined) { k = D.length; cmap.set(key, k); D.push(0, 0, 0, 0, 0, 0, 0); }
+      D[k] += x * A; D[k + 1] += y * A; D[k + 2] += z * A; D[k + 3] += nx * A; D[k + 4] += ny * A; D[k + 5] += nz * A; D[k + 6] += A;
     }
+    yield;
+    if (g === skin && clothOnly) _skinCl.set(skin, { key: key0, map: new Map(cmap), d: D.slice() });
   }
-  const nC = ca.length;
+  const nC = D.length / 7;
   const EX = new Float32Array(nC), EY = new Float32Array(nC), EZ = new Float32Array(nC), ENX = new Float32Array(nC), ENY = new Float32Array(nC), ENZ = new Float32Array(nC), EA = new Float32Array(nC);
   for (let k = 0; k < nC; k++) {
-    const A = ca[k]; EX[k] = cx[k] / A; EY[k] = cy[k] / A; EZ[k] = cz[k] / A;
-    const l = Math.hypot(cnx[k], cny[k], cnz[k]) || 1; ENX[k] = cnx[k] / l; ENY[k] = cny[k] / l; ENZ[k] = cnz[k] / l; EA[k] = A;
+    const q = k * 7, A = D[q + 6]; EX[k] = D[q] / A; EY[k] = D[q + 1] / A; EZ[k] = D[q + 2] / A;
+    const l = Math.hypot(D[q + 3], D[q + 4], D[q + 5]) || 1; ENX[k] = D[q + 3] / l; ENY[k] = D[q + 4] / l; ENZ[k] = D[q + 5] / l; EA[k] = A;
   }
-  cx = cy = cz = cnx = cny = cnz = ca = null;
   // ---- dense CSR grid over the kid's bounds (cell = RAD / 2, 5³ neighbourhood)
   let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
   for (let k = 0; k < nC; k++) { x0 = Math.min(x0, EX[k]); y0 = Math.min(y0, EY[k]); z0 = Math.min(z0, EZ[k]); x1 = Math.max(x1, EX[k]); y1 = Math.max(y1, EY[k]); z1 = Math.max(z1, EZ[k]); }
@@ -1533,25 +1553,32 @@ export function bakeBodyAO(skin, cloth, level = 3) {
   for (let k = 0; k < nC; k++) { cellK[k] = cellOf(EX[k], EY[k], EZ[k]); start[cellK[k] + 1]++; }
   for (let c = 0; c < NX * NY * NZ; c++) start[c + 1] += start[c];
   { const fill = start.slice(0, -1); for (let k = 0; k < nC; k++) order[fill[cellK[k]]++] = k; }
+  // laid out in grid order, so each look-up walks memory in a straight line
+  const E = new Float32Array(nC * 7);
+  for (let q = 0; q < nC; q++) { const k = order[q], e = q * 7; E[e] = EX[k]; E[e + 1] = EY[k]; E[e + 2] = EZ[k]; E[e + 3] = ENX[k]; E[e + 4] = ENY[k]; E[e + 5] = ENZ[k]; E[e + 6] = EA[k]; }
   const occAt = (x, y, z, nx, ny, nz) => {
     const gi = Math.floor((x - x0) / GC), gj = Math.floor((y - y0) / GC), gkk = Math.floor((z - z0) / GC);
     let occ = 0;
+    // only the cells the 4 cm ball touches (a hair of slack, so rounding never drops one that counts)
     for (let di = -2; di <= 2; di++) {
       const ii = gi + di; if (ii < 0 || ii >= NX) continue;
+      const ax = x0 + ii * GC - x, qx = ax > 0 ? ax : ax + GC < 0 ? ax + GC : 0, rx = RS - qx * qx; if (rx < 0) continue;
       for (let dj = -2; dj <= 2; dj++) {
         const jj = gj + dj; if (jj < 0 || jj >= NY) continue;
-        const base = (ii * NY + jj) * NZ;
-        const k0 = Math.max(0, gkk - 2), k1 = Math.min(NZ - 1, gkk + 2);
-        for (let q = start[base + k0], qe = start[base + k1 + 1]; q < qe; q++) {
-          const k = order[q];
-          const vx = EX[k] - x, vy = EY[k] - y, vz = EZ[k] - z;
+        const ay = y0 + jj * GC - y, qy = ay > 0 ? ay : ay + GC < 0 ? ay + GC : 0, ry = rx - qy * qy; if (ry < 0) continue;
+        const base = (ii * NY + jj) * NZ, zr = Math.sqrt(ry);
+        const k0 = Math.max(0, gkk - 2, Math.floor((z - zr - z0) / GC)), k1 = Math.min(NZ - 1, gkk + 2, Math.floor((z + zr - z0) / GC));
+        for (let e = start[base + k0] * 7, qe = start[base + k1 + 1] * 7; e < qe; e += 7) {
+          const vx = E[e] - x, vy = E[e + 1] - y, vz = E[e + 2] - z;
           const d2 = vx * vx + vy * vy + vz * vz;
           if (d2 > R2 || d2 < 1e-8) continue;
           const dot = nx * vx + ny * vy + nz * vz;
-          if (dot <= 0.02 * Math.sqrt(d2)) continue;
-          const d = Math.sqrt(d2), cr = dot / d;
-          const ce = Math.abs(ENX[k] * vx + ENY[k] * vy + ENZ[k] * vz) / d;
-          const A = EA[k];
+          if (dot <= 0) continue;
+          const d = Math.sqrt(d2);
+          if (dot <= 0.02 * d) continue;
+          const cr = dot / d;
+          const ce = Math.abs(E[e + 3] * vx + E[e + 4] * vy + E[e + 5] * vz) / d;
+          const A = E[e + 6];
           const f = 1 - d2 / R2;
           occ += cr * (0.25 + 0.75 * ce) * (A / (Math.PI * d2 + A)) * f * f;
         }
@@ -1563,13 +1590,17 @@ export function bakeBodyAO(skin, cloth, level = 3) {
   {
     const P = cloth.attributes.position, N = cloth.attributes.normal;
     const ao = new Float32Array(P.count);
+    yield;
     for (let i = 0; i < P.count; i++) {
+      if (i % 1200 === 1199) yield;
       const o = occAt(P.getX(i) + N.getX(i) * 0.0006, P.getY(i) + N.getY(i) * 0.0006, P.getZ(i) + N.getZ(i) * 0.0006, N.getX(i), N.getY(i), N.getZ(i));
       ao[i] = 0.7 * (1 - Math.exp(-1.9 * o));
     }
+    yield;
     smoothOnMesh(cloth, ao, 3);
     cloth.setAttribute('aOcc', new THREE.BufferAttribute(ao, 1));
   }
+  if (clothOnly) return;
   {
     const P = skin.attributes.position, N = skin.attributes.normal, C = skin.attributes.color, H = skin.attributes.aHead;
     const occ = new Float32Array(P.count), use = new Uint8Array(P.count);

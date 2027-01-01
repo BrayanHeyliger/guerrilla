@@ -4,12 +4,12 @@
 //   · you (arrow = facing), your three teammates (weapon badge, name, [1]–[3]; greyed with a countdown while splatted),
 //     your base ([4]) and your team's Hop Beacons ([5]–[9], [0], oldest first) — enemies are not shown
 //   · a virtual map cursor (pointer stays locked: mouse deltas / right stick) that snaps to pins and tilts the diorama a
-//     touch toward itself; click / A on a pin, or the number keys, to Super Jump — an ink arc previews the jump, and
+//     touch toward itself; click / A on a pin, or the number keys, to Wave Jump — an ink arc previews the jump, and
 //     once you (or a teammate) jump it stays up as the travel line: drawn out while charging, travelled in flight with
 //     the jumper's pin riding it, a landing ring on the floor (_liveJumps)
 //   · a miniature finish: tilt-shift blur bands, a soft vignette, the stage name
 //   · death markers (squid-skulls in the victim's ink where anyone was just splatted — main.js G.deathMarks)
-//   · splatted: the map still opens to PLAN the Super Jump you'll take on respawn — picks queue it (player.js
+//   · splatted: the map still opens to PLAN the Wave Jump you'll take on respawn — picks queue it (player.js
 //     queueJump), the queued pin is marked, the arc runs from your base, and a panel shows the respawn countdown + plan
 // Per frame it only projects a handful of points and writes transforms / CSS vars when they change.
 import { h, clamp } from './ui-util.js';
@@ -72,7 +72,7 @@ export class DioramaOverlay {
     this.foot = h('div', { class: 'iw-dio__foot' });
     // death markers (a fixed pool ↔ main.js's pooled records)
     this.dms = Array.from({ length: 12 }, () => ({ el: h('i', { class: 'iw-dio-dm', html: DEATH_MARK_SVG }), on: false, id: 0 }));
-    // splatted: respawn countdown + the planned Super Jump
+    // splatted: respawn countdown + the planned Wave Jump
     this.planN = h('b', { class: 'iw-dio-plan__n' }, '5');
     this.planT = h('b', { class: 'iw-dio-plan__t' });
     this.planS = h('small', { class: 'iw-dio-plan__s' });
@@ -132,7 +132,7 @@ export class DioramaOverlay {
     const col = G.teamHex?.[me.team] || '#ff8a14';
     if (col !== this._last.col) { this._last.col = col; this.el.style.setProperty('--c', col); }
     const canJump = !!(me.alive && me.canSuperJump && me.canSuperJump());
-    // splatted in a live round: picks plan the respawn's Super Jump instead (player.js queueJump)
+    // splatted in a live round: picks plan the respawn's Wave Jump instead (player.js queueJump)
     const ctl = G.match?.controller;
     const planning = !!(ctl && ctl.queueJump && !me.alive && G.match.state === 'playing');
     const q = planning ? ctl.jumpQueue : null;
@@ -151,7 +151,7 @@ export class DioramaOverlay {
       } else if (i < 3) {
         const o = allies[i];
         if (o) {
-          // (planning: a teammate mid Super Jump can be picked — you'd land where they come down)
+          // (planning: a teammate mid Wave Jump can be picked — you'd land where they come down)
           tgt = o.pos; ok = !!(o.alive && (planning || !o.superJumpState)); label = o.name; weapon = o.weaponId || o.weapon?.kind || 'shooter';
           dead = !o.alive; if (dead) st = String(Math.max(1, Math.ceil(o.respawnTimer || 0)));
           else if (o.superJumpState) st = '↑';
@@ -164,7 +164,7 @@ export class DioramaOverlay {
       _v.set(tgt.x, tgt.y + 0.1, tgt.z).project(cam);
       const behind = _v.z > 1;
       let x = (_v.x * 0.5 + 0.5) * W, y = (0.5 - _v.y * 0.5) * H;
-      // a Super Jump in the air: the pin rides its travel line
+      // a Wave Jump in the air: the pin rides its travel line
       const ride = i === 4 ? this.jpos.get(me) : i < 3 && allies[i] ? this.jpos.get(allies[i]) : null;
       if (ride) { x = ride.x; y = ride.y; }
       p.x = x; p.y = y;
@@ -367,16 +367,16 @@ export class DioramaOverlay {
   _head() {
     const m = G.game?.mapDef;
     this.title.textContent = (m?.name || 'Stage').toUpperCase();
-    this.when.textContent = G.game?.time === 'dusk' ? 'DUSK' : 'DAY';
+    this.when.textContent = { dusk: 'DUSK', night: 'NIGHT' }[G.game?.time] || 'DAY';
     const pad = G.input?.lastDevice === 'pad';
     const plan = !!this._planning;
     if (document.documentElement.classList.contains('is-touchui') || document.body.classList.contains('is-touchui')) {
-      this.foot.textContent = 'Tap a teammate to Super Jump · tap the map button to close';
+      this.foot.textContent = 'Tap a teammate to Wave Jump · tap the map button to close';
       return;
     }
     this.foot.innerHTML = pad
-      ? richText(plan ? 'Right stick to point · A or D-pad to plan your Super Jump · release VIEW to close' : 'Right stick to point · A or D-pad to Super Jump · release VIEW to close')
-      : `${keycap('1')}${keycap('2')}${keycap('3')} <span>${plan ? 'Plan a jump to a teammate' : 'Super Jump to a teammate'}</span> ${keycap('4')} <span>${plan ? 'Base (no jump)' : 'Base'}</span>` +
+      ? richText(plan ? 'Right stick to point · A or D-pad to plan your Wave Jump · release VIEW to close' : 'Right stick to point · A or D-pad to Wave Jump · release VIEW to close')
+      : `${keycap('1')}${keycap('2')}${keycap('3')} <span>${plan ? 'Plan a jump to a teammate' : 'Wave Jump to a teammate'}</span> ${keycap('4')} <span>${plan ? 'Base (no jump)' : 'Base'}</span>` +
         (G.match?.local && beaconsOf(G.match.local.team).length ? ` ${keycap('5')}–${keycap('0')} <span>Beacons</span>` : '') +
         ` <em>·</em> <span>Point + click a pin</span> <em>·</em> <span>release</span> ${keycap('TAB')}`;
   }
@@ -409,7 +409,7 @@ export class DioramaOverlay {
     const first = this._last.plan == null;
     this._last.plan = key;
     this.plan.classList.toggle('is-queued', !!q);
-    this.planT.textContent = q ? `SUPER JUMP \u2192 ${q.name.toUpperCase()}` : 'PLAN YOUR SUPER JUMP';
+    this.planT.textContent = q ? `WAVE JUMP \u2192 ${q.name.toUpperCase()}` : 'PLAN YOUR WAVE JUMP';
     this.planS.textContent = q ? 'Launches on respawn \u00b7 pick again to change' : 'Pick a teammate or beacon to jump to on respawn';
     if (!first) this.plan.animate([{ scale: '1.08' }, { scale: '1' }], { duration: 320, easing: 'cubic-bezier(.34,1.8,.64,1)' });
   }

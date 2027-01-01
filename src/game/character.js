@@ -24,7 +24,7 @@ import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
-  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo, STANCE,
+  getKidShared, getHairStyle, getHairMeta, getRestPositions, getBoneInverses, getClothGeo, clothSteps, STANCE,
   jetSplashGeo,
 } from './character-geo.js';
 import {
@@ -33,18 +33,23 @@ import {
 } from './character-mats.js';
 import * as MATS from './character-mats.js';
 import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLampMaterial, makeCoilMaterial, animateWeapon } from './character-weapons.js';
-import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, pickTier, ditherMaterial, farGeometry } from './character-lod.js';
+import './heavy-guns.js';
+import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, heroInMatch, pickTier, ditherMaterial, farGeometry } from './character-lod.js';
 
 // ------------------------------------------------------------------------------------------------
 // Style tables
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } from './newkid.js';
+import { newKidGeometry, newKidMaterials, warmFace, stripOldHead, hoodFit, headScale } from './newkid.js';
 import { CAST } from './cast.js';
+import { SURFER_LOOKS } from './surfer-looks.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
 import { BODY_TYPES, bodyTypeOf, bodyGeometry } from './body-types.js';
-import { SHOP_HELMETS } from './shop.js';
+import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS } from './shop.js';
+import { buildMask } from './masks.js';
+import { headgearDetail } from './headgear.js';
+import { withWet } from './wet.js';
 const BEACH_HOODS = new Set(Object.values(SNACK_HOOD_OF));   // built as their own soft hoods
 const HELMET_PALS = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8], [0xa04cff, 0xffc83c]];
 const HEAD_SHRINK = 0.82;
@@ -136,10 +141,18 @@ const _gO = new THREE.Vector3(), _gHit = { hit: false, dist: 0, point: new THREE
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), XAX = new THREE.Vector3(1, 0, 0), YAX = new THREE.Vector3(0, 1, 0);
 const _sEnd = new THREE.Quaternion(), _sQp = new THREE.Quaternion(), _sQa = new THREE.Quaternion(), _sQb = new THREE.Quaternion(), _sP = new THREE.Vector3(), _sT = new THREE.Vector3(), _sPole = new THREE.Vector3();
 const IDENT = new THREE.Matrix4();
+// three forgets a hand-written shader with the last material that used it, and the next kid would compile it again: one
+// small material of each kind stays behind (colours and numbers only)
+const _held = new Set();
+function letGo(m) {
+  if (m.isShaderMaterial && G.renderer?.properties?.get(m).programs?.size) { const code = m.vertexShader + m.fragmentShader; if (!_held.has(code)) { _held.add(code); return; } }
+  m.dispose();
+}
+const NO_GEO = new THREE.BufferGeometry();   // what a released kid's meshes point at
 const _cW = new THREE.Color(1, 1, 1);
 const _vVH = new THREE.Vector2(), _lodC = new THREE.Vector3(), _lodK = new THREE.Vector3();
 // far-tier triangle targets per part (decimated from the game tier when the builders give no far mesh)
-const FAR_TRIS = { skin: 2600, cloth: 3800, hair: 2000, eyes: 260 };
+const FAR_TRIS = { skin: 2600, cloth: 4500, hair: 2000, eyes: 260 };
 let _warmRT = null;
 // G.env.getSkyColors() builds a new object per call: one shared snapshot, refreshed ~4×/s (its colours are live
 // references anyway; only the sun intensity / night numbers are copied) — no per-kid per-frame allocation
@@ -152,7 +165,7 @@ function skyColors() {
 }
 /** character rim light strength (0 = off) — exported for labs / A-B renders. Above 1 since the lighting pass cut the
  *  world's sky IBL (deeper, bluer shade): kids standing in shade or back-lit by a low sun keep their read. */
-export const CHAR_RIM = { k: 1.25, fill: 1.4 };
+export const CHAR_RIM = { k: 1.55, fill: 1.4 };
 const EMPTY_STATE = { localMove: { x: 0, z: 0 } };
 // Small moving weapon parts sit out override passes (GTAO normals): their AO is invisible and it saves the draws.
 function partGate(renderer, scene, camera, geometry) { geometry.drawRange.count = scene.overrideMaterial ? 0 : Infinity; }
@@ -162,8 +175,8 @@ function shadowUngate(renderer, object, camera, shadowCamera, geometry) { geomet
  *  a bright contour, a front-lit one a soft sky edge) — separates the kids from busy backgrounds. Wraps a body
  *  material's onBeforeCompile (runs after the material's own injections); strength per material (hair > skin > cloth).
  *  uIwRim = (rgb, power), uIwRimL = key-light direction in view space. Both live in the per-kid uniform bundle. */
-function withRim(m, u, k) {
-  const prev = m.onBeforeCompile, key = (m.customProgramCacheKey ? m.customProgramCacheKey() : '') + '|iwRim';
+function withRim(m, u, k, form = false) {   // form: the rim follows the shape of the head, not its fine relief
+  const prev = m.onBeforeCompile, key = (m.customProgramCacheKey ? m.customProgramCacheKey() : '') + '|iwRim' + (form ? 'F' : '');
   m.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     sh.uniforms.uIwRim = u.uIwRim; sh.uniforms.uIwRimL = u.uIwRimL; sh.uniforms.uIwFill = u.uIwFill;
@@ -171,8 +184,9 @@ function withRim(m, u, k) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uIwRim; uniform vec3 uIwRimL; uniform vec3 uIwFill;')
       .replace('#include <opaque_fragment>', `{
         vec3 iwV = normalize(vViewPosition);
-        float iwF = pow(1.0 - clamp(dot(normal, iwV), 0.0, 1.0), uIwRim.w);
-        float iwS = clamp(dot(normal, uIwRimL) * 0.5 + 0.5, 0.0, 1.0);
+        vec3 iwRn = ${form ? 'normalize(vNormal)' : 'normal'};
+        float iwF = pow(1.0 - clamp(dot(iwRn, iwV), 0.0, 1.0), uIwRim.w);
+        float iwS = clamp(dot(iwRn, uIwRimL) * 0.5 + 0.5, 0.0, 1.0);
         outgoingLight += uIwRim.rgb * (${k.toFixed(3)} * iwF * (0.3 + 0.7 * iwS * iwS));
         // soft camera-side fill (a big bounce card above the lens): lifts faces out of low / back-lit sun
         float iwFl = clamp(dot(normal, normalize(vec3(0.25, 0.45, 1.0))) * 0.6 + 0.4, 0.0, 1.0);
@@ -348,6 +362,16 @@ HOLD.bucket = {
   lobby: { p: [-0.12, 0.72, 0.24], r: [0.3, 0.2, 0.1] }, lobbyTwo: 1,
 };
 // heavy rotary cannon braced at the hip with both hands, wide planted stance
+// ---- the heavy water machine guns (heavy-guns.js): both hands always, hip low, knees bent, leaning back against the weight
+const HEAVY = (carry, aim, more) => ({ ...HOLD.splatling, fire: 'recoil', twoCarry: 1, twoAim: 1, lobbyTwo: 1,
+  carry, aim, lobby: carry, hip: -0.38, chest: -0.05, crouch: 0.07, stance: [0.15, 0.08, 0.3, -0.135, -0.09, -0.48],
+  poleR: [-0.95, -0.45, -0.25], poleL: [0.9, -0.5, -0.1], ...more });
+HOLD.morsa = HEAVY({ p: [-0.15, 0.74, 0.14], r: [0.12, 0.38, -0.1] }, { p: [-0.11, -0.17, 0.13], r: [0, 0.08, 0] },
+  { rc: { kick: 0.05, back: 0.022, hz: 8, z: 0.8, jit: 0.022, torso: 0.22, head: 0.08, crouch: 0.005, brace: 1 } });
+HOLD.cachalote = HEAVY({ p: [-0.2, 0.68, 0.12], r: [0.06, 0.36, -0.08] }, { p: [-0.15, -0.2, 0.13], r: [0, 0.1, 0] },
+  { poleL: [0.9, 0.1, -0.2], crouch: 0.085, rc: { kick: 0.3, back: 0.06, hz: 3.8, z: 0.7, jit: 0.03, torso: 0.42, head: 0.18, crouch: 0.02, brace: 1 } });
+HOLD.martillo = HEAVY({ p: [-0.14, 0.76, 0.14], r: [-0.26, 0.7, 0.42] }, { p: [-0.1, -0.12, 0.13], r: [0, 0.08, 0] },
+  { hip: -0.45, chest: 0.14, crouch: 0.045, rc: { kick: 0.13, back: 0.035, hz: 5, z: 0.7, jit: 0.012, torso: 0.3, head: 0.2, crouch: 0.012, brace: 0.5 } });
 HOLD.spinner = {
   carry: { p: [-0.1, 0.74, 0.2], r: [0.3, 0.2, 0.15] }, twoCarry: 1,
   aim: { p: [-0.06, -0.42, 0.18], r: [0, 0.06, 0] }, twoAim: 1,
@@ -383,6 +407,15 @@ HOLD.blade = {
   lobby: { p: [-0.2, 0.98, 0.02], r: [-2.35, 0.25, 0.3] }, lobbyTwo: 0,
 };
 const LEG_W = 0.66, TOE_W = 0.3;
+// Walk and run feel. A run keeps the feet close to the ground with almost no flight, so the body glides instead of
+// hopping: duty/half are the run's stance share and half stride, the rest are how much the body rises, squashes and kicks.
+const GAIT = { dutyRun: 0.38, halfRun: 0.29, cadMax: 4.0, lift: 0.16, bobWalk: 0.006, bobRun: 0, pelvisRun: -0.031, squash: 0.004, nod: 0.25, kick: 0.08, lean: 0.8, armRun: 1.05, elbowRun: 0.8,
+  // whole-body posture: walking is tall and loose, running drives forward, running while shooting crouches behind the gun
+  tall: 0.2, aimLean: 0.42, aimCrouch: 0.075, shoulders: 0.2, lowGun: 0.15, gunDown: 0.8,
+  halfWalk: 0.25, armWalk: 0.75, elbowWalk: 0.38, yawWalk: 0.19, rollWalk: 0.085, swayWalk: 0.034, liftWalk: 0.065,
+  // the upper body answers the legs: shoulders turn against the hips and tip over the standing leg, the chest drives
+  // into each step and the gun hand swings with them. Turns and tilts only — no up-and-down bounce.
+  yawRun: 0.34, rollRun: 0.11, swayRun: 0.033, twist: 1.1, tilt: 1, drive: 0.055, gunSwing: 0.1 };
 const STANCE_IDLE =[HIPW - 0.004, 0.012, 0.08, -HIPW + 0.006, -0.008, -0.09];   // relaxed stance: feet under the hips, toes barely out
 const STANCE_LOCK = [0.165, 0.035, 0.42, -0.165, -0.035, -0.42];   // dualies' post-roll turret: wide and planted
 // idle re-plants of one foot (kid space, left-foot convention: +x out, +z forward, +yaw toes out): out · back ·
@@ -470,7 +503,7 @@ export function weaponKeyColor(d) {
     for (let t = 0; t < n; t += 3) {
       const i = idx ? idx.getX(t) : t, j = idx ? idx.getX(t + 1) : t + 1, k2 = idx ? idx.getX(t + 2) : t + 2;
       const m = Math.round(mat.getX(i));
-      if (m !== 0 && m !== 1 && m !== 6) continue;
+      if (m > 1 && m < 6) continue;
       const area = B.fromBufferAttribute(pos, j).sub(A.fromBufferAttribute(pos, i)).cross(C.fromBufferAttribute(pos, k2).sub(A)).length();
       const r = col.getX(i), g = col.getY(i), b = col.getZ(i), hi = Math.max(r, g, b), sat = hi - Math.min(r, g, b);
       if (sat <= 0.45 * hi || hi < 0.06) { if (hi >= 0.2) grey += area; continue; }
@@ -490,6 +523,8 @@ const ANIM_OF = { tiburon: 'shooter', rana: 'shooter', coco: 'shooter', estrella
 const NO_TWIRL = { roller: true, charger: true, spinner: true, bucket: true, sp_zooka: true, sp_stamp: true };
 // ---- Canopy Brolly (kits/brolly.js): held and aimed like a shooter
 ANIM_OF.brolly = 'shooter';
+for (const k of ['morsa', 'cachalote', 'martillo']) ANIM_OF[k] = 'splatling';
+NO_TWIRL.splatling = true;
 // ---- Sponge Mitts (kits/mitts.js): a sponge boxing glove in each fist (dual wield), a boxer's guard in front of the
 // face; punches / leap-charge crouch / leap / wall cling are layered on by _poseMitts
 HOLD.mitts = {
@@ -570,6 +605,59 @@ function makeJetMat(own) {
   own.push(m); return m;
 }
 
+// Neon jacket extras (suit 27): geometry and materials built once and shared by every character that wears it
+const NEON = 27;
+let neonCache = null;
+function neonKit() {
+  if (neonCache) return neonCache;
+  const mat = (c, e) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, emissive: c, emissiveIntensity: e });
+  const half = [[0.05, -0.085, 0.082], [0.075, -0.035, 0.062], [0.078, -0.004, 0.015], [0.055, 0.012, -0.05]];
+  const pts = [...half, [0, 0, -0.08], ...half.slice().reverse().map(([x, y, z]) => [-x, y, z])].map((v) => new THREE.Vector3(...v));
+  const end = new THREE.SphereGeometry(0.017, 12, 8);
+  neonCache = {
+    coral: mat('#ff5d68', 0.18), teal: mat('#38e8d8', 0.6),
+    hood: [
+      [new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.017, 10)],
+      [end, pts[0].toArray()], [end, pts[pts.length - 1].toArray()],
+      [new THREE.SphereGeometry(0.062, 24, 16), [0, -0.035, -0.085], [1.35, 0.95, 0.6]],
+    ],
+    band: new THREE.CylinderGeometry(0.031, 0.029, 0.05, 20), stud: new THREE.BoxGeometry(0.03, 0.026, 0.016),
+  };
+  return neonCache;
+}
+
+/** Everything a look decides before anything is built: the full style, helmet or hood, hat, body type. */
+function readStyle(o, st, seed) {
+  o.style = resolveStyle(st, seed);
+  // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
+  o.helmetKind = (o.style.helmet == null || o.style.helmet < 0) ? null : HELMET_KINDS[o.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
+  // beach snacks (toon 28-35): an WaterRumble-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
+  o.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
+  // a helmet from the shop (style.helm) goes on instead of the hood
+  o.shopHelmet = SHOP_HELMETS[(o.style.helm | 0) - 1] || null;
+  const cast = INK_ON ? CAST[o.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
+  // the clothes you pick win over their own
+  if (cast?.suit && !(o.style.suit | 0) && !(o.style.top | 0) && !(o.style.pants | 0) && !(o.style.shoe | 0) && o.style.outfit === cast.look.outfit) o.style = { ...o.style, suit: cast.suit };
+  // ...and everyone else starts in their own top, so the squad is not one colour
+  const mine = INK_ON && !cast ? SURFER_LOOKS[o.style.char] : null;
+  if (mine?.top && !(o.style.suit | 0) && !(o.style.top | 0)) o.style = { ...o.style, top: mine.top };
+  // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
+  // (a chosen hat or mask wins over the costume's own hat, which would hide it)
+  const hat = !o.shopHelmet && !(o.style.gorro | 0) && !(o.style.mask | 0) && INK_ON ? STYLE.SUITS?.[o.style.suit | 0]?.hood : null;
+  o.costumeHat = !!hat;
+  if (hat) o.shopHelmet = { id: hat };
+  if (o.shopHelmet) { o.helmetKind = o.shopHelmet.id; o.hoodKind = o.shopHelmet.id; }   // shop helmets are hoods: the face shows
+  // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
+  o.crabSuit = o.shopHelmet?.id === 'h_cangrejo_pro';
+  // an open beach hat (GORROS): only on a bare head; it covers the hair
+  o.beachHat = o.shopHelmet || o.helmetKind ? null : SHOP_HATS[(o.style.gorro | 0) - 1] || null;
+  if (o.crabSuit) { o.hoodKind = o.shopHelmet.id; o.style = { ...o.style, suit: 0, top: 5, shoe: 3 }; }
+  // whose loose strands show: nobody's under a helmet or a hat, nor on a surfer with a haircut of their own
+  o.strands = o.helmetKind || o.beachHat || (INK_ON && SURFER_LOOKS[o.style.char]) ? null : o.style;
+  o.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
+  o.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(o.style)) : null;   // the surfer's body type (looks only)
+}
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -580,26 +668,8 @@ export class Character {
     const st = opts.style || {};
     const seed = hashStr(this.name);
     this.seed = seed;
-    this.style = resolveStyle(st, seed);
+    readStyle(this, st, seed);
     this.rng = mulberry(seed);
-    // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
-    this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
-    // beach snacks (toon 28-35): an WaterRumble-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    this.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
-    // a helmet from the shop (style.helm) goes on instead of the hood
-    this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
-    const cast = INK_ON ? CAST[this.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
-    if (cast?.suit && !(this.style.suit | 0)) this.style = { ...this.style, suit: cast.suit };
-    // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
-    const hat = !this.shopHelmet && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
-    this.costumeHat = !!hat;
-    if (hat) this.shopHelmet = { id: hat };
-    if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
-    // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
-    this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
-    if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
-    this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
-    this.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(this.style)) : null;   // the surfer's body type (looks only)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -634,6 +704,8 @@ export class Character {
     };
     u.uIwRim = { value: new THREE.Vector4(0, 0, 0, 3) }; u.uIwRimL = { value: new THREE.Vector3(0, 0, 1) }; u.uIwFill = { value: new THREE.Color(0, 0, 0) };
     withRim(this.mats.skin, u, 1.0); withRim(this.mats.cloth, u, 0.7); withRim(this.mats.hair, u, 1.2);
+    u.uWet.value.z = (seed % 89) * 0.31;
+    withWet(this.mats.skin, u, { dark: 0.05, film: 0.8, bead: 0.8 }); withWet(this.mats.cloth, u, { dark: 0.52, film: 0.95, bead: 0.6, runs: true }); withWet(this.mats.hair, u, { dark: 0.4, film: 0.9, bead: 0.2 });
 
     // LOD (see _updateLod): active tier, cross-fade state, the last camera this kid was drawn with (menus / labs)
     this.lod = { tier: -1, to: -1, f: 0, px: 0, force: -1, fadeOut: { value: new THREE.Vector2(0, 1) }, fadeIn: { value: new THREE.Vector2(0, -1) } };
@@ -647,6 +719,8 @@ export class Character {
       this._camOK = true; this._rendered = true; this._camFrame = renderer.info.render.frame;
     };
 
+    // the first detail level: menus name the one they will show, so the other is never built for nothing
+    this._tier0 = opts.tier === undefined ? T_GAME : typeof opts.tier === 'string' ? Math.max(0, TIERS.indexOf(opts.tier)) : opts.tier;
     this._buildRig();
     this.toon = this.toonOn ? buildToon(this, this.style.toon, this.style) : null;
     this._gunSkin = null;   // water-gun skin, picked per weapon (_getWeapon)
@@ -743,10 +817,28 @@ export class Character {
   }
 
   // ---------------------------------------------------------------------------------------------
+  /** Builds ahead, in short steps, the shapes a kid with this look will ask for (they wait in the shared stores), so that
+   *  making the kid afterwards is quick. `yield 'wait'` = nothing to do until a picture has been read. */
+  static* prepare(style, tier = 'hero', name = 'preview') {
+    const o = {}; readStyle(o, style || {}, hashStr(name));
+    const S = o.style, K = getKidShared(tier), made = [];
+    made.push(yield* clothSteps(S, tier)); yield;
+    getHairMeta(o.strands); yield;
+    if (o.strands) { const h = getHairStyle(S, tier); yield; if (INK_ON && S.hair !== STYLE.AFRO) { narrowHair(h.geo); yield; } }
+    if (INK_ON) {
+      const NK = newKidGeometry(o.helmetKind ? null : S.char, tier); yield;
+      made.push(stripOldHead(K.skin)); yield;
+      if (o.helmetKind) made.push(hoodFit(NK.head), hoodFit(NK.neck, true)); else { made.push(NK.head, NK.neck, NK.ears); yield; void (o.beachHat ? NK.hatHair : NK.hair); }
+      yield;
+      if (o.body) { const rest = getRestPositions(o.strands); for (const g of made) { bodyGeometry(g, o.body, rest); yield; } }
+      const ready = warmFace(STYLE.SKIN_TONES[S.skin] || STYLE.SKIN_TONES[0], S.char, tier); yield;
+      if (tier === 'hero') for (let n = 0; n < 15 && !ready(); n++) yield 'wait';   // (the half-size pictures of the cards are quick)
+    }
+  }
+
   _buildRig() {
-    const hair = getHairStyle(this.style);   // keyed on the style object (hair + hat + brows)
-    this.hairMeta = hair.meta;
-    const rest = getRestPositions(this.style);
+    this.hairMeta = getHairMeta(this.strands);   // keyed on the style object (hair + hat + brows)
+    const rest = getRestPositions(this.strands);
     const bones = []; const byName = {};
     const yxz = new Set(['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'clavR']);
     for (const n of BONE_NAMES) {
@@ -759,11 +851,11 @@ export class Character {
     }
     this.bones = byName; this.boneList = bones;
     this.rest = rest;
-    this.skeleton = new THREE.Skeleton(bones, getBoneInverses(this.style));
+    this.skeleton = new THREE.Skeleton(bones, getBoneInverses(this.strands));
     // body meshes live in LOD tiers (character-lod.js): hero / game / far sets, each built on first use and all bound to
     // this one skeleton; _updateLod shows one (or two, dither cross-fading). Starts on the game tier.
     this.lodSets = [null, null, null];
-    this._setTier(T_GAME);
+    this._setTier(this._tier0);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
       const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet && !BEACH_HOODS.has(this.shopHelmet.id)); hm.position.sub(rest.head);
@@ -771,6 +863,9 @@ export class Character {
       if (this.costumeHat) closeNeck(hm);
       this.bones.head.scale.setScalar(this.hoodKind ? 1.1 : HEAD_SHRINK);   // a hood kid's face fills the opening
     }
+    if (this.beachHat) { const hm = buildHelmet(this.beachHat.id); hm.scale.setScalar(0.54); hm.position.set(0, 1.128, 0.022).sub(rest.head); this.bones.head.add(hm); this.hatMesh = hm; }   // fitted to the new, smaller head
+    const mask = !this.helmetKind && SHOP_MASKS[(this.style.mask | 0) - 1];
+    if (mask) { const m = buildMask(mask.id); m.position.sub(rest.head); this.bones.head.add(m); this.maskMesh = m; }
     if (this.crabSuit) addCrabGear(this.bones);
     // body type: wider shoulders / hips and a bigger or smaller head (the girth is in the meshes, the height in the pose)
     if (this.body) {
@@ -899,7 +994,7 @@ export class Character {
 
   _buildBoard() {
     // (Water Rumble: no surfboard under the feet any more; the twin-tank propulsors carry the kid instead)
-    this.skate = false; this.skateW = 0; this.boardRoll = 0;
+    this.skate = false; this.skateW = 0; this.boardRoll = 0; this.leapW = 0;
   }
 
   _buildSquid() {
@@ -912,6 +1007,8 @@ export class Character {
     pivot.add(body, ghost, dark, eyes);
     this.squid = { pivot, body, ghost, dark, eyes };
     this.shark = makeSharkFin(this.color); this.squidRoot.add(this.shark.group);
+    // the same fin on the back while the shark is in the air (see _poseShark)
+    this.backFin = new THREE.Mesh(this.shark.fin.geometry, this.shark.mat); this.backFin.rotation.x = -Math.PI / 2; this.backFin.visible = false; this.kid.add(this.backFin);
     this.squidRoot.visible = false;
   }
 
@@ -932,7 +1029,7 @@ export class Character {
       offL.position.copy(d.inHand.pos).sub(FIST_OFFSET); offL.position.x = -offL.position.x;
       offL.quaternion.set(d.inHand.quat.x, -d.inHand.quat.y, -d.inHand.quat.z, d.inHand.quat.w);
       const mir = new THREE.Group(); mir.scale.set(-1, 1, 1);
-      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyL.castShadow = true;
+      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin, d.paint)); bodyL.castShadow = true;
       const inkL = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkL.castShadow = true;
       mir.add(bodyL, inkL); offL.add(mir); pivotL.add(offL);
       w.pivotL = pivotL; w.inkL = inkL;
@@ -950,16 +1047,16 @@ export class Character {
     pivot.add(off);
     // two LODs: near = static shell + animated parts (trigger, bolts, pump, gauge, lamps…); far = the complete weapon
     // merged at rest (2 draws, like before) — toggled by camera distance in _animWeapon
-    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin)); body.castShadow = true;
+    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin, d.paint)); body.castShadow = true;
     const ink = new THREE.Mesh(d.inkStatic || d.ink, getInkMaterial(this.color)); ink.castShadow = true;
-    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyFar.castShadow = true; bodyFar.visible = false;
-    const inkFar = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
+    const bodyFar = new THREE.Mesh(d.bodyFar || d.body, getPlasticMaterial(this._gunSkin, d.paint)); bodyFar.castShadow = true; bodyFar.visible = false;
+    const inkFar = new THREE.Mesh(d.inkFar || d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
     off.add(body, ink, bodyFar, inkFar);
     const parts = {}, partList = [], lamps = [];
     for (const k in d.parts || {}) {
       const pd = d.parts[k];
       const g = new THREE.Group(); g.position.copy(pd.pivot);
-      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin);
+      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin, d.paint);
       const m = new THREE.Mesh(pd.geo, mat); m.onBeforeRender = partGate;
       g.add(m); off.add(g);
       g.userData = { mesh: m, rest: pd.pivot, mat: pd.mat };
@@ -971,7 +1068,7 @@ export class Character {
     if (d.drum) {
       drum = new THREE.Group(); drum.position.copy(d.drumAt);
       const dm = new THREE.Mesh(d.drum, getInkMaterial(this.color)); dm.castShadow = true;
-      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin));
+      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin, d.paint));
       drum.add(dm, dc); off.add(drum); drum.userData.ink = dm;
     }
     let spin = null;
@@ -979,7 +1076,7 @@ export class Character {
       // spinner / zooka: the barrel cluster turns about its own axis (weapon +Z through spinAt); geometry is authored in
       // weapon space. Driven by this character (_applyPose), not animateWeapon.
       spin = new THREE.Group(); spin.position.copy(d.spinAt);
-      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
+      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin, d.paint)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
       spin.add(sm); off.add(spin);
     }
     const muzzle = new THREE.Object3D(); muzzle.position.copy(d.muzzle); off.add(muzzle);
@@ -1022,25 +1119,29 @@ export class Character {
   // ---------------------------------------------------------------------------------------------
   _tierParts(t) {
     const tn = TIERS[t];
-    const K = getKidShared(tn), H = getHairStyle(this.style, tn);
+    const K = getKidShared(tn);
     // under a hood or helmet every kid keeps the plain head shape, so the face fits the opening
     const cast = INK_ON ? CAST[this.style.char] : null;
-    const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char) : null;
+    const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char, tn) : null;
+    const cut = INK_ON ? SURFER_LOOKS[this.style.char] : null;   // a surfer's own haircut replaces the old hair
+    const H = this.strands ? getHairStyle(this.style, tn) : null;
     if (NK && !this.mats.nkFace) {
       this.nkBlink = { value: 0 };
-      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char);
+      const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char, tn);
       Object.assign(this.mats, M); this._ownMats.push(...Object.values(M));
+      withRim(M.nkFace, this.u, M.nkEar ? 1.15 : 1.0, !!M.nkEar); withRim(M.nkSkin, this.u, 1.0); withRim(M.nkHair, this.u, M.nkEar ? 0.16 : 1.1); if (M.nkEar) withRim(M.nkEar, this.u, 0.8);
+      withWet(M.nkFace, this.u, { dark: 0.03, film: 0.7, bead: 1 }); withWet(M.nkSkin, this.u, { dark: 0.03, film: 0.75, bead: 1 }); withWet(M.nkHair, this.u, { dark: 0.35, film: 0.5, bead: 0.3 }); if (M.nkEar) withWet(M.nkEar, this.u, { dark: 0.03, film: 0.7, bead: 0.6 });
     }
     const fit = (g) => (this.helmetKind ? hoodFit(g) : g);
     const parts = [
       { key: 'skin', geo: NK ? stripOldHead(K.skin) : K.skin, mat: 'skin', shadow: true },
       { key: 'cloth', geo: (getClothGeo && getClothGeo(this.style, tn)) || K.cloth, mat: 'cloth', shadow: true },
-      ...(this.helmetKind || (NK && (this.style.hair === STYLE.AFRO || cast?.bald)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
-      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: 'nkSkin', shadow: false }]),
-        ...(this.helmetKind || this.style.hair !== STYLE.AFRO || cast?.bald ? [] : [{ key: 'afro', geo: NK.hair, mat: 'nkHair', shadow: true }])]
+      ...(this.helmetKind || this.beachHat || (NK && (cut || this.style.hair === STYLE.AFRO)) ? [] : [{ key: 'hair', geo: NK ? narrowHair(H.geo) : H.geo, mat: 'hair', shadow: true }]),
+      ...(NK ? [{ key: 'face', geo: fit(NK.head), mat: 'nkFace', shadow: true }, { key: 'neck', geo: this.helmetKind ? hoodFit(NK.neck, true) : NK.neck, mat: 'nkSkin', shadow: true }, ...(this.helmetKind ? [] : [{ key: 'ears', geo: NK.ears, mat: this.mats.nkEar ? 'nkEar' : 'nkSkin', shadow: false }]),
+        ...(this.helmetKind || !(cut || (this.style.hair === STYLE.AFRO && !this.beachHat)) || !(this.beachHat ? NK.hatHair : NK.hair) ? [] : [{ key: 'afro', geo: this.beachHat ? NK.hatHair : NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
-    for (const x of [...(K.extra || []), ...(this.helmetKind ? [] : H.extra || [])]) {
+    for (const x of [...(K.extra || []), ...(H?.extra || [])]) {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }
@@ -1050,7 +1151,7 @@ export class Character {
       for (const p of gp) byKey[p.key] = p.geo;
       for (const p of parts) {
         const tgt = FAR_TRIS[p.key] ?? 500, n = p.geo.index ? p.geo.index.count / 3 : p.geo.attributes.position.count / 3;
-        if (p.geo === byKey[p.key] || n > tgt * 1.5) p.geo = farGeometry(p.geo, tgt);
+        if ((p.geo === byKey[p.key] || n > tgt * 1.5) && !(NK?.hdHair && p.key === 'afro')) p.geo = farGeometry(p.geo, tgt);
         if (p.key !== 'skin' && p.key !== 'cloth' && p.key !== 'face') p.shadow = false;   // far: only the body's bulk casts
       }
     }
@@ -1115,6 +1216,7 @@ export class Character {
 
   /** Rigid props follow the tier too (instant swap — small on screen): squid form, tank glass + fill. */
   _tierProps(t) {
+    headgearDetail(this.helmet, t); headgearDetail(this.hatMesh, t);
     if (!this.squid || !this.tank) return;
     const K = getKidShared(TIERS[t]), sq = K.squid, T = K.tank;
     if (sq && sq.body) {
@@ -1168,6 +1270,7 @@ export class Character {
     else if (!this.inWorld) want = Q.menu;
     else if (px <= 0) want = L.tier;
     else want = pickTier(px, L.tier, Q, this.isLocal ? Q.heroLocal : Q.hero);
+    if (want === T_HERO && this.inWorld && L.force < 0 && !heroInMatch(q)) want = T_GAME;
     if (want === L.tier) return;
     // not drawn yet, hidden, or out of a match: switch at once (nothing to pop); on screen: cross-fade
     if (!this._rendered || !this.visible || !this.inWorld || dt <= 0 || L.force >= 0) { this._setTier(want); return; }
@@ -1208,7 +1311,7 @@ export class Character {
       const q = G.settings?.quality || 'high';
       // build every tier + the dither twins (warm-only meshes on this skeleton; the materials stay with the kid)
       const grp = new THREE.Group(); grp.name = 'warm';
-      for (let t = 0; t < 3; t++) for (const m of this._tierSet(t).list) for (let side = 0; side < 2; side++) {
+      for (let t = heroInMatch(q) ? 0 : 1; t < 3; t++) for (const m of this._tierSet(t).list) for (let side = 0; side < 2; side++) {
         const w = new THREE.SkinnedMesh(m.geometry, this._ditherMat(m.userData.iwMat, side));
         w.bind(this.skeleton, IDENT); w.castShadow = m.userData.iwShadow; w.receiveShadow = true; w.frustumCulled = false; grp.add(w);
       }
@@ -1245,8 +1348,36 @@ export class Character {
   // ---------------------------------------------------------------------------------------------
   // Public API
   // ---------------------------------------------------------------------------------------------
+  /** Neon jacket (suit 27): the coral hood lying on the shoulders and the wristband, hung on the bones. */
+  _addNeonExtras() {
+    this._suitExtra = true;
+    const { chest, foreR, handR } = this._neonBones();
+    if (!chest) return;
+    this.root.updateMatrixWorld(true);
+    const at = (b) => b.getWorldPosition(new THREE.Vector3());
+    const attach = (bone, obj, world) => { obj.position.copy(bone.worldToLocal(world)); const q = bone.getWorldQuaternion(new THREE.Quaternion()); obj.quaternion.premultiply(q.invert()); bone.add(obj); };
+    const K = neonKit();
+    const hood = new THREE.Group();
+    for (const [g, p, sc] of K.hood) { const m = new THREE.Mesh(g, K.coral); if (p) m.position.fromArray(p); if (sc) m.scale.fromArray(sc); hood.add(m); }
+    const neck = this.bones.neck ? at(this.bones.neck) : at(chest).add(new THREE.Vector3(0, 0.16, 0));
+    attach(chest, hood, neck.add(new THREE.Vector3(0, -0.012, 0.002)));
+    if (foreR && handR) {
+      const a = at(foreR), h = at(handR), dir = h.clone().sub(a).normalize();
+      const band = new THREE.Mesh(K.band, K.coral); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const stud = new THREE.Mesh(K.stud, K.teal); stud.position.set(0, 0, 0.029); band.add(stud);
+      attach(foreR, band, h.addScaledVector(dir, -0.03));
+    }
+  }
+
+  _neonBones() {
+    const list = Object.values(this.bones);
+    const find = (re) => list.find((b) => re.test(b.name));
+    return { chest: this.bones.chest, foreR: find(/^(forearm|farm|loarm|elbow)_?r$/i) || find(/farm.?r|fore.*r/i), handR: this.bones.handR };
+  }
+
   setColor(color) {
     this.color.set(color);
+    if (this.bones && !this._suitExtra && (this.style.suit | 0) === NEON) this._addNeonExtras();
     this.u.uTeam.value.copy(this.color);
     this.toon?.setColor(this.color);
     this.mats.fill.color.copy(this.color);
@@ -1434,15 +1565,25 @@ export class Character {
     return out.copy(HEAD_CTR).applyMatrix4(this.bones.head.matrixWorld);
   }
 
-  dispose() {
+  /** The shapes this kid is drawn with. */
+  shapes(out = new Set()) { this.root.traverse((o) => { if (o.geometry) out.add(o.geometry); }); return out; }
+  /** `keep`: shapes another kid is about to draw with (they stay on the graphics card instead of going up again). */
+  dispose(keep = null) {
     LIVE.delete(this);
     this.root.parent?.remove(this.root);
-    for (const k of ['skin', 'cloth', 'hair', 'eye', 'fill', 'squid', 'squidGhost', 'glow']) this.mats[k].dispose();
-    for (const m of this._ownMats) m.dispose();
-    for (const D of this.matsD) for (const k in D) D[k].dispose();
+    for (const k of ['skin', 'cloth', 'hair', 'eye', 'fill', 'squid', 'squidGhost', 'glow']) letGo(this.mats[k]);
+    for (const m of this._ownMats) letGo(m);
+    for (const D of this.matsD) for (const k in D) letGo(D[k]);
     for (const k in this.weapons) for (let w = this.weapons[k]; w; w = w.left) { for (const m of w.lamps) m.dispose(); w.coil?.dispose(); }
+    // Free every shape this kid was drawn with. Hats, helmets, hair and props built for one kid were never released, so
+    // each match left more behind until iOS closed the game. A shape shared with another kid just uploads again.
+    this.root.traverse((o) => { if (!o.geometry) return; if (!keep?.has(o.geometry)) o.geometry.dispose(); o.geometry = NO_GEO; });
     this.toon?.dispose();
     this.skeleton.dispose();
+    // whatever still remembers this player (a pooled shot, a bot's last target) keeps a name, not the shapes and faces
+    this.lodSets = [null, null, null]; this.meshes = {}; this._ownMats = []; this.matsD = [{}, {}]; this.lookActor = null;
+    for (const k in this.mats) if (k.startsWith('nk')) delete this.mats[k];
+    this.root.clear();
   }
 
   /** Debug snapshot for the lab (feet plant state etc.). */
@@ -1622,10 +1763,11 @@ export class Character {
     // gait params from the smoothed speed
     const v = this.moving ? Math.max(this.gv, 0.6) : this.gs;   // gait params follow the real ground speed (no lag)
     const rw = this.runW = sstep(1.7, 4.3, v);
-    this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
-    const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
-    this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, 0.26, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
+    const g = this.gait = globalThis.__GAIT || GAIT;
+    this.duty = lerp(0.62, g.dutyRun, rw) + 0.06 * this.wGoo;
+    const half = lerp(g.halfWalk, g.halfRun, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
+    this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, g.cadMax) * (1 - 0.1 * this.wGoo);
+    this.liftH = lerp(g.liftWalk, g.lift, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo * (1 - rw));   // a clear knee lift and heel kick at speed
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1802,7 +1944,7 @@ export class Character {
     const F = this.feet, R = this.root.position;
     // ---- skating: on the water board the feet stay planted on it (one ahead of the other); no stride cycle
     {
-      const on = globalThis.__SKATE !== false && this.kidForm && (this.grounded || this.skate) && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
+      const on = globalThis.__SKATE !== false && this.kidForm && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
       // propulsors: the kid hovers on the two water jets, feet hanging side by side, a slow float bob
@@ -1941,7 +2083,7 @@ export class Character {
     f.cw.y = gy + (f.lift + rise * 0.6) * Math.pow(Math.max(0, lc), 1.15);
     // running heel kick: the foot trails up behind before it comes through
     const sl = Math.hypot(f.to.x - f.from.x, f.to.z - f.from.z);
-    if (sl > 0.05) { const back = 0.17 * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
+    if (sl > 0.05) { const back = (this.gait || GAIT).kick * this.runW * Math.sin(Math.PI * clamp(u / 0.62, 0, 1)) / sl; f.cw.x -= (f.to.x - f.from.x) * back; f.cw.z -= (f.to.z - f.from.z) * back; }
     f.cyaw = f.fromYaw + wrapA(f.toYaw - f.fromYaw) * e;
     f.cn.copy(f.n).lerp(f.tn, e);
     f.pitch = f.toe * (1 - sstep(0, 0.5, u)) - f.land * sstep(0.55, 0.96, u) + 0.12 * Math.sin(Math.PI * u) * this.runW;
@@ -1995,32 +2137,49 @@ export class Character {
     if (gw > 0.001) {
       const bk = sstep(0.1, -0.7, this.mdz), rn = this.runW;
       const FL = globalThis.__FLOW === true ? 1 : 0;   // "fluid" gait: longer hip/shoulder waves, softer bounce, more drive
-      const yawOsc = -lerp(0.11, 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
-      const rollOsc = lerp(0.06, 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
-      const swayX = lerp(0.022, 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
+      const gk = this.gait || GAIT;
+      const yawOsc = -lerp(gk.yawWalk, gk.yawRun ?? 0.2, rn) * (1 + 0.45 * FL) * Math.cos(TAU * pL) * gw * (1 - bk * 0.5);
+      const rollOsc = lerp(gk.rollWalk, gk.rollRun ?? 0.075, rn) * (1 + 0.5 * FL) * Math.cos(TAU * (pL - duty * 0.5)) * gw;
+      const swayX = lerp(gk.swayWalk, gk.swayRun ?? 0.013, rn) * (1 + 0.8 * FL) * Math.cos(TAU * (pL - duty * 0.5 - 0.06)) * gw;
       // vertical: a run compresses through each stance (lowest ~45 % into it) and floats through the flight; a walk
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
-      const bob = lerp(0.014, -0.036, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
-      P[HIPS_P + 1] += gw * lerp(0.014, -0.02, rn) * (1 + 0.5 * this.wGoo) + bob;
+      const g = this.gait || GAIT;
+      const bob = lerp(g.bobWalk, g.bobRun, rn) * (1 - 0.45 * FL) * c2 * gw * sstep(0.3, 2.0, v);
+      P[HIPS_P + 1] += gw * lerp(0.014, g.pelvisRun, rn) * (1 + 0.5 * this.wGoo) + bob;
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
       P[SPINE + 1] -= this.hipTwist * 0.45 + yawOsc * (0.65 + 0.2 * FL);
       P[CHEST + 1] -= this.hipTwist * 0.55 + yawOsc * 0.8;
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
+      // torso (spread over spine, chest and neck so it reads as one body; held back while aiming so the gun stays true)
+      const ub = 1 - 0.6 * this.wAim, tw = yawOsc * (gk.twist || 0) * ub, tl = rollOsc * (gk.tilt || 0) * ub;
+      P[SPINE + 1] -= tw * 0.45; P[CHEST + 1] -= tw * 0.55; P[NECK + 1] += tw * 0.5;
+      P[SPINE + 2] -= tl * 0.5; P[CHEST + 2] -= tl * 0.5; P[NECK + 2] += tl * 0.4;
+      const dr = (gk.drive || 0) * Math.cos(TAU * 2 * (ph - duty * 0.2)) * gw * lerp(0.5, 1, rn) * ub;
+      P[SPINE] += dr * 0.5; P[CHEST] += dr * 0.5; P[NECK] -= dr * 0.6;
+      P[CLAVL + 2] += tl * 0.6; P[CLAVR + 2] += tl * 0.6;      // the shoulder over the standing leg drops, the other rides up
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.07, 0.56, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (lerp(0.07, g.lean, rn) * (1 - bk * 1.3) * (1 - (g.aimLean ?? 0.55) * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3 * (1 + 0.4 * FL); P[SPINE] += lean * 0.45 * (1 + 0.4 * FL); P[CHEST] += lean * 0.25 * (1 + 0.4 * FL);
+      // posture: a walk stands tall with the chest open and the gun held low; a run rounds the shoulders forward;
+      // shooting on the move drops the hips and hunches behind the gun
+      const walkP = gw * (1 - rn) * (1 - this.wAim), runP = gw * rn * (1 - this.wAim), fireP = gw * this.wAim;
+      const tall = (g.tall || 0) * walkP, sh = g.shoulders || 0;
+      P[SPINE] -= tall * 0.45; P[CHEST] -= tall * 0.55; P[NECK] += tall * 0.3;
+      P[CLAVL + 1] += sh * runP; P[CLAVR + 1] -= sh * runP;
+      P[CLAVL + 1] -= sh * 0.6 * walkP; P[CLAVR + 1] += sh * 0.6 * walkP;
+      P[HIPS_P + 1] -= (g.aimCrouch || 0) * fireP; P[CHEST] += 0.1 * fireP * (g.aimCrouch ? 1 : 0);
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      const sq2 = 0.024 * c2 * rn * gw;
+      const sq2 = g.squash * c2 * rn * gw;
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
-      P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
+      P[HEAD] -= 0.03 * g.nod * c2 * rn * gw; P[NECK] += 0.02 * g.nod * c2 * rn * gw;
     }
 
     // ---------------- lean springs: acceleration, braking, turn banking
@@ -2061,13 +2220,14 @@ export class Character {
     // pumping forward-in to chin height and back-out past the hip; a walk just swings loose.
     {
       const two = this.wTwo, rn = this.runW;
-      const armA = gw * lerp(0.32, 1.15, rn) * (1 - 0.35 * this.wGoo);
+      const gk = this.gait || GAIT;
+      const armA = gw * lerp(gk.armWalk, gk.armRun ?? 1.15, rn) * (1 - 0.35 * this.wGoo);
       const tgt = armA * Math.cos(TAU * (pL - 0.03));
       const aL = spr(sp, S_ARML, tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const aR = spr(sp, S_ARMR, -tgt, lerp(3.2, 4.8, rn), 0.5, dt);
       const fw = 1 - two;
       P[UARML] += aL * fw; P[UARMR] += aR;
-      P[FARML] -= (gw * lerp(0.3, 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
+      P[FARML] -= (gw * lerp(gk.elbowWalk, gk.elbowRun ?? 1.45, rn) + 0.4 * Math.max(0, -aL) * rn) * fw;
       P[UARML + 2] += (0.01 + 0.08 * rw + 0.08 * Math.max(0, aL) * rn + 0.35 * this.wGoo * gw) * fw;
       P[UARML + 1] += 0.18 * Math.max(0, -aL) * rn * fw;                 // the forward swing crosses in a little
       P[CLAVL + 1] += 0.09 * aL * fw; P[CLAVR + 1] -= 0.07 * aR;
@@ -2079,6 +2239,8 @@ export class Character {
 
     // ---------------- air
     if (air > 0.001) this._poseAir(P, dt, air);
+    // (going into the floor the body keeps its dive until the water closes over it: it never stands up in between)
+    if (s.leap || this.kidForm) this.leapW = damp(this.leapW, s.leap ? 1 : 0, s.leap ? 15 : 12, dt);
 
     // ---------------- weapon holds + aim
     this._poseWeapon(dt, s);
@@ -2103,6 +2265,8 @@ export class Character {
     if (tr[T_DODGE] < this.dodgeDur + 0.3) this._poseDodge(P, tr[T_DODGE]);
     else { this.tumble = 0; this.tumbleDrop = 0; }
     if (this.weaponKind === 'mitts') this._poseMitts(P, dt, s);   // Sponge Mitts: punches, leap charge, leap, wall cling
+
+    if (this.leapW > 0.002) this._poseShark(P, this.leapW);
 
     // ---------------- head look + face
     this._poseLook(dt, s);
@@ -2178,6 +2342,22 @@ export class Character {
     poseLerp(P, P, X, air);
   }
 
+  // Shark leap: the whole body lies along its path, nose first (up on the way up, down on the way into the floor), free
+  // arm ahead, legs together and beating like a tail; the fin stands on the back.
+  _poseShark(P, w) {
+    const X = this.PX; X.set(P);
+    const path = Math.atan2(this.vyS, Math.max(this.hs, 2)), beat = Math.sin(this.t * 15);
+    X[MODELR] = 1.45 - clamp(path, -1.15, 0.95); X[MODELR + 2] = clamp(-this.yawRate * 0.12, -0.5, 0.5); X[MODEL + 1] -= 0.12;
+    setE(X, FOOTL, 0.045, 0.1, -0.05 - 0.05 * beat); setE(X, FOOTLR, 1.25, 0.05, 0);
+    setE(X, FOOTR, -0.045, 0.1, -0.05 - 0.05 * beat); setE(X, FOOTRR, 1.25, -0.05, 0);
+    X[WPL] = 0; X[WPR] = 0; X[KNEEL] = 0; X[KNEER] = 0;
+    X[HIPS] = -0.08 + 0.1 * beat; X[HIPS + 1] = 0; X[HIPS + 2] = 0; X[SPINE] = -0.06 - 0.05 * beat; X[SPINE + 1] = 0; X[SPINE + 2] = 0; X[CHEST] = -0.1; X[CHEST + 1] = 0; X[CHEST + 2] = 0;
+    X[NECK] = -0.45; X[STAB] = 0; X[HEAD] = -0.5; X[HEAD + 1] = 0; X[HEAD + 2] = 0;
+    X[IKL] = 0; X[UARML] = -2.75; X[UARML + 1] = 0; X[UARML + 2] = 0.12; X[FARML] = -0.12; X[HANDPL] = 0.2;
+    setE(X, ANC, -0.17, 0.98, 0.16); setE(X, ANCR, -1.25, 0, 0); X[AFOLT] = 1; X[AFOLR] = 1;
+    poseLerp(P, P, X, w);
+  }
+
   // Weapon anchor (rest-torso kid space) blended over carry / aim / roll + follow weights, stance yaw, recoil, charge.
   // Kinds are data (HOLD): dual wield mirrors the anchor into the left fist; lock / spin / slosh are generic layers.
   _poseWeapon(dt, s) {
@@ -2201,6 +2381,16 @@ export class Character {
       else { P[ANC + 1] += 0.025 * rk; P[ANC + 2] += 0.04 * rk; P[ANCR] -= 0.18 * rk; }
     }
     if (rk > 0.001 && !H.twoCarry) { P[ANC + 2] -= 0.035 * rk * (1 - wAim); P[ANC + 1] += 0.035 * rk * (1 - wAim); }   // sprinting: the gun rides close
+    // the gun hand keeps time with the stride, opposite the free arm; a gun held in both hands swings across the body
+    const gs = (this.gait || GAIT).gunSwing || 0, sw = gw * (1 - wAim) * gs;
+    if (sw > 0.001) {
+      const q = Math.cos(TAU * (frac(this.phase) - 0.06));
+      if (H.twoCarry) { P[ANC] += q * sw * 0.3; P[ANCR + 1] -= q * sw * 2.8; P[ANCR + 2] -= q * sw * 0.8; P[ANC + 1] += Math.abs(q) * sw * 0.15; }   // (its weight holds it back against the shoulders)
+      else if (!dual) { P[ANC + 2] += q * sw * (q > 0 ? 0.5 : 1); P[ANC + 1] += q * sw * 0.45; P[ANCR] -= q * sw * 3; }
+    }
+    // walking and not shooting: the gun hangs low beside the hip, muzzle down
+    const gp = this.gait || GAIT, low = gw * (1 - this.runW) * (1 - wAim) * one;
+    if (low > 0.001) { P[ANC + 1] -= (gp.lowGun || 0) * low; P[ANCR] += (gp.gunDown || 0) * low; }
     // aim: rotate about the aim pivot with the camera pitch (the dualies' post-roll lock is a lower, wider variant)
     if (wAim > 0.001) {
       const a = H.aim, lk = H.lock ? this.lockW : 0;
@@ -3261,6 +3451,39 @@ export class Character {
       this._dLobby(D, t);
     } else if (name === 'locker_idle') {
       this._dLocker(D, t);
+    } else if (name.startsWith('card_')) {
+      this._dCard(D, +name.slice(5));
+    }
+  }
+
+  // Results cards: four frozen poses, so the squad never stands the same way twice.
+  _dCard(D, i) {
+    const H = this.hold;
+    D[IKL] = 0; D[MCURVE] = 1; D[BROWY] = 0.4; D[EYE] = 0.95;
+    D[POLER] = -0.8; D[POLER + 1] = 0.1; D[POLER + 2] = -0.5;
+    if (i === 0) {          // champion: gun high, flexing the free arm, wide stance
+      setAnc(D, H.raise);
+      setE(D, FOOTL, 0.17, ANKLE_H, 0.02); setE(D, FOOTR, -0.17, ANKLE_H, -0.02); D[FOOTLR + 1] = 0.35; D[FOOTRR + 1] = -0.35;
+      D[HIPS_P + 1] = -0.05; D[CHEST] = -0.12;
+      D[UARML] = -0.25; D[UARML + 2] = 1.45; D[FARML] = -2.1; D[HANDPL] = 0;
+      D[HEAD + 2] = 0.1; D[MOPEN] = 0.7;
+    } else if (i === 1) {   // cheeky: one foot kicked back, hand up by the face, wink
+      setAnc(D, H.carry);
+      setE(D, FOOTL, 0.07, ANKLE_H, 0.01); setE(D, FOOTR, -0.1, ANKLE_H + 0.22, -0.17); D[FOOTRR] = 1.0; D[FOOTLR + 1] = 0.2;
+      D[HIPS + 2] = 0.09; D[CHEST + 2] = -0.08;
+      D[UARML] = -1.25; D[UARML + 2] = 0.75; D[FARML] = -2.0; D[HANDPL] = 2;
+      D[HEAD + 2] = -0.22; D[WINK] = 1; D[MOPEN] = 0.45; D[MTILT] = 0.2;
+    } else if (i === 2) {   // cool: gun up on the shoulder, hand on the hip, weight on one leg
+      setE(D, ANC, -0.19, 0.98, 0.04); setE(D, ANCR, -2.3, 0.3, 0.25);
+      setE(D, FOOTL, 0.15, ANKLE_H, 0.08); setE(D, FOOTR, -0.09, ANKLE_H, -0.03); D[FOOTLR + 1] = 0.55; D[FOOTRR + 1] = -0.1;
+      D[HIPS + 2] = -0.1; D[HIPS_P] = -0.03; D[CHEST + 2] = 0.06; D[CHEST + 1] = -0.18;
+      D[LTW] = 1; setE(D, LTGT, 0.19, 0.735, -0.01); setE(D, POLEL, 1, 0.1, -0.35); D[HANDPL] = 1.5;
+      D[HEAD] = -0.1; D[HEAD + 1] = 0.2; D[MCURVE] = 0.7; D[BROW] = -0.25;
+    } else {                // action: low crouch, gun aimed at the camera with both hands
+      setE(D, ANC, -0.08, 0.82, 0.3); setE(D, ANCR, 0.02, 0.18, 0); D[IKL] = 1;
+      setE(D, FOOTL, 0.2, ANKLE_H, 0.14); setE(D, FOOTR, -0.2, ANKLE_H, -0.14); D[FOOTLR + 1] = 0.35; D[FOOTRR + 1] = -0.55;
+      D[HIPS_P + 1] = -0.085; D[SPINE] = 0.12; D[HEAD] = -0.12; D[HIPS + 1] = -0.2;
+      D[BROW] = -0.3; D[MOPEN] = 0.25;
     }
   }
 
@@ -3923,7 +4146,8 @@ export class Character {
   }
 
   _updateTank(dt) {
-    const sp = this.sp, T = this.tank;
+    const sp = this.sp, T = this.tank, lw = this.leapW;
+    if ((this.backFin.visible = lw > 0.05)) { this.backFin.position.set(0, 0.84, -0.2); this.backFin.scale.setScalar(1.35 * lw); }
     // slosh driven by body acceleration (kid space), lagging and ringing like a liquid
     const tx = spr(sp, S_TANKX, clamp(this.kax * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
     const tz = spr(sp, S_TANKZ, clamp(-this.kaz * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
@@ -3945,7 +4169,8 @@ export class Character {
       if (!on) continue;
       const rk = Math.min(1, this.gv / 6), fl = Math.sin(this.t * 41 + i * 2.1) * 0.06 + Math.sin(this.t * 23 + i) * 0.04;
       // vapour: the plume swirls round its own axis, breathes and stretches with speed
-      const L = (0.6 + 0.2 * rk) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
+      const up = this.jetAir = damp(this.jetAir || 0, this.grounded ? 0 : 1, 5, dt);   // in the air they carry all your weight: longer and wider
+      const L = (0.6 + 0.2 * rk + 0.75 * up) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw + 0.35 * up) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
       j.scale.set(w + fl, L, w - fl); j.rotation.y = this.t * 2.4 + i * 1.9;
     }
     if (this._jetMat) this._jetMat.opacity = Math.min(1, jw * 1.2);
@@ -4281,4 +4506,4 @@ export class Character {
   }
 }
 
-export { WEAPON_KINDS };
+export { WEAPON_KINDS, withRim };

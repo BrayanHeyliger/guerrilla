@@ -4,8 +4,6 @@
 //   menus.update(dt) · menus.handleKey(e) → bool · menus.nav(dir) → bool
 // Additive extras (optional for the engine): menus.setAccent(a, b), menus.setInputMode('kbm'|'pad'),
 // nav('tab_prev'|'tab_next') for LB/RB tab switching, menus.timeScale (debug slow-motion for JS-driven motion).
-import { castPresets } from '../game/cast.js';
-import { cardLook, pickLook } from './tile-look.js';
 import {
   h, clamp, Spring, colorVars, toHex, splatSVG, fmtInt, fmtTime, pct, safeCall, restartAnim,
   prefersReducedMotion, easeOutCubic, easeInOutCubic, esc, blobPath,
@@ -23,38 +21,42 @@ import * as LOOK from '../game/character-style.js';
 import { G } from '../core/ctx.js';
 import {
   computeAwards, medalMarkup, awardBadge, awardIcon, rankEmblem, rankTier, RANK_TIERS, inkBurst, InkWipe, createPreview,
-  sweepEdge, sweepClip, splatClip, splatCover, skinSwatch, irisSwatch, outfitIcon, tagArt, inkBand, dripsSVG, computeBossAwards,
+  sweepEdge, sweepClip, splatClip, splatCover, tagArt, inkBand, dripsSVG, computeBossAwards,
 } from './menu-art.js';
 import { bossSilhouette, bossEmblem, BOSS_GLYPH, BOSS_NAME, BOSS_EPITHET } from './boss-art.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
 import { installHome } from './home.js';
+import { installLocker } from './locker-screen.js';
+import { installWeapons } from './weapons-screen.js';
+import { installMissions } from './missions-screen.js';
 import { TIDE } from '../game/tide.js';
 import { installBuy } from './buy.js';
-import { GARMENTS } from './garment.js';
-import { SHOP_HELMETS, wearable, priceOf, levelNeeded } from '../game/shop.js';
+import { SHOP_HELMETS, SHOP_HATS, SHOP_MASKS, priceOf } from '../game/shop.js';
 import { installLoading } from './loading.js';
+import { installResults } from './results.js';
+import { installPlay } from './play.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy', 'missions'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
+const LIGHT = new Set(['missions', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
 const CODE_ABC = 'BCEFGHJKLMNPQRTUVXYZ23456789';   // as session.js: no O/0, I/1, and no W/A/S/D (menu keys)
 const TEAM_LABEL = ['ALPHA', 'BRAVO'];
 const EMOTES = [
-  { id: 'booyah', label: 'BOOYAH!', icon: 'booyah', key: '1', dir: 'up' },
+  { id: 'booyah', label: 'SPLASH!', icon: 'booyah', key: '1', dir: 'up' },
   { id: 'wave', label: 'HEY!', icon: 'hand', key: '2', dir: 'right' },
   { id: 'dance', label: 'DANCE', icon: 'note', key: '3', dir: 'down' },
   { id: 'flex', label: 'FLEX', icon: 'flex', key: '4', dir: 'left' },
 ];
 // splashtag title line ("Fresh Squidkid"): adjective + subject, picked from the player's name so everyone sees the same
-const TITLE_ADJ = ['Fresh', 'Coco', 'Wave', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
+const TITLE_ADJ = ['Breezy', 'Coco', 'Wave', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
 const TITLE_NOUN = ['Grom', 'Wave Rider', 'Surfer', 'Barrel Boss', 'Shortboard', 'Longboard', 'Kook', 'Tube Rider', 'Rookie', 'Legend', 'Beach Boy', 'Sea Pickle', 'Foam Fan', 'Spray King', 'Tide Rider', 'Harbor Kid'];
 const JOIN_ERR = {
   'Room not found': { title: 'ROOM NOT FOUND', text: 'No room uses that code. Double-check it with your friend — rooms close when everyone leaves.', icon: 'question' },
@@ -67,10 +69,11 @@ const JOIN_ERR = {
 // Stage art rendered from the real game by tools/stage-shots.mjs: <id>-<day|dusk>[-sm].webp (resolved against this
 // module so the UI lab in tools/ finds them too). Missing art falls back to the layout thumbnail.
 const STAGE_DIR = new URL('../../assets/stages/', import.meta.url).href;
-const stageArt = (id, time, small) => `${STAGE_DIR}${id}-${time === 'dusk' ? 'dusk' : 'day'}${small ? '-sm' : ''}.webp`;
+const stageArt = (id, time, small) => `${STAGE_DIR}${id}-${time === 'dusk' || time === 'night' ? time : 'day'}${small ? '-sm' : ''}.webp`;
 const TIME_INFO = {
   day: { label: 'DAY', text: 'Bright sun, crisp shadows.' },
   dusk: { label: 'DUSK', text: 'Low sun, long shadows, harbour lights.' },
+  night: { label: 'NIGHT', text: 'Full moon, lit windows, a silver sea.' },
 };
 
 const TIPS = [
@@ -91,7 +94,7 @@ const TIPS = [
   'Boss Battle: your squad of 8 takes on one giant. Spread out so one splash cannot hit everyone.',
   'Open the Locker to swap tops, shoes and water guns for your surfer.',
   'Try a new surfer in the Locker and make your look your own.',
-  'Pick Day or Dusk on the map screen. Dusk brings long shadows and harbour lights.',
+  'Pick Day, Dusk or Night on the map screen. Night brings the moon, lit windows and lamps.',
   'Some matches bring clouds or rain. It only changes the look, never the rules.',
   'High ground lets you soak more floor in one sweep. Climb when you can.',
   'Stuck under fire? Dive, glide behind cover and pop out somewhere new.',
@@ -169,13 +172,6 @@ const BOSS_DURATIONS = [180, 240, 300];
 const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Area']];
 const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Duo', slosher: 'Bucket', splatling: 'Hydrant', bucket: 'Bucket', spinner: 'Spinner', twins: 'Pistols', brush: 'Brush' };
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
-const LOCKER_TABS = [
-  { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
-  // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
-  { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
-  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'top', 'shoe', 'outfit'] },
-  { id: 'helm', label: 'CASCOS', icon: 'hanger', sections: ['helm'] },
-];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
   online: 'Private rooms for up to 8 friends — create one or join with a room code',
@@ -212,7 +208,7 @@ const SETTINGS_TABS = [
     { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright water and specials.' },
     { key: 'weather', label: 'Weather', type: 'seg', options: [['random', 'Mix'], ['clear', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain']], help: 'Sky for each match. Mix rolls a new one every match: mostly sunny, sometimes cloudy or rainy. Looks only, the game plays the same.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
-    { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
+    { key: 'fpsCap', label: 'Frame rate limit', type: 'seg', options: [[0, 'Max.'], [60, '60'], [30, '30']], help: 'Max follows your display (up to 120 Hz on ProMotion Macs). A 60 cap gives steadier pacing and longer battery life.' },
     // desktop app only (the Electron preload provides window.wrNative)
     ...(typeof window !== 'undefined' && window.wrNative ? [{ key: 'fullscreen', label: 'Fullscreen', type: 'toggle', help: 'Fill the whole display. Also ⌃⌘F or F11.' }] : []),
   ] },
@@ -271,15 +267,6 @@ const PZ_ICON = {
 };
 
 // one short line per sub and special, so the two buttons in Armas say what they do
-// a clothes card is a close-up of the piece on the real 3D surfer: [x, y, width, height] of the body picture
-const GARMENT_CROP = { top: [0.32, 0.33, 0.36, 0.3], pants: [0.32, 0.5, 0.36, 0.26], shoe: [0.29, 0.77, 0.42, 0.22] };
-const cropGarment = (cv, key) => {
-  const [x, y, w, ht] = GARMENT_CROP[key];
-  const out = document.createElement('canvas');
-  out.width = Math.round(cv.width * w); out.height = Math.round(cv.height * ht);
-  out.getContext('2d').drawImage(cv, x * cv.width, y * cv.height, out.width, out.height, 0, 0, out.width, out.height);
-  return out;
-};
 const KIT_LINES = {
   bomb: 'Bounces, then bursts.', sticky: 'Sticks, then blows up.', burst: 'Pops on impact.', seeker: 'Chases the nearest rival.',
   scan: 'Marks rivals for your team.', curtain: 'A wall that stops shots.', sprinkler: 'Sprays all around.', mine: 'A hidden trap.',
@@ -439,6 +426,9 @@ export class Menus {
     if (this.current === 'title') { if (dir === 'accept' || dir === 'back') this._titleGo(); return true; }
     return this._nav(dir);
   }
+
+  /** This screen is an opaque picture from edge to edge: the world behind it is neither moved nor drawn. */
+  get coversWorld() { return !!(this.current && this._scr?.covers?.()); }
 
   /** main.js: can this build show `name`? (online screens are new) */
   hasScreen(name) { return SCREENS.includes(name); }
@@ -654,7 +644,10 @@ export class Menus {
     if (opts.id) el.dataset.id = opts.id;
     if (el.tagName === 'BUTTON') { el.type = 'button'; el.tabIndex = -1; el.addEventListener('mousedown', (e) => e.preventDefault()); }
     this._binds.set(el, opts);
-    el.addEventListener('pointerenter', () => {
+    el.addEventListener('pointerenter', (e) => {
+      // a finger has no hover: focusing on touch-down redrew the card info, iPhone then swallowed the click and a
+      // second tile stayed outlined beside the worn one. A tap focuses in the click handler below.
+      if (e.pointerType === 'touch') return;
       if (performance.now() - this._lastMove < 150 && !(this._modal && !this._modal.contains(el))) this._setFocus(el, { sound: true });
     });
     if (opts.accept && opts.click !== false) {
@@ -685,7 +678,7 @@ export class Menus {
         st.setProperty('--py', (y - 0.5).toFixed(3));
       }
     };
-    el.addEventListener('pointerenter', (e) => { r = el.getBoundingClientRect(); el.classList.add('is-hover'); move(e); }, { passive: true });
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'touch') return; r = el.getBoundingClientRect(); el.classList.add('is-hover'); move(e); }, { passive: true });
     el.addEventListener('pointermove', move, { passive: true });
     el.addEventListener('pointerleave', () => {
       r = null;
@@ -926,97 +919,14 @@ export class Menus {
   }
 
   // ================================================================ SCREEN: mode (offline Play: Turf War | Zone Control | Boss Battle)
-  _scr_mode() {
-    const s = this._settings();
-    const st = this._setup || (this._setup = { times: {} });
-    const reduced = prefersReducedMotion();
-    const cur = modeOf(st.mode || s.lastMode);
-    const bossLen = [180, 240, 300].includes(s.bossLength) ? s.bossLength : 240;
-    const MODES = [
-      { id: 'turf', name: 'SOAK WAR', kicker: 'CLASSIC', img: stageArt('tidewater', 'day'),
-        blurb: 'Two teams of four, one harbour. Soak the most ground before the whistle.',
-        chips: [[GLYPHS.users, '4 V 4'], [GLYPHS.clock, durLabel(s.matchLength || MATCH.defaultDuration || 180)], [GLYPHS.bot, 'VS BOTS']] },
-      { id: 'zones', name: 'ZONE CONTROL', kicker: 'RANKED RULES', img: stageArt('crossmarket', 'day'),
-        blurb: 'Take the live zone and hold it: your count ticks down from 100. The zone moves, so keep up!',
-        chips: [[GLYPHS.users, '4 V 4'], [GLYPHS.clock, `${Math.round((ZONES.duration || 300) / 60)}:00 + OT`], [ZONE_GLYPH, 'ROTATING ZONES']] },
-      { id: 'tide', name: 'TIDE WAR', kicker: 'NEW WAVE', img: stageArt('playa', 'day'), badge: 'NEW!',
-        blurb: 'Shoot the giant wave to push it. Flood the rival sand castle to win!',
-        chips: [[GLYPHS.users, '4 V 4'], [GLYPHS.clock, '3:00'], [GLYPHS.bot, 'VS BOTS']] },
-      { id: 'boss', name: 'BOSS BATTLE', kicker: 'CO-OP', img: stageArt('kelpline', 'dusk'), badge: 'NEW!', beta: true,
-        blurb: `Everyone's one squad against ${BOSS_NAME}, a giant crab in a rusted container. Sink it before time runs out!`,
-        chips: [[GLYPHS.users, 'SQUAD OF 8'], [GLYPHS.clock, durLabel(bossLen)], [BOSS_GLYPH, '1 BOSS']] },
-    ];
-    let picking = false;
-    const pick = (id, c) => {
-      if (picking) return;
-      picking = true;
-      st.mode = id;
-      this._setSetting('lastMode', id);
-      this._sfx('ui_confirm'); this._sfx('splat_small', 0.06);
-      restartAnim(c, 'is-pick');
-      cards.forEach((x) => x.classList.toggle('is-picked', x === c));
-      this._burstAt(c.querySelector('.iw-mode__tape'), { count: 16, dist: 10, size: 1.3, color: 'var(--mc)' });
-      setTimeout(() => { picking = false; if (this.current === 'mode') this._go('setup'); }, reduced ? 0 : 260);
-    };
-    const cards = MODES.map((m, i) => {
-      const img = h('img', { class: 'iw-mode__img', alt: '', draggable: 'false' });
-      img.addEventListener('error', () => img.remove(), { once: true });
-      img.src = m.img;
-      const hero = m.id === 'boss'
-        ? h('span', { class: 'iw-mode__hero is-boss', html: bossSilhouette() })
-        : h('span', { class: 'iw-mode__hero is-turf' },
-          h('i', { class: 'iw-mode__drop is-a', html: SQUID }),
-          m.id === 'zones' ? h('i', { class: 'iw-mode__zone', html: ZONE_GLYPH }) : h('b', { class: 'iw-mode__vs iw-display' }, 'VS'),
-          h('i', { class: 'iw-mode__drop is-b', html: SQUID }));
-      const c = h('button', { class: `iw-mode iw-mode--${m.id} iw-in iw-in--pop`, style: { '--tilt': `${[-1.4, 0.6, -0.6, 1.4][i] ?? 0}deg` } },
-        h('span', { class: 'iw-mode__art' }, img, h('i', { class: 'iw-mode__tint' }),
-          h('span', { class: 'iw-mode__splat', html: splatSVG({ seed: 51 + i * 9, fill: 'var(--mc)', r: 58, arms: 9, drops: 5 }) }),
-          hero, h('i', { class: 'iw-mode__glare' })),
-        h('span', { class: 'iw-mode__kicker' }, m.kicker),
-        m.beta ? h('span', { class: 'iw-beta iw-mode__beta' }, 'PUBLIC BETA') : null,
-        h('span', { class: 'iw-mode__tape' }, h('span', { class: 'iw-display' }, m.name)),
-        h('span', { class: 'iw-mode__blurb' }, m.blurb),
-        h('span', { class: 'iw-mode__chips' }, m.chips.map(([ic, t]) => h('span', { class: 'iw-chip' }, h('i', { html: ic }), t))),
-        m.badge ? h('span', { class: 'iw-mode__new' }, m.badge) : null,
-        h('span', { class: 'iw-mode__go' }, h('i', { html: GLYPHS.play }), 'SELECT'));
-      c.dataset.cur = 'own';
-      c._mode = m.id;
-      this._fx(c, { tilt: 7 });
-      this._bind(c, { id: 'mode-' + m.id, accept: () => pick(m.id, c) });
-      return c;
-    });
-    const bg = h('div', { class: 'iw-ss__bg' });
-    const setBg = (id) => {
-      const m = MODES.find((x) => x.id === id);
-      const im = h('img', { class: 'iw-ss__bgimg', alt: '', draggable: 'false' });
-      im.addEventListener('error', () => im.remove(), { once: true });
-      im.src = m.img.replace('.webp', '-sm.webp');
-      const olds = [...bg.children];
-      bg.appendChild(im);
-      requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('is-on')));
-      setTimeout(() => olds.forEach((o) => o.remove()), 900);
-    };
-    const el = h('div', { class: 'iw-screen iw-modesel' },
-      bg, h('div', { class: 'iw-ss__scrim' }),
-      this._header('PLAY', { sub: 'Choose a mode · you and the bots' }),
-      h('div', { class: 'iw-modesel__row' + (cards.length > 2 ? ' is-three' : '') }, cards),
-      this._prompts([[['←', '→'], 'DPad', 'Mode'], ['Enter', 'A', 'Select'], ['Esc', 'B', 'Back']]));
-    el.dataset.mode = cur;
-    setBg(cur);
-    const graph = new Map(cards.map((c, i) => [c, { left: cards[i - 1] || null, right: cards[i + 1] || null }]));
-    return {
-      el, initial: cards.find((c) => c._mode === cur) || cards[0],
-      onFocus: (f) => { if (f && f._mode && f._mode !== el.dataset.mode) { el.dataset.mode = f._mode; setBg(f._mode); } },
-      onNav: (dir) => this._graphNav(graph, dir),
-    };
-  }
+  // (SCREENS: mode and setup live in play.js)
 
   // ================================================================ SCREEN: setup (stage select)
   /** The time of day a stage will be played at: this session's pick → saved per-stage pick → settings.timeOfDay. */
   _stageTime(id) {
     const s = this._settings();
     const t = (this._setup && this._setup.times && this._setup.times[id]) || (s.stageTimes && s.stageTimes[id]);
-    return t === 'dusk' || t === 'day' ? t : (s.timeOfDay === 'dusk' ? 'dusk' : 'day');
+    return t === 'dusk' || t === 'day' || t === 'night' ? t : (s.timeOfDay === 'dusk' ? 'dusk' : 'day');
   }
 
   /** Warm the image cache with every stage render (hero + thumbnail, day + dusk) so switches never flash. */
@@ -1024,7 +934,7 @@ export class Menus {
     if (this._stageImgs) return;
     this._stageImgs = [];
     for (const m of this._maps()) {
-      for (const t of ['day', 'dusk']) {
+      for (const t of TOUCH_UI ? [this._stageTime(m.id)] : ['day', 'dusk', 'night']) {   // phones: only the time each map is set to
         // phones: only the thumbnails up front. The 16 big pictures are ~150 MB once decoded; each loads when picked.
         for (const sm of TOUCH_UI ? [true] : [true, false]) {
           const im = new Image();
@@ -1035,353 +945,6 @@ export class Menus {
         }
       }
     }
-  }
-
-  _scr_setup() {
-    const s = this._settings();
-    const diffs = this._diffs();
-    const st = this._setup || (this._setup = { times: {} });
-    st.mode = modeOf(st.mode || s.lastMode);   // picked on the mode screen (Play › mode), else the last one played
-    // (online-only stages live in the online lobby's picker; Tide War only plays on the two-castle beach)
-    const maps = this._maps().filter((m) => (st.mode === 'tide' ? m.id === TIDE.mapId : !m.onlineOnly));
-    const byId = (id) => maps.find((m) => m.id === id);
-    const boss = st.mode === 'boss';
-    const durations = boss ? BOSS_DURATIONS : (MATCH.durations || [90, 180]);
-    const diffText = (v) => (boss ? BOSS_DIFF_INFO[v] : DIFF_INFO[v]?.text) || '';
-    st.times = { ...(s.stageTimes || {}), ...(st.times || {}) };
-    if (!byId(st.mapId)) st.mapId = byId(s.lastStage) ? s.lastStage : maps[0].id;
-    st.difficulty = diffs[s.difficulty] ? s.difficulty : 'normal';
-    st.duration = boss ? (durations.includes(s.bossLength) ? s.bossLength : 240) : durations.includes(s.matchLength) ? s.matchLength : (MATCH.defaultDuration || 180);
-    const timeOf = (id) => this._stageTime(id);
-    const reduced = prefersReducedMotion();
-    this._preloadStages();
-
-    // ---- JS tweens (driven by tick → honour the lab's freeze / slow-mo)
-    const tweens = [];
-    const tween = (dur, step, done = null, delay = 0) => { const o = { t: -delay, dur, step, done }; tweens.push(o); if (delay <= 0) step(0); return o; };
-
-    // ---- hero: big stage art, name tape, DAY / DUSK switch, layout sticker
-    const art = h('div', { class: 'iw-ss__art' });
-    const counter = h('span', { class: 'iw-ss__count' });
-    const layoutMap = h('span', { class: 'iw-ss__layoutmap' });
-    const layoutEl = h('div', { class: 'iw-ss__layout' }, layoutMap, h('span', { class: 'iw-ss__layoutlbl' }, h('i', { html: GLYPHS.map }), 'LAYOUT'));
-    const stars = h('div', { class: 'iw-ss__stars' }, Array.from({ length: 16 }, (_, i) => {
-      const x = ((i * 0.618034 + 0.13) % 1) * 96 + 2, y = ((i * 0.41421 + 0.07) % 1) * 34 + 3;
-      return h('i', { style: { left: `${x.toFixed(1)}%`, top: `${y.toFixed(1)}%`, '--d': `${((i * 0.37) % 1 * 3).toFixed(2)}s`, '--s': (0.55 + ((i * 0.73) % 1) * 0.8).toFixed(2) } });
-    }));
-    const bossTag = boss ? h('div', { class: 'iw-ss__bosstag' }, h('span', { class: 'iw-ss__bossemb', html: bossEmblem() }), h('span', { class: 'iw-ss__bosstxt' }, h('small', null, 'BOSS'), h('b', { class: 'iw-display' }, BOSS_NAME))) : null;
-    const frame = h('div', { class: 'iw-ss__frame' }, art, h('i', { class: 'iw-ss__sun' }), stars, h('i', { class: 'iw-ss__glare' }), h('i', { class: 'iw-ss__vig' }), counter, layoutEl, bossTag);
-    const nameEl = h('div', { class: 'iw-ss__name' });
-    const blurbEl = h('div', { class: 'iw-ss__blurb' });
-    const caption = h('div', { class: 'iw-ss__caption' }, h('div', { class: 'iw-ss__tape' }, nameEl), blurbEl);
-    const drips = h('div', { class: 'iw-ss__drips', html: `<svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true">${
-      [[38, 1], [96, 1.6], [140, 0.8], [226, 1.3], [300, 0.9], [352, 1.5]].map(([x, k], i) => `<g class="iw-ss__drip" style="--d:${i}"><path class="iw-fa" d="M${x - 6} 0 L${x + 6} 0 L${x + 4} ${22 * k} Q${x} ${31 * k} ${x - 4} ${22 * k} Z"/></g>`).join('')}</svg>` });
-
-    // DAY / DUSK switch (big, sticker-like; the thumb carries a sun that sets and a moon that rises)
-    const optDay = h('span', { class: 'iw-daytgl__opt is-day iw-noclick' }, 'DAY');
-    const optDusk = h('span', { class: 'iw-daytgl__opt is-dusk iw-noclick' }, 'DUSK');
-    const tgl = h('button', { class: 'iw-daytgl' },
-      h('span', { class: 'iw-daytgl__sky' }, h('i', { class: 'iw-daytgl__cloud' }), h('i', { class: 'iw-daytgl__cloud is-2' }),
-        ...Array.from({ length: 6 }, (_, i) => h('i', { class: 'iw-daytgl__star', style: { '--i': i } }))),
-      h('span', { class: 'iw-daytgl__thumb' }, h('i', { class: 'iw-daytgl__sunico', html: GLYPHS.sun }), h('i', { class: 'iw-daytgl__moonico', html: GLYPHS.moon })),
-      optDay, optDusk);
-    const timeText = h('span', { class: 'iw-ss__timetext' });
-    const tglWrap = h('div', { class: 'iw-ss__time' }, h('div', { class: 'iw-ss__timehead' }, h('small', null, 'TIME OF DAY'), this._hint(['Q', 'E'], null)), tgl, timeText);
-    tglWrap.querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
-    const hero = h('div', { class: 'iw-ss__hero iw-in iw-in--pop' },
-      h('div', { class: 'iw-ss__splat', html: splatSVG({ seed: 21, cls: 'iw-fa', r: 60, arms: 9, drops: 6 }) }),
-      h('div', { class: 'iw-ss__splat is-b', html: splatSVG({ seed: 34, cls: 'iw-fb', r: 56, arms: 8, drops: 4 }) }),
-      frame, drips, caption, tglWrap);
-    this._fx(frame, { tilt: 3, press: false });
-
-    // ---- background: the selected stage, blurred, washing the whole screen in its light
-    const bg = h('div', { class: 'iw-ss__bg' });
-    const setBg = () => {
-      const im = h('img', { class: 'iw-ss__bgimg', alt: '', draggable: 'false' });
-      im.addEventListener('error', () => im.remove(), { once: true });
-      im.src = stageArt(st.mapId, timeOf(st.mapId), true);
-      const olds = [...bg.children];
-      bg.appendChild(im);
-      requestAnimationFrame(() => requestAnimationFrame(() => im.classList.add('is-on')));
-      setTimeout(() => olds.forEach((o) => o.remove()), 900);
-    };
-
-    // ---- art layers + ink reveals
-    const makeLayer = (id, time) => {
-      const m = byId(id);
-      const img = h('img', { class: 'iw-ss__img', alt: '', draggable: 'false' });
-      const L = h('div', { class: 'iw-ss__layer', 'data-time': time }, img);
-      img.addEventListener('error', () => {
-        L.classList.add('is-noart');
-        L.appendChild(h('div', { class: 'iw-ss__fallback', html: (m && m.thumb) || mapThumb(m, 3) }));
-      }, { once: true });
-      img.src = stageArt(id, time);
-      L._img = img;
-      return L;
-    };
-    const whenReady = (img, cb) => {
-      if (img.complete || !img.decode) { cb(); return; }
-      let fired = false;
-      const go = () => { if (!fired) { fired = true; cb(); } };
-      img.decode().then(go, go);
-      setTimeout(go, 280); // never hold a reveal back for long
-    };
-    let artSeed = 3;
-    const showArt = (kind, fromEl) => {
-      const L = makeLayer(st.mapId, timeOf(st.mapId));
-      const finish = () => {
-        L.style.clipPath = '';
-        for (let n = L.previousSibling; n;) { const p = n.previousSibling; n.remove(); n = p; }
-      };
-      if (!art.firstChild || reduced || kind === 'instant') {
-        L.classList.add(art.firstChild ? 'is-fade' : 'is-first');
-        art.appendChild(L);
-        if (art.childElementCount > 1) setTimeout(finish, 320); else finish();
-        return;
-      }
-      const W = art.clientWidth || 1, H = art.clientHeight || 1;
-      const time = timeOf(st.mapId);
-      const ink = h('div', { class: `iw-ss__ink is-${kind} is-${time}` });
-      const ink2 = kind === 'stage' ? h('div', { class: 'iw-ss__ink is-stage is-b' }) : null;
-      const seed = (artSeed += 1);
-      ink.style.clipPath = L.style.clipPath = 'inset(0 0 0 100%)';
-      if (ink2) ink2.style.clipPath = ink.style.clipPath;
-      art.append(...[ink2, ink, L].filter(Boolean));
-      restartAnim(frame, kind === 'stage' ? 'is-hit' : 'is-flip');
-      whenReady(L._img, () => {
-        if (kind === 'time') {
-          // day → dusk: the ink edge sweeps right-to-left (the sun sets west); dusk → day the other way
-          const edge = sweepEdge(seed), dir = time === 'dusk' ? -1 : 1, D = 0.66;
-          tween(D, (k) => { ink.style.clipPath = sweepClip(edge, W, H, easeInOutCubic(k), dir); });
-          tween(D, (k) => { L.style.clipPath = sweepClip(edge, W, H, easeInOutCubic(k), dir); }, finish, 0.11);
-        } else {
-          // new stage: an ink splat thrown from the stage list side bursts open, carrying the new art inside it
-          let oy = H * 0.5;
-          if (fromEl && fromEl.isConnected) {
-            const fr = fromEl.getBoundingClientRect(), ar = art.getBoundingClientRect();
-            if (ar.height > 0) oy = clamp(((fr.top + fr.height / 2 - ar.top) / ar.height) * H, H * 0.12, H * 0.88);
-          }
-          const ox = W * 0.02, R = splatCover(ox, oy, W, H), D = 0.6;
-          const grow = (el, s, k) => { el.style.clipPath = splatClip(ox, oy, R * easeOutCubic(k), s); };
-          tween(D, (k) => grow(ink2, seed + 7, k));
-          tween(D, (k) => grow(ink, seed, k), null, 0.05);
-          tween(D, (k) => grow(L, seed + 3, k), finish, 0.12);
-        }
-      });
-    };
-
-    // ---- stage list: tilted tickets with the render, name tape, time badge, select splat
-    const tickets = maps.map((m, i) => {
-      const imgDay = h('img', { class: 'iw-ticket__img is-day', alt: '', draggable: 'false' });
-      const imgDusk = h('img', { class: 'iw-ticket__img is-dusk', alt: '', draggable: 'false' });
-      for (const [im, t] of [[imgDay, 'day'], [imgDusk, 'dusk']]) {
-        im.addEventListener('error', () => { im.remove(); c.classList.add('is-noart'); }, { once: true });
-        im.src = stageArt(m.id, t, true);
-      }
-      const badge = h('span', { class: 'iw-ticket__time iw-noclick' },
-        h('i', { class: 'iw-ticket__sun', html: GLYPHS.sun }), h('i', { class: 'iw-ticket__moon', html: GLYPHS.moon }));
-      const c = h('button', { class: 'iw-ticket iw-in iw-in--left', style: { '--tilt': `${[-1.2, 0.9, -0.7, 1.1][i % 4]}deg` } },
-        h('span', { class: 'iw-ticket__art' }, h('span', { class: 'iw-ticket__fallback', html: m.thumb || mapThumb(m, i + 2) }), imgDay, imgDusk, h('i', { class: 'iw-ticket__shade' })),
-        h('span', { class: 'iw-ticket__ink', html: splatSVG({ seed: 60 + i * 5, cls: 'iw-fa', r: 58, arms: 9, drops: 5 }) }),
-        h('span', { class: 'iw-ticket__num' }, String(i + 1).padStart(2, '0')),
-        h('span', { class: 'iw-ticket__name' }, m.name),
-        badge,
-        h('span', { class: 'iw-ticket__check', html: GLYPHS.check }));
-      c._mid = m.id;
-      c.dataset.cur = 'own';
-      this._fx(c, { tilt: 8 });
-      this._bind(c, {
-        id: 'map-' + m.id,
-        accept: (src) => select(m.id, src === 'mouse' ? 'click' : 'lock', c),
-        adjust: (d) => { select(m.id, 'nav', c); setTime(m.id, d < 0 ? 'day' : 'dusk', 'key'); },
-      });
-      badge.addEventListener('click', () => { this._setFocus(c); select(m.id, 'click', c); setTime(m.id, timeOf(m.id) === 'day' ? 'dusk' : 'day', 'mouse'); });
-      return c;
-    });
-    const refreshTicket = (c) => {
-      const t = timeOf(c._mid);
-      c.classList.toggle('is-dusk', t === 'dusk');
-      c.classList.toggle('is-sel', c._mid === st.mapId);
-    };
-    // more stages than fit: compact tickets in a scrolling list (the focused one is kept in view)
-    const listEl = h('div', { class: 'iw-ss__list' + (tickets.length > 3 ? ' is-many' : '') }, tickets);
-
-    // ---- match options (bot skill + length)
-    const dOpts = Object.values(diffs).map((d) => [d.id, h('span', { class: 'iw-diffopt' }, h('span', { class: 'iw-pips' }, Array.from({ length: 3 }, (_, k) => h('i', { class: k < (DIFF_INFO[d.id]?.pips || 2) ? 'on' : '' }))), d.name)]);
-    const dText = h('div', { class: 'iw-setup__desc' });
-    const diffSeg = this._seg(dOpts, st.difficulty, (v) => {
-      st.difficulty = v; dText.textContent = diffText(v); restartAnim(dText, 'is-in');
-      safeCall(() => this.api.setSettings && this.api.setSettings({ difficulty: v })); updateStart();
-    });
-    dText.textContent = diffText(st.difficulty);
-    const diffRow = h('div', { class: 'iw-setrow iw-setrow--stack' }, h('div', { class: 'iw-setrow__label' }, h('i', { html: boss ? BOSS_GLYPH : GLYPHS.bot }), boss ? 'DIFFICULTY' : 'BOT SKILL'), diffSeg.el);
-    this._bind(diffRow, { id: 'difficulty', type: 'row', adjust: diffSeg.adjust, accept: diffSeg.cycle });
-    const lOpts = durations.map((d) => [d, durLabel(d)]);
-    const lenSeg = this._seg(lOpts, st.duration, (v) => {
-      st.duration = v; safeCall(() => this.api.setSettings && this.api.setSettings(boss ? { bossLength: v } : { matchLength: v })); updateStart();
-    });
-    // Zone Control always runs 5:00 (+ overtime): the length shows locked and never touches the saved Turf War length
-    const zMin = Math.round((ZONES.duration || 300) / 60);
-    const lenLock = h('div', { class: 'iw-lenlock' }, h('b', null, `${zMin}:00`), h('span', null, '+ OVERTIME'), h('em', null, 'ZONE CONTROL'));
-    const lenRow = h('div', { class: 'iw-setrow iw-setrow--stack' }, h('div', { class: 'iw-setrow__label' }, h('i', { html: GLYPHS.clock }), 'MATCH LENGTH'), lenSeg.el, lenLock);
-    const lenLocked = () => { this._sfx('ui_error', 0.15); restartAnim(lenLock, 'is-edge-r'); };
-    this._bind(lenRow, { id: 'length', type: 'row', adjust: (d) => (st.mode === 'zones' ? lenLocked() : lenSeg.adjust(d)), accept: () => (st.mode === 'zones' ? lenLocked() : lenSeg.cycle()) });
-    const matchPanel = this._panel('iw-ss__match iw-in iw-in--up', diffRow, dText, lenRow);
-
-    // ---- your weapon + your look + START
-    const lo = this._loadout();
-    const W = this._weapons()[lo.weapon];
-    const weaponChip = h('button', { class: 'iw-wchip iw-in' },
-      h('span', { class: 'iw-wchip__icon', html: weaponIcon(W.model || W.kind || lo.weapon) }),
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'WEAPON'), h('b', null, W.name)),
-      h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.pencil })));
-    this._fx(weaponChip);
-    this._bind(weaponChip, { id: 'weapon', accept: () => { this._sfx('ui_click'); this._go('loadout'); } });
-    const prof = this._profile();
-    const lookAv = h('span', { class: 'iw-lchip__av' }, h('span', { class: 'iw-lchip__blob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-lchip__squid', html: SQUID }));
-    const lookChip = h('button', { class: 'iw-wchip iw-lchip iw-in' }, lookAv,
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'SURFER'), h('b', null, prof.name)),
-      h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.hanger })));
-    this._fx(lookChip);
-    this._bind(lookChip, { id: 'look', accept: () => { this._sfx('ui_click'); this._go('locker'); } });
-    this._portraitInto(lookAv, { kind: 'head', size: 128 });
-
-    const startSub = h('span');
-    const start = this._btn({ id: 'start', label: 'START!', icon: GLYPHS.play, cls: 'iw-btn--start iw-in iw-in--pop', sound: 'ui_confirm', accept: () => this._startMatch() });
-    start.querySelector('.iw-btn__text').appendChild(h('span', { class: 'iw-btn__sub' }, startSub));
-    start.append(h('span', { class: 'iw-start__charge' }, h('i')), h('span', { class: 'iw-start__ready' }, h('i', { html: GLYPHS.check }), 'READY'), h('span', { class: 'iw-start__chev' }, h('i'), h('i'), h('i')));
-    const updateStart = () => {
-      const m = byId(st.mapId);
-      // mode · stage · time (+ the length Turf War lets you pick; bot skill sits right beside it in its own panel)
-      startSub.textContent = `${MODE_INFO[st.mode].name} · ${m ? m.name : ''} · ${TIME_INFO[timeOf(st.mapId)].label}${st.mode === 'zones' ? '' : ` · ${durLabel(st.duration)}`}`;
-      // long stage names: tighten the line a touch rather than cut it off
-      requestAnimationFrame(() => {
-        const box = startSub.parentElement;
-        if (!box || !box.isConnected) return;
-        box.classList.remove('is-tight');
-        if (box.scrollWidth > box.clientWidth + 1) box.classList.add('is-tight');
-      });
-    };
-
-    // ---- state changes
-    const renderTime = (anim) => {
-      const t = timeOf(st.mapId);
-      tgl.dataset.time = t; hero.dataset.time = t; el.dataset.time = t;
-      optDay.classList.toggle('is-on', t === 'day'); optDusk.classList.toggle('is-on', t === 'dusk');
-      timeText.textContent = TIME_INFO[t].text;
-      if (anim) { restartAnim(tgl, 'is-flip'); restartAnim(timeText, 'is-in'); }
-      updateStart();
-    };
-    const renderStage = (anim) => {
-      const m = byId(st.mapId), i = maps.indexOf(m);
-      nameEl.innerHTML = m.name.split(' ').map((w, wi) => `<span class="iw-ss__word">${[...w].map((ch, k) => `<span style="--i:${wi * 4 + k}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
-      blurbEl.textContent = m.blurb || '';
-      counter.textContent = (/^es/i.test(navigator.language || '') ? `MAPA ${i + 1} DE ${maps.length}` : `MAP ${i + 1} OF ${maps.length}`);
-      layoutMap.innerHTML = m.thumb || mapThumb(m, i + 2);
-      if (anim) { restartAnim(caption, 'is-in'); restartAnim(layoutEl, 'is-in'); restartAnim(counter, 'is-in'); }
-      renderTime(false);
-    };
-    const lockIn = () => {
-      this._sfx('ui_confirm');
-      restartAnim(start, 'is-recharge');
-      this._moveFocus(start, 'right');
-    };
-    const select = (id, how, fromEl) => {
-      const t = tickets.find((x) => x._mid === id);
-      if (st.mapId === id) {
-        if (how === 'lock') lockIn();
-        else if (how === 'click') { this._sfx('ui_click'); if (t) restartAnim(t, 'is-pick'); }
-        return;
-      }
-      st.mapId = id;
-      this._setSetting('lastStage', id);
-      tickets.forEach(refreshTicket);
-      if (t) { restartAnim(t, 'is-pick'); this._burstAt(t.querySelector('.iw-ticket__num'), { count: 9, dist: 4, size: 0.7 }); }
-      this._sfx('ui_toggle'); this._sfx('splat_small', 0.06);
-      renderStage(true);
-      showArt('stage', fromEl || t);
-      setBg();
-      restartAnim(start, 'is-recharge');
-      if (how === 'lock') lockIn();
-    };
-    const setTime = (id, time, src) => {
-      if (timeOf(id) === time) {
-        if (src === 'key' || src === 'tab') { this._sfx('ui_error', 0.15); restartAnim(tgl, time === 'day' ? 'is-edge-l' : 'is-edge-r'); }
-        return false;
-      }
-      st.times[id] = time;
-      this._setSetting('stageTimes', { ...st.times });
-      this._sfx('ui_toggle'); this._sfx(time === 'dusk' ? 'squid_in' : 'squid_out', 0.08);
-      const t = tickets.find((x) => x._mid === id);
-      if (t) { refreshTicket(t); restartAnim(t, 'is-timeflip'); }
-      if (id === st.mapId) { renderTime(true); showArt('time'); setBg(); }
-      return true;
-    };
-    this._bind(tgl, { id: 'time', type: 'row', accept: () => setTime(st.mapId, timeOf(st.mapId) === 'day' ? 'dusk' : 'day', 'toggle'), adjust: (d) => setTime(st.mapId, d < 0 ? 'day' : 'dusk', 'key') });
-    this._fx(tgl);
-    optDay.addEventListener('click', () => { this._setFocus(tgl); setTime(st.mapId, 'day', 'mouse'); });
-    optDusk.addEventListener('click', () => { this._setFocus(tgl); setTime(st.mapId, 'dusk', 'mouse'); });
-
-    const MI = MODE_INFO[st.mode];
-    const head = this._header(MI.label, { sub: boss ? `Pick a stage and the time of day · your squad of 8 vs ${BOSS_NAME}`
-      : st.mode === 'zones' ? 'Pick a stage and the time of day · 4 v 4 against bots · 5:00 + overtime' : 'Pick a stage and the time of day · 4 v 4 against bots' });
-    const el = h('div', { class: 'iw-screen iw-setup iw-ss wr-mod' + (boss ? ' is-boss' : '') },
-      bg, h('div', { class: 'iw-ss__scrim' }),
-      head,
-      h('div', { class: 'iw-ss__left' }, h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: GLYPHS.map }), 'STAGES'), listEl, matchPanel),
-      hero,
-      h('div', { class: 'iw-ss__foot' }, weaponChip, lookChip, start),
-      this._prompts([[['↑', '↓'], 'DPad', 'Stage'], [['←', '→'], null, 'Day · Dusk'], ['R', 'Y', 'Mode'], ['Enter', 'A', 'Select'], ['Esc', 'B', 'Back']]));
-    el.querySelector('.iw-prompts').children[1].querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
-
-    // ---- the mode (picked on the mode screen): the locked Zone Control length, the START line
-    const renderMode = () => {
-      el.dataset.mode = st.mode;
-      lenRow.classList.toggle('is-locked', st.mode === 'zones');
-      updateStart();
-    };
-
-    // explicit focus graph (rows with ←/→ adjust would otherwise trap the pad in a column)
-    const selTicket = () => tickets.find((x) => x._mid === st.mapId) || tickets[0];
-    const graph = new Map();
-    tickets.forEach((t, i) => graph.set(t, { up: tickets[i - 1] || null, down: tickets[i + 1] || diffRow }));
-    const lenOrDiff = () => (st.mode === 'zones' ? diffRow : lenRow);
-    graph.set(tickets[0], { up: null, down: tickets[1] || diffRow });
-    graph.set(diffRow, { up: selTicket, down: () => (st.mode === 'zones' ? start : lenRow) });
-    graph.set(lenRow, { up: diffRow, down: start });
-    graph.set(tgl, { up: null, down: start });
-    graph.set(weaponChip, { up: tgl, down: null, left: lenOrDiff, right: lookChip });
-    graph.set(lookChip, { up: tgl, down: null, left: weaponChip, right: start });
-    graph.set(start, { up: tgl, down: null, left: lookChip, right: null });
-
-    tickets.forEach(refreshTicket);
-    renderStage(false);
-    renderMode();
-    showArt('instant');
-    setBg();
-    return {
-      el, initial: selTicket(),
-      onFocus: (f) => {
-        if (f._mid && this._navFocus) select(f._mid, 'nav', f);
-        if (f._mid) f.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-      },
-      onNav: (dir) => {
-        if (dir === 'tab_prev' || dir === 'tab_next') { setTime(st.mapId, dir === 'tab_prev' ? 'day' : 'dusk', 'tab'); return true; }
-        if (dir === 'alt') { this._sfx('ui_back'); this._go('mode'); return true; }   // R / Y: back to the mode cards
-        return this._graphNav(graph, dir);
-      },
-      tick: (dt) => {
-        for (let i = tweens.length - 1; i >= 0; i--) {
-          const o = tweens[i];
-          o.t += dt;
-          if (o.t < 0) continue;
-          const k = clamp(o.t / o.dur);
-          safeCall(o.step, k);
-          if (k >= 1) { tweens.splice(i, 1); if (o.done) safeCall(o.done); }
-        }
-      },
-      destroy: () => { tweens.length = 0; },
-    };
   }
 
   _startMatch() {
@@ -1458,7 +1021,9 @@ export class Menus {
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
-      helm: { key: 'helm', title: 'CASCOS', count: SHOP_HELMETS.length + 1, names: ['Sin casco', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      helm: { key: 'helm', title: 'HELMETS', count: SHOP_HELMETS.length + 1, names: ['No helmet', ...SHOP_HELMETS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      gorro: { key: 'gorro', title: 'HATS', count: SHOP_HATS.length + 1, names: ['No hat', ...SHOP_HATS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
+      mask: { key: 'mask', title: 'MASKS', count: SHOP_MASKS.length + 1, names: ['No mask', ...SHOP_MASKS.map((x) => x.name)], art: 'portrait', kind: 'head', cause: 'hair' },
       suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
       shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'garment', kind: 'body', cause: 'outfit' },
@@ -1499,568 +1064,6 @@ export class Menus {
     return nameRow;
   }
 
-  _scr_locker() {
-    const slots = this._lockerSlots();
-    const presets = [...castPresets(), ...(Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : [])].filter((p) => p && p.style);
-    const resolve = (st) => { try { return LOOK.resolveStyle({ ...st }, 0); } catch (e) { return { ...st }; } };
-    const same = (a, b) => { for (const k in a) if (a[k] !== b[k]) return false; for (const k in b) if (a[k] !== b[k]) return false; return true; };
-    let style = this._style();
-    const tabs = LOCKER_TABS.map((t) => ({ ...t, sections: t.sections.filter((k) => (k === '_presets' ? presets.length : slots[k] && slots[k].count > 0)) })).filter((t) => t.sections.length);
-    let tabIdx = clamp(this._lockerTab || 0, 0, tabs.length - 1);
-    const sc = G.game && G.game.showcase;
-    const teamColor = () => (G.teamColors && G.teamColors[0]) || this._accent()[0];
-    const reduced = prefersReducedMotion();
-
-    const nameRow = this._nameRow();
-
-    // ---- tabs
-    const tabsEl = h('div', { class: 'iw-tabs iw-ltabs' });
-    const pill = h('span', { class: 'iw-tabs__hl' });
-    const tabBtns = tabs.map((t, i) => {
-      const b = h('button', { class: 'iw-tab' }, h('i', { html: GLYPHS[t.icon] || GLYPHS.star }), h('span', null, t.label));
-      this._bind(b, { id: 'ltab-' + t.id, type: 'tab', accept: () => selectTab(i, true), adjust: (d) => { if (selectTab(i + d, true)) this._setFocus(tabBtns[tabIdx]); } });
-      return b;
-    });
-    tabsEl.append(h('span', { class: 'iw-tabs__hint' }, this._hint('Q', 'LB')), pill, ...tabBtns, h('span', { class: 'iw-tabs__hint' }, this._hint('E', 'RB')));
-
-    // ---- grid + info
-    const gridWrap = h('div', { class: 'iw-lgrids' });
-    const infoSub = h('small'), infoName = h('b'), infoText = h('span', { class: 'iw-linfo__text' });
-    const infoEq = h('em', { class: 'iw-linfo__eq' }, h('i', { html: GLYPHS.check }), 'WEARING');
-    const info = h('div', { class: 'iw-linfo' }, h('div', { class: 'iw-linfo__head' }, h('div', { class: 'iw-linfo__names' }, infoSub, infoName), infoEq), infoText);
-    const panel = this._panel('iw-lpanel iw-in', gridWrap, info);
-
-    // ---- footer: shuffle + done
-    const shuffle = this._btn({ id: 'shuffle', label: 'SHUFFLE', icon: GLYPHS.dice, cls: 'iw-btn--ghost iw-lbtn iw-lbtn--dice', sound: null, accept: () => randomise() });
-    shuffle.appendChild(h('span', { class: 'iw-lbtn__key' }, this._hint('R', null)));
-    const done = this._btn({ id: 'done', label: 'DONE', icon: GLYPHS.check, cls: 'iw-btn--primary iw-lbtn', sound: 'ui_confirm', accept: () => this._back() });
-    const saved = h('span', { class: 'iw-lsaved' }, h('i', { html: GLYPHS.check }), h('span', null, 'Saves automatically'));
-    const foot = h('div', { class: 'iw-lfoot iw-in iw-in--up' }, shuffle, saved, done);
-    const body = h('div', { class: 'iw-locker__body' }, tabsEl, panel, foot);
-
-    // ---- right side: the kid's name tag (editable) above the pedestal, drag hint below, the current look as chips
-    const spinHint = h('div', { class: 'iw-lspin iw-in iw-in--up' }, h('i', { html: GLYPHS.rotate }),
-      h('span', { class: 'iw-kbm' }, 'DRAG TO SPIN'), h('span', { class: 'iw-padg', html: padGlyph('RS') + '<b>SPIN</b>' }));
-    const sheet = h('div', { class: 'iw-lsheet' });
-    const tag = h('div', { class: 'iw-ltag iw-in iw-in--down' }, h('span', { class: 'iw-ltag__blob', html: splatSVG({ seed: 44, cls: 'iw-fa', r: 60, arms: 9, drops: 3 }) }), nameRow, sheet);
-
-    const el = h('div', { class: 'iw-screen iw-locker' },
-      h('div', { class: 'iw-scrim-left' }),
-      this._header('LOCKER', { sub: 'Choose your surfer' }),
-      body, tag, spinHint,
-      this._prompts([['Enter', 'A', 'Wear'], [['Q', 'E'], null, 'Tabs'], ['R', null, 'Shuffle'], ['Esc', 'B', 'Done']]));
-    el.querySelector('.iw-prompts').children[1].querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
-
-    // ---- tiles
-    let tiles = [];
-    let gen = 0;
-    const handles = [];
-    // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, guns: style.guns, suit: style.suit | 0, pants: style.pants | 0,
-      // a bare-headed surfer keeps no hood; picking a hooded one gives that surfer's own hood back
-      hood: st.hood === LOOK.NO_HOOD ? LOOK.NO_HOOD : style.hood === LOOK.NO_HOOD ? 0 : style.hood | 0, helm: style.helm | 0 });
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve({ ...dressed(presets[t._i].style), suit: 0, hood: presets[t._i].style.hood || 0, helm: 0 }) : cardLook(t._sec.key, t._i, style));
-    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
-    const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
-    const fallbackArt = (sec, i) => {
-      if (sec.art === 'hairc') return skinSwatch(LOOK.HAIR_COLORS[i]);
-      if (sec.art === 'skin') return skinSwatch(LOOK.SKIN_TONES[i]);
-      if (sec.art === 'iris') return irisSwatch(LOOK.IRIS[i]);
-      if (sec.art === 'garment') return GARMENTS[sec.key](i);
-      if (sec.key === 'outfit') return outfitIcon(LOOK.OUTFITS[i]);
-      return `<span class="iw-ltile__squid">${SQUID}</span>`;
-    };
-    const makeTile = (sec, i, n) => {
-      const t = h('button', { class: `iw-ltile iw-ltile--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : sec.art === 'hairc' ? 'skin' : sec.art} iw-rowin`, style: { '--i': n, '--tilt': `${[-1.4, 1, -0.6, 1.3, -1, 0.7][n % 6]}deg` } },
-        h('span', { class: 'iw-ltile__blob', html: splatSVG({ seed: 90 + n * 7, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-ltile__art', html: fallbackArt(sec, i) }),
-        sec.art === 'portrait' || sec.art === 'garment' || sec.key === '_presets' ? h('span', { class: 'iw-ltile__name' }, optName(sec, i)) : null,
-        h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
-      t._sec = sec; t._i = i;
-      t.dataset.cur = 'own';
-      if (sec.art === 'garment') t.classList.add('wr-garment');
-      if (sec.key !== '_presets' && !this._owns(sec.key, i)) { t.classList.add('is-locked'); t.appendChild(this._priceTag(priceOf(sec.key, i))); }
-      if (sec.key === '_presets') {
-        const toon = presets[i].style.toon;
-        if (!this._owns('surfer', toon)) {
-          const lv = levelNeeded(G.game?.profile, toon);
-          t.classList.add('is-locked');
-          t.appendChild(lv ? h('span', { class: 'wr-price wr-price--lv' }, `LEVEL ${lv}`) : this._priceTag(priceOf('surfer', toon)));
-        }
-      }
-      this._fx(t, { tilt: 12 });
-      this._bind(t, { id: `lt-${sec.key}-${i}`, accept: () => wear(t) });
-      return t;
-    };
-    // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' || sec.key === 'helm' || sec.art === 'garment' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
-    const buildTab = (dirSign) => {
-      if (tiles.length) untry();
-      for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-      gridWrap.innerHTML = '';
-      tiles = [];
-      const tab = tabs[tabIdx];
-      for (const k of tab.sections) {
-        const sec = k === '_presets' ? { key: '_presets', title: 'CHOOSE YOUR SURFER', count: presets.length, art: 'portrait', kind: 'bust', cause: 'preset' } : slots[k];
-        const grid = h('div', { class: `iw-lgrid iw-lgrid--${sec.art === 'portrait' || sec.art === 'garment' ? sec.kind : 'swatch'}`, style: { '--cols': cols(sec) } });
-        for (let i = 0; i < sec.count; i++) { const t = makeTile(sec, i, tiles.length); tiles.push(t); grid.appendChild(t); }
-        gridWrap.appendChild(h('section', { class: 'iw-lsec', style: { '--dir': dirSign } },
-          h('div', { class: 'iw-lsec__title' }, h('span', null, sec.title), h('small', null, `${sec.count} ${sec.key === '_presets' ? 'LOOKS' : 'OPTIONS'}`)), grid));
-      }
-      refresh();
-      requestPortraits();
-    };
-    const refresh = () => {
-      for (const t of tiles) t.classList.toggle('is-on', isOn(t));
-      if (this._focus && this._focus._sec) showInfo(this._focus);
-      renderSheet();
-    };
-    // live 3D portraits: every tile shows *your* kid wearing that option (presets show the preset look)
-    const requestPortraits = (retry = 0) => {
-      if (!sc || !sc.portrait) return;
-      const g = ++gen;
-      for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-      const col = teamColor();
-      for (const t of tiles) {
-        const sec = t._sec;
-        if (sec.art !== 'portrait' && sec.art !== 'garment') continue;
-        const cloth = sec.art === 'garment';
-        // clothes: your surfer without hood, helmet or costume, so nothing hides or cuts the piece
-        const look = cloth ? { ...tileStyle(t), toon: 99, hood: 0, helm: 0, suit: 0 } : tileStyle(t);
-        const hd = safeCall(() => sc.portrait({ style: look, color: col, kind: sec.kind, size: cloth ? 512 : sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
-          if (!cv || g !== gen || !t.isConnected) return;
-          if (cloth) cv = cropGarment(cv, sec.key);
-          const art = t.querySelector('.iw-ltile__art');
-          const wrap = h('span', { class: 'iw-ltile__pic' + (t.classList.contains('has-pic') ? ' is-swap' : '') });
-          wrap.appendChild(cv);
-          const old = art.querySelector('.iw-ltile__pic');
-          art.appendChild(wrap);
-          t.classList.add('has-pic');
-          if (old) setTimeout(() => old.remove(), 260);
-        }));
-        handles.push(hd);
-      }
-      // a card still showing the droplet after a few seconds asks again (twice at most)
-      if (retry < 2) setTimeout(() => {
-        if (g !== gen || !tiles.some((t) => t.isConnected && (t._sec.art === 'portrait' || t._sec.art === 'garment') && !t.classList.contains('has-pic'))) return;
-        requestPortraits(retry + 1);
-      }, 6000);
-    };
-    const showInfo = (t) => {
-      const sec = t._sec, i = t._i;
-      infoSub.textContent = sec.key === '_presets' ? 'SURFER' : sec.title;
-      infoName.textContent = optName(sec, i);
-      infoText.textContent = sec.key === '_presets' ? (presets[i].blurb || '') : `${i + 1} of ${sec.count}`;
-      info.classList.toggle('is-on', isOn(t));
-      restartAnim(info, 'is-swap');
-    };
-    // the current look as a sticker sheet (one chip per slot)
-    const renderSheet = () => {
-      const rows = [['suit', 'COSTUME'], ['helm', 'CASCO'], ['pants', 'BOTTOMS'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
-      sheet.innerHTML = '';
-      for (const [k, label] of rows) {
-        const sec = slots[k], i = style[k] | 0;
-        const dot = sec.art === 'hairc' ? `<i class="iw-lsheet__dot" style="background:${LOOK.HAIR_COLORS[i]}"></i>` : sec.art === 'skin' ? `<i class="iw-lsheet__dot" style="background:${LOOK.SKIN_TONES[i]}"></i>`
-          : sec.art === 'iris' ? `<i class="iw-lsheet__dot" style="background:linear-gradient(${LOOK.IRIS[i][0]},${LOOK.IRIS[i][1]})"></i>`
-            : k === 'outfit' ? `<i class="iw-lsheet__dot" style="background:linear-gradient(135deg,${LOOK.OUTFITS[i].shirt} 50%,${LOOK.OUTFITS[i].shorts} 50%)"></i>` : '';
-        sheet.appendChild(h('div', { class: 'iw-lsheet__row', html: `<small>${label}</small>${dot}<b>${esc(optName(sec, i))}</b>` }));
-      }
-    };
-
-    // ---- actions
-    const wallet = this._coinsPill();
-    const bar = this._buyBar(wallet);
-    el.append(wallet, bar.el);
-    // back to what is really worn (after trying something on)
-    let peek = false;   // trying on a surfer that is still locked by level (no BUY bar to remember it)
-    const untry = () => { if (!bar.item && !peek) return; peek = false; bar.hide(); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, 'outfit')); };
-    const apply = (next, cause, fromEl) => {
-      bar.hide(); peek = false;
-      next = resolve(next);
-      if (same(next, style)) { this._sfx('ui_click'); if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause)); if (fromEl) restartAnim(fromEl, 'is-pick'); return false; }
-      style = next;
-      this._saveStyle(style);
-      if (sc && sc.setStyle) safeCall(() => sc.setStyle(style, cause));
-      this._sfx('ui_confirm'); this._sfx('splat_small', 0.06);
-      if (fromEl) { restartAnim(fromEl, 'is-pick'); this._burstAt(fromEl, { count: 10, dist: 6, size: 0.9 }); }
-      restartAnim(saved, 'is-on');
-      refresh();
-      requestPortraits();
-      return true;
-    };
-    const wear = (t) => {
-      if (t._sec.key === '_presets') {
-        const look = dressed(presets[t._i].style), toon = presets[t._i].style.toon;
-        if (this._owns('surfer', toon)) { apply(look, 'preset', t); return; }
-        // locked: show it on the big surfer; coins are spent only with the BUY button
-        this._sfx('ui_click'); restartAnim(t, 'is-pick');
-        if (sc && sc.setStyle) safeCall(() => sc.setStyle(resolve(look), 'preset'));
-        const lv = levelNeeded(G.game?.profile, toon);
-        if (lv) { bar.hide(); peek = true; this.toast(`Reach level ${lv} to unlock`); return; }
-        bar.show('surfer', toon, presets[t._i].name, () => { apply(look, 'preset', t); t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove(); });
-      }
-      else if (!this._owns(t._sec.key, t._i)) {
-        // try it on the big surfer; the BUY bar does the spending
-        const { key, cause } = t._sec, i = t._i;
-        this._sfx('ui_click'); restartAnim(t, 'is-pick');
-        if (sc && sc.setStyle) safeCall(() => sc.setStyle(pickLook(key, i, style), cause));
-        bar.show(key, i, optName(t._sec, i), () => {
-          apply(pickLook(key, i, style), cause, t);
-          t.classList.remove('is-locked'); t.querySelector('.wr-price')?.remove();
-        });
-      }
-      else apply(pickLook(t._sec.key, t._i, style), t._sec.cause, t);
-    };
-    const randomise = () => {
-      const roll = LOOK.randomStyle ? LOOK.randomStyle(Math.random) : Object.fromEntries(Object.values(slots).filter((s) => s.count).map((s) => [s.key, (Math.random() * s.count) | 0]));
-      this._sfx('ui_toggle');
-      restartAnim(shuffle, 'is-roll');
-      if (roll.gun !== undefined) roll.gun = style.gun | 0;   // water-gun colours are not part of the Locker: keep them
-      if (style.guns) roll.guns = style.guns;
-      // shuffle only ever puts on what you own
-      const mine = (st) => wearable(G.game?.profile, st);
-      if (!apply(mine(roll), 'random', null)) apply(mine(LOOK.randomStyle ? LOOK.randomStyle(Math.random) : roll), 'random', null);
-      if (!reduced) this._burstAt(shuffle.querySelector('.iw-btn__icon'), { count: 12, dist: 7, size: 1 });
-    };
-
-    // ---- tab switching (keeps the equipped tile under the cursor when switching from the grid)
-    const movePill = (instant) => {
-      const b = tabBtns[tabIdx];
-      if (!b || !b.offsetWidth) return;
-      if (instant) pill.classList.add('is-instant');
-      pill.style.transform = `translateX(${b.offsetLeft}px)`;
-      pill.style.width = `${b.offsetWidth}px`;
-      if (instant) { void pill.offsetWidth; pill.classList.remove('is-instant'); } // eslint-disable-line no-void
-    };
-    const selectTab = (i, sound) => {
-      if (i < 0 || i >= tabs.length) { if (sound) this._sfx('ui_error', 0.15); return false; }
-      if (i === tabIdx && tiles.length) return false;
-      const dirSign = i >= tabIdx ? 1 : -1;
-      tabIdx = i; this._lockerTab = i;
-      tabBtns.forEach((b, k) => b.classList.toggle('is-sel', k === i));
-      restartAnim(pill, 'is-move');
-      movePill(false);
-      if (sound) this._sfx('ui_toggle');
-      buildTab(dirSign);
-      return true;
-    };
-    tabBtns.forEach((b, k) => b.classList.toggle('is-sel', k === tabIdx));
-    buildTab(1);
-    const equippedTile = () => tiles.find((t) => t.classList.contains('is-on')) || tiles[0];
-
-    return {
-      el,
-      initial: () => equippedTile(),
-      afterMount: () => {
-        movePill(true);
-        if (sc && sc.showLocker) safeCall(() => sc.showLocker(style, teamColor(), this._loadout().weapon));
-      },
-      onFocus: (f) => { if (f._sec) showInfo(f); },
-      onNav: (dir) => {
-        if (dir === 'tab_prev' || dir === 'tab_next') {
-          const onTab = this._focus && this._focus.dataset.nav === 'tab';
-          if (selectTab(tabIdx + (dir === 'tab_next' ? 1 : -1), true)) this._setFocus(onTab ? tabBtns[tabIdx] : equippedTile(), { snap: false });
-          else restartAnim(tabsEl, dir === 'tab_next' ? 'is-edge-r' : 'is-edge-l');
-          return true;
-        }
-        if (dir === 'alt') { randomise(); return true; }
-        return false;
-      },
-      destroy: () => {
-        untry();
-        gen++;
-        for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
-        const inp = nameRow._input;
-        if (document.activeElement === inp) inp.blur();
-        // the loadout / online hub keep the kid on the pedestal (camera glides over); the lobby takes the stage back
-        // itself; anything else sends it back into the ink
-        if (sc && !['loadout', 'online', 'lobby'].includes(this.current)) safeCall(() => sc.hide());
-      },
-    };
-  }
-
-
-  // ================================================================ SCREEN: loadout
-  _scr_loadout(opts = {}) {
-    const inPractice = !!safeCall(() => this.api.isPractice && this.api.isPractice());
-    const Ws = this._weapons();
-    const order = this._weaponOrder().filter((id) => Ws[id]);
-    let equipped = this._loadout().weapon;
-    let shown = equipped;
-    const specials = this._specials();
-    const classOf = (w) => w.class || KIND_LABEL[w.kind] || (w.kind ? w.kind[0].toUpperCase() + w.kind.slice(1) : '');
-    // "NEW" stickers for weapons the player hasn't looked at yet (the original four count as seen)
-    const s0 = this._settings();
-    const seen = new Set(Array.isArray(s0.seenWeapons) ? s0.seenWeapons : ['shooter', 'roller', 'charger', 'blaster']);
-    const markSeen = (id) => { if (seen.has(id)) return; seen.add(id); this._setSetting('seenWeapons', [...seen]); };
-    const prof = this._profile();
-
-    // ---- weapon cards (grid scales 4 → 9+: 4 columns up to 8, then 5, compact past one screen)
-    const n = order.length;
-    const cols = n <= 4 ? Math.max(1, n) : n <= 8 ? 4 : n <= 12 ? 6 : 7;   // 9–12 weapons: two rows of six
-    const compact = n > cols;
-    const cards = order.map((id, i) => {
-      const w = Ws[id];
-      const isNew = !seen.has(id);
-      const c = h('button', { class: 'iw-wcard iw-in iw-in--pop' + (id === equipped ? ' is-equipped' : '') + (isNew ? ' is-new' : ''), style: { '--tilt': `${[-1.5, 1, -0.8, 1.4, -1.1][i % 5]}deg` } },
-        h('span', { class: 'iw-wcard__ink' }),
-        h('span', { class: 'iw-wcard__blob', html: splatSVG({ seed: 40 + i * 3, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-wcard__icon' + (w.thumb ? ' wr-thumb' : ''), html: w.thumb ? `<img src="${w.thumb}" alt="">` : weaponIcon(w.kind || id) }),
-        h('span', { class: 'iw-wcard__name' }, w.name),
-        h('span', { class: 'iw-wcard__kind' }, classOf(w)),
-        h('span', { class: 'iw-wcard__eq', html: GLYPHS.check }),
-        isNew ? h('span', { class: 'iw-wcard__new' }, 'NEW!') : null,
-        h('span', { class: 'iw-wcard__glare' }));
-      c.dataset.cur = 'own';
-      if (!this._owns('weapon', id)) { c.classList.add('is-locked'); c.appendChild(this._priceTag(priceOf('weapon', id))); }
-      this._fx(c, { tilt: 14 });
-      this._bind(c, { id: 'w-' + id, accept: () => {
-        if (!this._owns('weapon', id)) {
-          this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id);
-          safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style));
-          bar.show('weapon', id, Ws[id].name, () => { c.classList.remove('is-locked'); c.querySelector('.wr-price')?.remove(); c.click(); });
-          return;
-        }
-        bar.hide();
-        if (equipped === id) { this._sfx('ui_click'); restartAnim(c, 'is-pick'); render(id); safeCall(() => G.game?.showcase?.showLoadout?.(id, G.teamColors?.[0], G.game?.profile?.style)); return; }
-        equipped = id;
-        safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
-        this._sfx('ui_confirm'); this._sfx('splat_small');
-        cards.forEach((x) => x.classList.toggle('is-equipped', x === c));
-        restartAnim(c, 'is-pick');
-        this._burstAt(c, { count: 14, dist: 8, size: 1.1 });
-        render(id);
-      } });
-      c._wid = id;
-      return c;
-    });
-
-    // ---- detail panel
-    const kind = h('span', { class: 'iw-wd__kind' });
-    const nm = h('span', { class: 'iw-wd__name iw-display' });
-    const eqBadge = h('span', { class: 'iw-wd__eq' }, h('i', { html: GLYPHS.check }), 'EQUIPPED');
-    const cmpBadge = h('span', { class: 'iw-wd__cmp' }, h('i', { class: 'iw-wd__cmpdot' }), 'vs ', h('b'));
-    const blurb = h('p', { class: 'iw-wd__blurb' });
-    const statEls = STAT_LABELS.map(([k, label], i) => {
-      const bar = h('span', { class: 'iw-stat__bar' }, h('i', { class: 'iw-stat__ghost' }), h('i', { class: 'iw-stat__fill' }), h('i', { class: 'iw-stat__ticks' }));
-      const num = h('b', { class: 'iw-stat__num' }, '0');
-      const delta = h('em', { class: 'iw-stat__delta' });
-      const row = h('div', { class: 'iw-stat', style: { '--i': i } }, h('span', { class: 'iw-stat__label' }, h('i', { html: STAT_ICONS[k] || GLYPHS.star }), label), bar, num, delta);
-      return { k, row, bar, num, delta, cur: 0, target: 0, shownInt: -1 };
-    });
-    // sub picker: Enter / click cycles, ← → steps through every sub (saved to the profile)
-    const subIcon = h('span', { class: 'iw-kit__icon' }), subName = h('b'), subBlurb = h('span'), subLine = h('em', { class: 'wr-kit__line' });
-    const subChip = h('div', { class: 'iw-kit iw-kit--pick' }, subIcon,
-      h('div', null, h('small', null, 'SUB ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), subName, subLine, subBlurb));
-    const subOrder = this.api.subOrder || ['bomb'];
-    const renderSub = () => {
-      const sb = this._sub();
-      subIcon.innerHTML = SUB_ICONS[sb.id] || SUB_ICONS.bomb;
-      subName.textContent = sb.name;
-      subLine.textContent = KIT_LINES[sb.id] || '';
-      subBlurb.textContent = `${sb.blurb || ''} Uses ${Math.round(sb.inkCost)}% of your water.`;
-    };
-    const cycleSub = (d) => {
-      const i = subOrder.indexOf(this._sub().id);
-      safeCall(() => this.api.setLoadout && this.api.setLoadout({ sub: subOrder[(i + d + subOrder.length) % subOrder.length] }));
-      this._sfx('ui_toggle');
-      renderSub();
-      restartAnim(subChip, 'is-swap');
-    };
-    this._bind(subChip, { id: 'subpick', type: 'row', accept: () => cycleSub(1), adjust: (d) => cycleSub(d) });
-    renderSub();
-    const spIcon = h('span', { class: 'iw-kit__icon' });
-    const spName = h('b'); const spBlurb = h('span'); const spCost = h('em', { class: 'iw-kit__cost' }), spLine = h('em', { class: 'wr-kit__line' });
-    const spChip = h('div', { class: 'iw-kit iw-kit--pick' }, spIcon, h('div', null, h('small', null, 'SPECIAL ', h('i', { class: 'iw-kit__hint' }, '◀ ▶ CHANGE')), h('div', { class: 'iw-kit__row' }, spName, spCost), spLine, spBlurb));
-    const spOrder = this.api.specialOrder || Object.keys(specials);
-    const renderSp = () => {
-      const sp = this._special();
-      spIcon.innerHTML = specialIcon(sp.id);
-      spName.textContent = sp.name;
-      spLine.textContent = KIT_LINES[sp.id] || '';
-      spBlurb.textContent = sp.blurb || '';
-    };
-    const cycleSp = (d) => {
-      const i = spOrder.indexOf(this._special().id);
-      safeCall(() => this.api.setLoadout && this.api.setLoadout({ special: spOrder[(i + d + spOrder.length) % spOrder.length] }));
-      this._sfx('ui_toggle');
-      renderSp();
-      restartAnim(spChip, 'is-swap');
-    };
-    this._bind(spChip, { id: 'specialpick', type: 'row', accept: () => cycleSp(1), adjust: (d) => cycleSp(d) });
-    const detail = this._panel('iw-wd iw-in is-enter',
-      h('div', { class: 'iw-wd__head' }, h('div', null, kind, nm), h('div', { class: 'iw-wd__badges' }, cmpBadge, eqBadge)),
-      blurb,
-      h('div', { class: 'iw-wd__stats' }, statEls.map((s) => s.row)),
-      );
-    const kitsEl = h('div', { class: 'iw-wd__kits' }, subChip, spChip);
-
-    // ---- colour of the weapon on show: every weapon remembers its own (style.guns)
-    const COLS = LOOK.GUN_SKINS, COL_NAMES = LOOK.GUN_SKIN_NAMES;
-    const swatchOf = (i) => (COLS[i] ? COLS[i].a : '#f3e7c9');
-    const colorOf = (id) => { const st = this._style(); return (st.guns?.[id] ?? st.gun) | 0; };
-    const paintSwatches = () => swatches.forEach((b, i) => b.classList.toggle('is-on', i === colorOf(shown)));
-    const toggleColors = (open) => {
-      detail.classList.toggle('is-coloring', open);
-      colorBtn.lastChild.textContent = open ? 'DONE' : 'COLOR';
-      if (open) paintSwatches();
-    };
-    const swatches = COLS.map((_, i) => {
-      const b = h('button', { class: 'iw-wsw' }, h('i', { style: { background: swatchOf(i) } }), h('span', null, COL_NAMES[i]));
-      this._bind(b, { id: 'col-' + i, accept: () => {
-        const st = this._style();
-        const next = { ...st, guns: { ...(st.guns || {}), [shown]: i } };
-        this._saveStyle(next);
-        this._sfx('ui_confirm'); restartAnim(b, 'is-pick');
-        paintSwatches(); paintGun(shown);
-        safeCall(() => G.game?.showcase?.showLoadout?.(shown, G.teamColors?.[0], next));
-      } });
-      return b;
-    });
-    const colorBtn = h('button', { class: 'iw-wcolor' }, h('span', { class: 'iw-wcolor__dots' }, [1, 2, 3, 4].map((i) => h('i', { style: { background: swatchOf(i) } }))), h('b', null, 'COLOR'));
-    this._bind(colorBtn, { id: 'colorbtn', accept: () => { this._sfx('ui_click'); toggleColors(!detail.classList.contains('is-coloring')); } });
-    detail.append(h('div', { class: 'iw-wswatches' }, swatches), colorBtn);
-
-    const wallet = this._coinsPill();
-    const bar = this._buyBar(wallet);
-    // the chosen weapon, big in the middle, its name behind it; your surfer (holding what is equipped) on the right
-    const word = h('div', { class: 'wr-mod__word' });
-    const heroEl = h('div', { class: 'wr-mod__hero' });
-    // the surfer in that column is the live 3D one (showcase). The big gun is one in-engine picture for every colour,
-    // so changing colour never moves, resizes or restyles it; the old picture stays up until the new one is ready
-    const gunTint = h('div', { class: 'wr-mod__gun wr-mod__gun--tint' });
-    let tintFor = null, tintSeq = 0, onScreen = null;
-    const paintGun = (id) => {
-      const key = `${id}|${colorOf(id)}`;
-      if (key === tintFor) return;
-      tintFor = key;
-      const seq = ++tintSeq;
-      safeCall(() => G.game.showcase.portrait({ style: this._style(), color: this._accent()[0], kind: 'gun', size: 512, weapon: id }, (cv) => {
-        if (!cv || seq !== tintSeq) return;
-        gunTint.replaceChildren(h('span', { class: 'iw-portrait' }, cv));
-        if (onScreen !== id) { onScreen = id; restartAnim(gunTint, 'is-in'); }
-      }));
-    };
-    let entered = false;
-    const render = (id) => {
-      const first = shown === id && !entered;
-      shown = id;
-      const w = Ws[id], eqW = Ws[equipped];
-      kind.textContent = classOf(w).toUpperCase();
-      nm.textContent = w.name;
-      word.textContent = w.name.split(' ')[0].toUpperCase();
-      paintGun(id);
-      blurb.textContent = w.blurb || '';
-      detail.classList.toggle('is-equipped', id === equipped);
-      detail.classList.toggle('is-compare', id !== equipped);
-      cmpBadge.lastChild.textContent = eqW.name;
-      for (const s of statEls) {
-        const v = clamp((w.stats && w.stats[s.k]) || 0);
-        const g = clamp((eqW.stats && eqW.stats[s.k]) || 0);
-        s.target = v * 100;
-        if (entered) s.bar.style.setProperty('--v', v.toFixed(3));
-        s.bar.style.setProperty('--g', (id === equipped ? 0 : g).toFixed(3));
-        const up = id !== equipped && v > g + 0.01, down = id !== equipped && v < g - 0.01;
-        s.bar.classList.toggle('is-up', up); s.bar.classList.toggle('is-down', down);
-        s.num.classList.toggle('is-up', up); s.num.classList.toggle('is-down', down);
-        const d = Math.round((v - g) * 100);
-        s.delta.textContent = up ? `+${d}` : down ? `${d}` : '';
-        s.delta.className = 'iw-stat__delta' + (up ? ' is-up' : down ? ' is-down' : '');
-      }
-      renderSp();
-      renderSub();
-      spCost.textContent = w.specialCost ? `${Math.round(w.specialCost)}p` : '';
-      spCost.title = 'Ground points to fill the special gauge';
-      colorBtn.hidden = !this._owns('weapon', id);
-      toggleColors(false);
-      markSeen(id);
-      if (!first) restartAnim(detail, 'is-swap');
-    };
-    render(equipped);
-
-    // practice: from the lobby it starts a solo session on a random stage; mid-practice it drops you back in (whatever
-    // you equip here is already in your hands)
-    const goPractice = () => {
-      if (this._starting) return;
-      if (inPractice) { this._resume(); return; }
-      this._starting = true;
-      this._burstAt(practiceBtn, { count: 16, dist: 10, size: 1.3, ring: true });
-      this._sfx('splat_big');
-      this._runWipe(() => {
-        this._starting = false;
-        safeCall(() => this.api.startPractice && this.api.startPractice());
-        if (this.current === 'loadout') this.show(null, { instantLeave: true });
-      });
-    };
-    const practiceBtn = this._btn({
-      id: 'practice', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary iw-loadout__practice iw-in iw-in--down', sound: 'ui_confirm', tilt: -1.2,
-      label: inPractice ? 'BACK TO PRACTICE' : 'PRACTICE',
-      sub: inPractice ? 'Your picks are already equipped' : 'Try this loadout on a random stage',
-      accept: goPractice,
-    });
-    // ---- your squidkid (→ locker)
-    const lookAv = h('span', { class: 'iw-lchip__av' }, h('span', { class: 'iw-lchip__blob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-lchip__squid', html: SQUID }));
-    const lookChip = inPractice ? null : h('button', { class: 'iw-wchip iw-lchip iw-lchip--sm iw-in iw-in--down' }, lookAv,
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'SURFER'), h('b', null, prof.name)),
-      h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.hanger }), 'LOCKER'));
-    if (lookChip) {
-      this._fx(lookChip);
-      this._bind(lookChip, { id: 'look', accept: () => { this._sfx('ui_click'); this._go('locker'); } });
-      this._portraitInto(lookAv, { kind: 'head', size: 128 });
-    }
-    const grid = h('div', { class: 'iw-wgrid' + (compact ? ' is-compact' : ''), style: { '--cols': cols } }, cards);
-    // there are more weapons than fit: arrows at both ends of the bar and a note that goes once you have scrolled
-    const slide = (d) => { this._sfx('ui_click'); grid.scrollBy({ left: d * grid.clientWidth * 0.8, behavior: 'smooth' }); };
-    const arrow = (d, cls, glyph, label) => h('button', { class: 'wr-warrow ' + cls, 'aria-label': label, onclick: () => slide(d) }, glyph);
-    const more = h('button', { class: 'wr-wmore', onclick: () => slide(1) }, `Swipe to see all ${n} weapons ›`);
-    grid.addEventListener('scroll', () => { if (grid.scrollLeft > 40) more.classList.add('is-gone'); }, { passive: true });
-    const arrows = [arrow(-1, 'wr-warrow--l', '‹', 'Previous weapons'), arrow(1, 'wr-warrow--r', '›', 'More weapons'), more];
-    const el = h('div', { class: 'iw-screen iw-loadout wr-mod' },
-      h('div', { class: 'wr-mod__bg' }), word, h('i', { class: 'wr-mod__ring' }), gunTint, heroEl, ...arrows,
-      this._header('LOADOUT', { sub: inPractice ? 'Swap weapons and subs mid-practice — changes apply straight away' : 'Pick your weapon, sub and special — your surfer shows it off on the right' }),
-      practiceBtn, kitsEl,
-      h('div', { class: 'iw-loadout__body' },
-        h('div', { class: 'iw-seclabel iw-in' }, h('i', { html: WEAPON_ICONS.shooter }), 'WEAPON', h('span', { class: 'iw-seclabel__count' }, `${order.indexOf(equipped) + 1} / ${n}`)),
-        grid,
-        detail),
-      lookChip ? h('div', { class: 'iw-loadout__look' }, lookChip) : null,
-      this._prompts(opts.quick ? [['Enter', 'A', 'Equip'], ['Esc', 'B', 'Resume']] : [['Enter', 'A', 'Equip'], ['P', 'Y', inPractice ? 'Resume' : 'Practice'], ['Esc', 'B', 'Back']]));
-    el.append(wallet, bar.el);
-    const countEl = el.querySelector('.iw-seclabel__count');
-    let enterT = 0;
-    return {
-      el,
-      initial: cards[order.indexOf(equipped)] || cards[0],
-      onNav: (dir) => { if (dir === 'alt') { this._sfx('ui_confirm'); this._press(practiceBtn); goPractice(); return true; } return false; },
-      // opened straight from practice play (L / View): back goes back into the game
-      onBack: opts.quick ? () => { if (performance.now() - this._shownAt > 200) this._resume(); } : undefined,
-      onFocus: (f) => {
-        if (f._wid && f._wid !== shown) render(f._wid);
-        if (f._wid) { countEl.textContent = `${order.indexOf(f._wid) + 1} / ${n}`; if (f.classList.contains('is-new')) { f.classList.remove('is-new'); f.classList.add('was-new'); } }
-      },
-      afterMount: () => {
-        // stat bars grow in from zero once the panel has popped in
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          entered = true;
-          for (const s of statEls) s.bar.style.setProperty('--v', (s.target / 100).toFixed(3));
-        }));
-      },
-      tick: (dt) => {
-        enterT += dt;
-        if (enterT > 1.6 && detail.classList.contains('is-enter')) detail.classList.remove('is-enter');
-        for (const s of statEls) {
-          if (!entered) continue;
-          const delay = detail.classList.contains('is-enter') ? 0.3 + s.row.style.getPropertyValue('--i') * 0.07 : 0;
-          if (enterT < delay) continue;
-          s.cur += (s.target - s.cur) * (1 - Math.exp(-dt * 9));
-          if (Math.abs(s.target - s.cur) < 0.4) s.cur = s.target;
-          const n = Math.round(s.cur);
-          if (n !== s.shownInt) { s.shownInt = n; s.num.textContent = String(n); }
-        }
-      },
-      destroy: () => {},
-    };
-  }
 
   // ================================================================ controls: segmented / slider / toggle
   _seg(options, value, onChange) {
@@ -2214,7 +1217,7 @@ export class Menus {
       const tab = SETTINGS_TABS[tabIdx];
       tab.rows.forEach((r, i) => {
         let ctrl;
-        if (r.type === 'link') ctrl = { el: h('span', { class: 'iw-row__link' }, 'VIEW', h('i', { html: GLYPHS.next })), accept: () => { this._sfx('ui_click'); this._go('howto'); } };
+        if (r.type === 'link') ctrl = { el: h('span', { class: 'iw-row__link' }, 'VIEW', h('i', { html: GLYPHS.next })), accept: () => { this._sfx('ui_click'); if (r.label === 'How to play' && this.api.startGuide && !(G.match && !G.match.attract)) this.api.startGuide(); else this._go('howto'); } };
         else if (r.type === 'slider') ctrl = this._slider(r, s[r.key]);
         else if (r.type === 'toggle') ctrl = this._toggle(r, s[r.key]);
         else {
@@ -2336,7 +1339,7 @@ export class Menus {
       ['Jump', null, K('SPACE'), padGlyph('A')],
       ['Aim bomb · release to throw', 'hold', K('RMB', 'or', 'E'), padGlyph('RB')],
       ['Special', null, K('F', 'or', 'Q'), padGlyph('Y')],
-      ['"Yeah!" cheer', null, K('C'), padGlyph('LS').replace(/>[^<]*</, '>↑<')],
+      ['Team cheer', null, K('C'), padGlyph('LS').replace(/>[^<]*</, '>↑<')],
       ['Map', 'hold', K('TAB'), padGlyph('View')],
       ['Pause', null, K('ESC'), padGlyph('Start')],
     ];
@@ -2355,7 +1358,7 @@ export class Menus {
     const rules = [
       ['turf', 'Soak the ground', 'Soak the ground in your team’s color. When time runs out, the team with the most ground wins.'],
       ['swim', 'Dive to refill', 'Hold SURF on your own water: you become a drop, move fast, hide and refill your tank.'],
-      ['enemy', 'Surf over the rest', 'Hold SURF anywhere else to ride your board — and shoot from it. It lasts 4 seconds, then recharges.'],
+      ['enemy', 'Surf over the rest', 'Hold SURF anywhere else and your propulsor carries you, over gaps too. Jump and hold SURF to dive into the floor as a shark. 4 seconds, then it recharges.'],
       ['climb', 'Climb soaked walls', 'Soak a wall, then glide straight up it as a drop to reach high ground.'],
     ];
     const zoneRules = [
@@ -2438,13 +1441,13 @@ export class Menus {
     const roll = h('div', { class: 'iw-cred__roll' },
       h('div', { class: 'iw-cred__logo', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
       h('p', { class: 'iw-cred__lead' }, 'An original 4 v 4 ground-war shooter.'),
-      sec('Open source', 'Includes code by Jayden Davis, used under the MIT License.', h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:'), h('p', { class: 'dim' }, 'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.'), h('p', { class: 'dim' }, 'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.')),
+      sec('Open source', 'Includes code by Jayden Davis, used under the MIT License.', h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:'), h('p', { class: 'dim' }, 'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.'), h('p', { class: 'dim' }, 'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.')),
       sec('Made with', 'Procedural everything — kids, weapons, stage, water, music and sound are all generated in code.'),
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
       sec('Typography', 'Baloo 2 — Ek Type', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
       sec('Starring the kids', cast),
       sec('Special thanks', 'Everyone who ever made a splash', 'Every bot that got soaked in testing', 'And you, for playing'),
-      h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
+      h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'SEE YOU IN THE WAVES!')));
     const viewport = h('div', { class: 'iw-cred__view' }, roll);
     const el = h('div', { class: 'iw-screen iw-credits' },
       h('div', { class: 'iw-scrim-full' }),
@@ -3015,7 +2018,7 @@ export class Menus {
     const stage = h('div', { class: 'iw-lstage' }, stImgs, h('i', { class: 'iw-lstage__shade' }), stNum, h('span', { class: 'iw-lstage__tape' }, stName), stTime, stArrows);
     stArrows.children[0].addEventListener('click', (e) => { e.stopPropagation(); this._setFocus(stage); setMap(-1); });
     stArrows.children[1].addEventListener('click', (e) => { e.stopPropagation(); this._setFocus(stage); setMap(1); });
-    const timeSeg = this._seg([['day', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sun }), 'DAY')], ['dusk', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.moon }), 'DUSK')]], lob.time === 'dusk' ? 'dusk' : 'day', (v) => hostSet({ time: v }));
+    const timeSeg = this._seg([['day', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sun }), 'DAY')], ['dusk', h('span', { class: 'iw-segico' }, h('i', { html: GLYPHS.sunset }), 'DUSK')]], lob.time === 'dusk' ? 'dusk' : 'day', (v) => hostSet({ time: v }));
     const lenSegT = this._seg(durations.map((d) => [d, durLabel(d)]), lob.duration, (v) => hostSet({ duration: v }));
     const lenSegB = this._seg(BOSS_DURATIONS.map((d) => [d, durLabel(d)]), BOSS_DURATIONS.includes(lob.duration) ? lob.duration : 240, (v) => hostSet({ duration: v }));
     // Zone Control: a fixed 5:00 + overtime (as offline)
@@ -3164,7 +2167,7 @@ export class Menus {
       shownMap = m.id; shownTime = time;
       const img = h('img', { class: 'iw-lstage__img', alt: '', draggable: 'false' });
       img.addEventListener('error', () => { img.replaceWith(h('span', { class: 'iw-lstage__img iw-lstage__fb', html: m.thumb || mapThumb(m, 3) })); }, { once: true });
-      img.src = stageArt(m.id, time, true);
+      img.src = stageArt(m.id, time, false);
       const olds = [...stImgs.children];
       if (!first && !reduced) img.style.setProperty('--dir', dir < 0 ? -1 : 1), img.classList.add(dir ? 'is-slide' : 'is-fade');
       stImgs.appendChild(img);
@@ -3864,7 +2867,7 @@ export class Menus {
     const items = [
       { id: 'resume', label: online ? 'Back to the match' : 'Keep playing', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--primary', accept: () => this._resume(), sound: null },
       { id: 'settings', label: 'Settings', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'How to play', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
+      { id: 'howto', label: 'Controls', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
       { id: 'quit', label: online ? 'Leave room' : 'Quit', icon: GLYPHS.exit, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
         title: online ? 'LEAVE ROOM?' : 'QUIT MATCH?', danger: true,
         text: online ? 'You’ll leave the match and the room — a bot takes over your surfer for the team.'
@@ -4006,419 +3009,7 @@ export class Menus {
   }
 
   // ================================================================ SCREEN: results
-  _scr_results() {
-    const d = this._results || this._demoResults();
-    const boss = d.mode === 'boss';   // Boss Battle: VICTORY / DEFEAT vs HULLBREAKER, one squad ranked by damage
-    const colors = (d.colors || [TEAM_PALETTES[0].a, TEAM_PALETTES[0].b]).map((c) => toHex(c));
-    const [pa, pb] = pct(...(d.percents || [50, 50]));
-    const names = d.teamNames || TEAM_NAMES;
-    const win = !!d.win;
-    const raw = d.players || [];
-    const awards = boss ? computeBossAwards(raw) : computeAwards(raw, { win, percents: [pa, pb] });
-    const all = raw.map((p, i) => ({ ...p, _aw: awards.byPlayer[i] || [] }));
-    const players = boss ? all.slice().sort((x, y) => ((y.damage || 0) - (x.damage || 0)) || ((y.turf || 0) - (x.turf || 0)))
-      : all.slice().sort((x, y) => (x.team - y.team) || (y.turf - x.turf));
-    const B = boss ? { name: BOSS_NAME, defeated: win, time: 0, hpLeft: win ? 0 : 1, phase: 1, ...(d.boss || {}) } : null;
-    if (B) B.name = String(B.name || BOSS_NAME).toUpperCase();
-    const self = all.find((p) => p.isSelf) || null;
-    const selfTeam = self ? self.team : 0;
-    const winTeam = win ? selfTeam : 1 - selfTeam;
-    const reduced = prefersReducedMotion();
-    // Zone Control: final countdowns + how it was decided (the coverage-margin tags are a Turf War thing)
-    const zd = d.mode === 'zones' && d.zones ? d.zones : null;
-    const resMode = boss ? 'boss' : zd ? 'zones' : d.mode === 'tide' ? 'tide' : 'turf';
-    if (zd) {
-      const why = ZONE_REASON[zd.reason] || ZONE_REASON.time;
-      const icon = zd.reason === 'knockout' ? 'star' : zd.reason === 'time' ? 'stopwatch' : zd.reason === 'comeback' ? 'wave' : 'shield';
-      awards.match = [{ id: 'zreason', icon, label: why[win ? 0 : 1].toUpperCase(), value: '' }];
-      if (zd.overtime) awards.match.push({ id: 'zot', icon: 'stopwatch', label: 'OVERTIME', value: zd.overtimeT > 0 ? `+${fmtTime(zd.overtimeT)}` : '' });
-    }
-
-    // ---- title block: VICTORY/DEFEAT, stage, match tags, your medals
-    const titleEl = h('div', { class: 'iw-res__title iw-display' }, win ? 'VICTORY!' : 'DEFEAT');
-    const clock = (t) => { t = Math.max(0, +t || 0); const m = Math.floor(t / 60), ss = Math.floor(t % 60); return `${m}:${ss < 10 ? '0' : ''}${ss}`; };
-    const tags = boss
-      ? [B.defeated
-        ? h('span', { class: 'iw-res__tag iw-res__tag--sunk' }, h('i', { html: awardIcon('stopwatch') }), `${B.name} SUNK`, h('small', null, `in ${clock(B.time)}`))
-        : h('span', { class: 'iw-res__tag iw-res__tag--escaped' }, h('i', { html: BOSS_GLYPH }), 'IT GOT AWAY', h('small', null, `${Math.max(1, Math.round((B.hpLeft || 0) * 100))}% HP left`))]
-      : awards.match.map((t) => h('span', { class: `iw-res__tag iw-res__tag--${t.id}` }, h('i', { html: awardIcon(t.icon) }), t.label, t.value ? h('small', null, t.value) : null));
-    const myAwards = (self ? self._aw : []).slice(0, 4);
-    const medals = myAwards.map((aw, i) => { const m = h('div', { class: 'iw-medalwrap', html: medalMarkup(aw, i) }).firstElementChild; return m; });
-    const medalRow = medals.length ? h('div', { class: 'iw-res__medals' + (medals.length > 3 ? ' is-4' : '') }, h('div', { class: 'iw-res__medalcap' }, 'YOUR MEDALS'), h('div', { class: 'iw-res__medallist' }, medals)) : null;
-    const head = h('div', { class: 'iw-res__head iw-in iw-in--pop' + (win ? ' is-win' : ' is-lose') },
-      h('div', { class: 'iw-res__splat', html: splatSVG({ seed: win ? 9 : 14, cls: 'iw-fta', r: 60, arms: 10, drops: 4 }) }),
-      titleEl,
-      h('div', { class: 'iw-res__metarow' }, h('div', { class: 'iw-res__meta' }, h('i', { html: GLYPHS.map }), `${d.mapName || MODE_INFO[resMode].name} · ${MODE_INFO[resMode].name}`), tags,
-        boss ? h('span', { class: 'iw-beta iw-res__beta' }, 'PUBLIC BETA') : null),
-      medalRow);
-
-    // ---- coverage bar (JS-driven growth so the numbers + sound land together)
-    const crownA = h('i', { class: 'iw-cover__crown', html: GLYPHS.crown });
-    const crownB = h('i', { class: 'iw-cover__crown', html: GLYPHS.crown });
-    const numA = h('b', null, '0.0%'), numB = h('b', null, '0.0%');
-    const coverBar = h('div', { class: 'iw-cover', style: { '--pa': (pa / 100).toFixed(4), '--pb': (pb / 100).toFixed(4), '--ga': reduced ? 1 : 0 } },
-      h('div', { class: 'iw-cover__a' }, h('i', { class: 'iw-cover__shine' })),
-      h('div', { class: 'iw-cover__b' }, h('i', { class: 'iw-cover__shine' })),
-      h('i', { class: 'iw-cover__mid' }));
-    let cover = boss ? null : h('div', { class: 'iw-res__cover iw-in' + (pa >= pb ? ' is-a' : ' is-b') },
-      h('div', { class: 'iw-cover__names' },
-        h('span', { class: 'ta' + (pa >= pb ? ' is-win' : '') }, pa >= pb ? crownA : null, names[0] || 'Alpha', numA),
-        h('span', { class: 'tb' + (pb > pa ? ' is-win' : '') }, numB, names[1] || 'Bravo', pb > pa ? crownB : null)),
-      coverBar);
-    // Zone Control: a race to the middle — each bar is how far that team counted down from 100 (the score; hatched block
-    // ahead of it = the penalty it still had to count off, not part of the score); the numbers count down from 100 to
-    // the final count, then the penalty stamps on
-    let zc = null;
-    if (zd) {
-      const ZC = ZONES.count || 100, W = zd.winner === 1 ? 1 : 0;
-      const cnt = zd.counts.map((c) => Math.max(0, Math.ceil(c - 1e-6))), pen = zd.penalty;
-      const done = (t) => clamp((ZC - cnt[t]) / ZC) * 0.5, penW = (t) => clamp(Math.min(pen[t], cnt[t]) / ZC) * 0.5;
-      const pens = [0, 1].map((t) => h('em', { class: 'iw-zres__pen' + (pen[t] > 0 ? '' : ' is-none') }, `+${pen[t]}`));
-      numA.textContent = String(ZC); numB.textContent = String(ZC);
-      zc = { ZC, cnt, pens };
-      coverBar.classList.add('iw-cover--zones');
-      coverBar.style.setProperty('--pa', done(0).toFixed(4)); coverBar.style.setProperty('--pb', done(1).toFixed(4));
-      coverBar.style.setProperty('--qa', penW(0).toFixed(4)); coverBar.style.setProperty('--qb', penW(1).toFixed(4));
-      coverBar.append(h('i', { class: 'iw-zbar__pen is-a' }), h('i', { class: 'iw-zbar__pen is-b' }));
-      cover = h('div', { class: 'iw-res__cover iw-res__cover--zones iw-in' + (W === 0 ? ' is-a' : ' is-b') },
-        h('div', { class: 'iw-cover__names' },
-          h('span', { class: 'ta' + (W === 0 ? ' is-win' : '') }, W === 0 ? crownA : null, names[0] || 'Alpha', numA, pens[0]),
-          h('span', { class: 'iw-zres__mid' }, h('i', { html: ZONE_GLYPH }), 'COUNT TO ZERO'),
-          h('span', { class: 'tb' + (W === 1 ? ' is-win' : '') }, pens[1], numB, names[1] || 'Bravo', W === 1 ? crownB : null)),
-        coverBar);
-    }
-    // boss: HULLBREAKER's HP drains to what was left, the clock counts up, then SUNK! / ESCAPED is stamped on it
-    let bossP = null;
-    if (boss) {
-      const fill = h('i', { class: 'iw-rb__fill' });
-      const hpNum = h('b', null, '100%'), tNum = h('b', null, '0:00');
-      const pips = [1, 2, 3].map((n) => h('i', { class: 'iw-rb__pip' + (n <= (B.phase || 1) ? ' is-on' : '') }));
-      const stamp = h('span', { class: 'iw-rb__stamp iw-display' }, B.defeated ? 'SUNK!' : 'ESCAPED');
-      const panel = h('div', { class: 'iw-res__cover iw-res__boss iw-in' + (B.defeated ? ' is-win' : ' is-lose') },
-        h('span', { class: 'iw-rb__emb', html: bossEmblem({ cracked: !!B.defeated || (B.phase || 1) >= 3 }) }),
-        h('div', { class: 'iw-rb__main' },
-          h('div', { class: 'iw-rb__row' }, h('span', { class: 'iw-rb__name iw-display' }, B.name), h('span', { class: 'iw-rb__phase' }, h('small', null, 'PHASE'), pips), h('span', { class: 'iw-rb__hp' }, h('small', null, 'HP'), hpNum)),
-          h('div', { class: 'iw-rb__bar' }, fill, h('i', { class: 'iw-rb__notch', style: { left: '66.67%' } }), h('i', { class: 'iw-rb__notch', style: { left: '33.33%' } }))),
-        h('div', { class: 'iw-rb__time' }, h('i', { html: awardIcon('stopwatch') }), h('small', null, B.defeated ? 'CLEAR TIME' : 'TIME UP'), tNum),
-        stamp);
-      const endHp = clamp(+B.hpLeft || 0), endT = Math.max(0, +B.time || 0);
-      let lastHp = -1, lastT = -1;
-      bossP = {
-        el: panel,
-        set: (k) => {
-          const hp = 1 + (endHp - 1) * k;
-          fill.style.transform = `scaleX(${hp.toFixed(4)})`;
-          const hv = Math.round(hp * 100), tv = Math.floor(endT * k);
-          if (hv !== lastHp) { lastHp = hv; hpNum.textContent = `${hv}%`; }
-          if (tv !== lastT) { lastT = tv; tNum.textContent = clock(tv); }
-        },
-        land: (silent) => { panel.classList.add('is-landed'); if (!silent) { this._sfx(B.defeated ? 'splat_big' : 'ui_error'); } },
-      };
-    }
-
-    // ---- team tables with count-ups + award badges
-    const rowFx = [];
-    const table = (team) => {
-      const rows = players.filter((p) => p.team === team);
-      const best = Math.max(...rows.map((p) => p.turf || 0), 1);
-      const isWin = team === winTeam;
-      return h('div', { class: `iw-ttable iw-ttable--${team ? 'b' : 'a'} ${isWin ? 'is-win' : 'is-lose'}` },
-        h('div', { class: 'iw-ttable__head iw-in' },
-          h('span', { class: 'iw-ttable__team' }, h('i', { class: 'iw-ttable__dot' }), names[team] || TEAM_NAMES[team], isWin ? h('em', { class: 'iw-ttable__win' }, h('i', { html: GLYPHS.crown }), 'WIN') : null),
-          h('span', { class: 'iw-ttable__col', title: 'Ground soaked' }, h('i', { html: GLYPHS.drop }), 'GROUND'),
-          h('span', { class: 'iw-ttable__col', title: 'Soaks' }, h('i', { html: SPLAT_ICON })),
-          h('span', { class: 'iw-ttable__col', title: 'Times soaked' }, h('i', { html: DEATH_ICON }))),
-        rows.map((p, ri) => {
-          const turfNum = h('b', null, '0');
-          const turfBar = h('i', { class: 'iw-prow__turfbar' });
-          const nSplat = h('span', { class: 'iw-prow__n is-wait' }, String(p.splats || 0));
-          const nDeath = h('span', { class: 'iw-prow__n is-wait' }, String(p.deaths || 0));
-          const badges = h('span', { class: 'iw-prow__aw' });
-          const isMvp = p._aw.some((a) => a.id === 'mvp');
-          const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
-            h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
-            h('span', { class: 'iw-prow__turf' }, turfBar, turfNum, h('small', null, 'p')),
-            nSplat, nDeath);
-          rowFx.push({ row, turfNum, turfBar, nSplat, nDeath, badges, turf: p.turf || 0, rel: (p.turf || 0) / best, aws: p._aw.slice(0, 3), start: 0.8 + ri * 0.13, shown: -1, done: false });
-          return row;
-        }));
-    };
-
-    // ---- boss: the squad ranked by damage, split over two columns (4 + 4) with the same row timeline as turf
-    const bossTable = (rows, start) => {
-      const best = Math.max(...players.map((p) => p.damage || 0), 1);
-      const colIco = (html, title) => h('span', { class: 'iw-ttable__col', title }, h('i', { html }));
-      return h('div', { class: `iw-ttable iw-ttable--a iw-ttable--boss ${win ? 'is-win' : 'is-lose'}` },
-        h('div', { class: 'iw-ttable__head iw-in' },
-          h('span', { class: 'iw-ttable__team' }, h('i', { class: 'iw-ttable__dot' }), start ? 'SQUAD · 5–8' : 'SQUAD · TOP 4', !start && win ? h('em', { class: 'iw-ttable__win' }, h('i', { html: GLYPHS.crown }), 'SUNK IT') : null),
-          h('span', { class: 'iw-ttable__col', title: 'Damage to the boss' }, h('i', { html: awardIcon('pow') }), 'DAMAGE'),
-          colIco(awardIcon('crit'), 'Weak-point hits'), colIco(SPLAT_ICON, 'Soaks (crablets)'), colIco(DEATH_ICON, 'Times soaked'),
-          h('span', { class: 'iw-ttable__col', title: 'Ground soaked' }, h('i', { html: GLYPHS.drop }), 'GROUND')),
-        rows.map((p, ri) => {
-          const dmgNum = h('b', null, '0');
-          const dmgBar = h('i', { class: 'iw-prow__turfbar' });
-          const nWeak = h('span', { class: 'iw-prow__n is-wait' }, String(p.weakHits || 0));
-          const nSplat = h('span', { class: 'iw-prow__n is-wait' }, String(p.splats || 0));
-          const nDeath = h('span', { class: 'iw-prow__n is-wait' }, String(p.deaths || 0));
-          const nTurf = h('span', { class: 'iw-prow__n iw-prow__sm is-wait' }, fmtInt(p.turf || 0), h('small', null, 'p'));
-          const badges = h('span', { class: 'iw-prow__aw' });
-          const isMvp = p._aw.some((a) => a.id === 'mvp');
-          const row = h('div', { class: 'iw-prow iw-in iw-in--left' + (p.isSelf ? ' is-self' : '') + (isMvp ? ' is-mvp' : '') },
-            h('span', { class: 'iw-prow__w', html: weaponIcon((this._weapons()[p.weapon] || {}).model || (this._weapons()[p.weapon] || {}).kind || p.weapon) }),
-            h('span', { class: 'iw-prow__name' }, h('span', { class: 'iw-prow__rank' }, String(start + ri + 1)), h('span', { class: 'iw-prow__nm' }, p.name), p.isSelf ? h('em', null, 'YOU') : null, badges),
-            h('span', { class: 'iw-prow__turf' }, dmgBar, dmgNum),
-            nWeak, nSplat, nDeath, nTurf,
-            isMvp ? h('span', { class: 'iw-prow__stamp iw-display' }, 'MVP') : null);
-          rowFx.push({ row, turfNum: dmgNum, turfBar: dmgBar, waits: [nWeak, nSplat, nDeath, nTurf], badges, turf: p.damage || 0, rel: (p.damage || 0) / best, aws: p._aw.slice(0, 3), start: 0.8 + (start + ri) * 0.1, shown: -1, done: false });
-          return row;
-        }));
-    };
-
-    // ---- XP
-    const xp = { gained: 0, levelBefore: 1, levelAfter: 1, xpBefore: 0, xpAfter: 0, xpToNextBefore: 1000, xpToNextAfter: 1000, ...(d.xp || {}) };
-    const lvlNum = h('span', { class: 'iw-lvl__n' }, String(xp.levelBefore));
-    const lvl = h('span', { class: 'iw-lvl iw-lvl--big' }, h('small', null, 'LV'), lvlNum, h('i', { class: 'iw-lvl__burst', html: GLYPHS.star }));
-    const bar = h('span', { class: 'iw-xpbar iw-xpbar--big' }, h('i'));
-    const gainEl = h('b', { class: 'iw-xp__gain' }, '+0 XP');
-    const nextEl = h('span', { class: 'iw-xp__next' });
-    const lvUp = h('span', { class: 'iw-xp__lvup' }, 'LEVEL UP!');
-    // honest XP breakdown (only when the parts add up to the reported gain)
-    const bd = [];
-    if (self && Array.isArray(xp.parts)) {
-      // the engine's own breakdown (Zone Control), shown when it adds up to the reported gain
-      if (xp.gained > 0 && Math.abs(xp.parts.reduce((a, p) => a + (+p[1] || 0), 0) - xp.gained) <= 2) for (const [label, v] of xp.parts) if (v > 0) bd.push([label, v]);
-    } else if (self) {
-      const base = win ? PROGRESSION.xpWin : PROGRESSION.xpLose;
-      const tx = Math.round((self.turf || 0) * PROGRESSION.xpPerTurfPoint), sx = Math.round((self.splats || 0) * PROGRESSION.xpPerSplat);
-      const dx = boss ? Math.round((self.damage || 0) * 0.04) : 0;   // main.js _bossResults: damage × 0.04 XP
-      if (xp.gained > 0 && Math.abs(base + tx + sx + dx - xp.gained) <= 2) {
-        bd.push([win ? 'WIN BONUS' : 'MATCH', base]);
-        if (dx) bd.push(['DAMAGE', dx]);
-        bd.push([`SPLASH`, tx]);
-        if (sx) bd.push(['SOAKS', sx]);
-      }
-    }
-    let acc = 0;
-    const bdEls = bd.map(([label, v]) => { const at = acc / Math.max(1, xp.gained); acc += v; return { at, el: h('span', { class: 'iw-xpb' }, h('small', null, label), h('b', null, `+${fmtInt(v)}`)) }; });
-    const xpPanel = this._panel('iw-xp iw-in iw-in--up' + (bdEls.length ? ' has-bd' : ''), lvl,
-      h('div', { class: 'iw-xp__mid' }, h('div', { class: 'iw-xp__row' }, h('span', null, gainEl, lvUp), nextEl), bar,
-        bdEls.length ? h('div', { class: 'iw-xp__bd' }, bdEls.map((b) => b.el)) : null));
-
-    // online: the room comes back to its lobby on its own (the host's clock) — show when, and offer to leave instead
-    const online = !!(d.online || G.netm || (G.net && (G.net.state === 'match' || G.net.state === 'starting')));
-    const backIn = online ? 12 : 0;
-    const lobbySecs = h('b', null, String(backIn));
-    const lobbyPill = online ? h('div', { class: 'iw-res__lobby iw-in iw-in--pop' }, h('span', { class: 'iw-res__lobbyring', style: { '--f': 1 } }), h('span', { class: 'iw-res__lobbytxt' }, h('small', null, 'BACK TO THE ROOM IN'), lobbySecs)) : null;
-    const hostBack = online && G.net && G.net.isHost && typeof this.api.netBackToLobby === 'function';
-    const rematch = hostBack
-      ? this._btn({ id: 'toroom', label: 'TO THE ROOM', icon: GLYPHS.users, cls: 'iw-btn--wide iw-btn--primary iw-btn--toroom iw-in iw-in--pop', sound: 'ui_confirm', accept: () => safeCall(() => this.api.netBackToLobby()) })
-      : online ? null : this._btn({ id: 'rematch', label: 'REMATCH', icon: GLYPHS.reset, cls: 'iw-btn--wide iw-btn--primary iw-in iw-in--pop', sound: 'ui_confirm', accept: () => {
-        safeCall(() => this.api.rematch && this.api.rematch());
-      } });
-    if (hostBack) rematch.querySelector('.iw-btn__text').appendChild(h('span', { class: 'iw-btn__sub' }, 'Everyone comes with you'));
-    const home = online
-      ? this._btn({ id: 'leave', label: 'LEAVE ROOM', icon: GLYPHS.exit, cls: 'iw-btn--wide iw-in iw-in--pop', sound: 'ui_click', accept: () => this._openModal({
-        title: 'LEAVE ROOM?', danger: true, text: 'You\u2019ll head back to the main menu. Your friends stay in the room.',
-        buttons: [
-          { label: 'STAY', accept: () => this._closeModal(), sound: null },
-          { label: 'LEAVE', cls: 'iw-btn--danger', sound: 'ui_confirm', accept: () => { this._closeModal(true); safeCall(() => this.api.quitMatch && this.api.quitMatch()); } },
-        ],
-      }) })
-      : this._btn({ id: 'home', label: 'MAIN MENU', icon: GLYPHS.back, cls: 'iw-btn--wide iw-in iw-in--pop', sound: 'ui_click', accept: () => {
-        safeCall(() => this.api.toMainMenu && this.api.toMainMenu());
-        if (this.current === 'results') this.show('main', { wipe: true });
-      } });
-
-    const el = h('div', { class: 'iw-screen iw-results' + (win ? ' is-win' : ' is-lose') + (boss ? ' is-boss' : '') },
-      h('div', { class: 'iw-res__scrim' }),
-      head,
-      h('div', { class: 'iw-res__body' + (boss ? ' is-boss' : '') },
-        boss ? bossP.el : cover,
-        boss ? h('div', { class: 'iw-res__teams is-boss' }, bossTable(players.slice(0, 4), 0), bossTable(players.slice(4, 8), 4))
-          : h('div', { class: 'iw-res__teams' }, table(0), table(1)),
-        h('div', { class: 'iw-res__foot' }, xpPanel, h('div', { class: 'iw-res__btns' }, hostBack ? null : lobbyPill, rematch, home))),
-      this._prompts([['Enter', 'A', 'Skip · Select'], [['←', '→'], 'DPad', 'Move']]));
-    colorVars(el, 'ta', colors[0]);
-    colorVars(el, 'tb', colors[1]);
-    colorVars(el, 'tw', boss && !win ? colors[1] : colors[0]);   // boss defeat: the title splat is the boss's ink
-    colorVars(el, 'self', colors[selfTeam] || colors[0]);
-
-    // ---- timeline (seconds; driven by tick so freeze/slow-mo apply). The team's podium moment plays first: the
-    // scoreboard waits below the fold for INTRO seconds (the showcase frames the dancers big meanwhile), then slides up.
-    const INTRO = reduced ? 0 : 2.3;
-    if (INTRO > 0) el.classList.add('is-intro');
-    const COVER0 = 0.45, COVER1 = 1.35;
-    let allBadges = 0;
-    rowFx.forEach((r) => { allBadges += r.aws.length; });
-    const BADGE0 = 2.05;
-    const MEDAL0 = BADGE0 + Math.min(allBadges, 10) * 0.07 + 0.25;
-    const medalFx = medals.map((m, i) => ({ el: m, at: MEDAL0 + i * 0.5, done: false, mvp: m.dataset.aw === 'mvp' }));
-    const XP0 = medalFx.length ? MEDAL0 + medalFx.length * 0.5 + 0.1 : BADGE0 + 0.35;
-    let T = -INTRO, coverDone = false, tickAcc = 0, lastA = -1, lastB = -1, badgeQueue = null, lobbyT = 0;
-    const endIntro = (silent) => { if (!el.classList.contains('is-intro')) return; el.classList.remove('is-intro'); if (!silent) this._sfx('ui_confirm', 0.1); };
-
-    const setCover = (k) => {
-      if (bossP) { bossP.set(k); return; }
-      coverBar.style.setProperty('--ga', k.toFixed(4));
-      if (zc) {
-        const va = Math.round(zc.ZC - (zc.ZC - zc.cnt[0]) * k), vb = Math.round(zc.ZC - (zc.ZC - zc.cnt[1]) * k);
-        if (va !== lastA) { lastA = va; numA.textContent = String(va); }
-        if (vb !== lastB) { lastB = vb; numB.textContent = String(vb); }
-        return;
-      }
-      const va = Math.round(pa * k * 10), vb = Math.round(pb * k * 10);
-      if (va !== lastA) { lastA = va; numA.textContent = (va / 10).toFixed(1) + '%'; }
-      if (vb !== lastB) { lastB = vb; numB.textContent = (vb / 10).toFixed(1) + '%'; }
-    };
-    const landCover = (silent) => {
-      if (coverDone) return;
-      coverDone = true;
-      setCover(1);
-      if (bossP) { bossP.land(silent); return; }
-      cover.classList.add('is-landed');
-      if (!silent) { this._sfx('splat_big'); }
-    };
-    const setRow = (r, k) => {
-      const v = Math.round(r.turf * k);
-      if (v !== r.shown) { r.shown = v; r.turfNum.textContent = fmtInt(v); }
-      r.turfBar.style.setProperty('--t', (r.rel * k).toFixed(4));
-    };
-    const finishRow = (r) => {
-      if (r.done) return;
-      r.done = true; setRow(r, 1);
-      r.row.classList.add('is-counted');
-      (r.waits || [r.nSplat, r.nDeath]).forEach((e) => e.classList.remove('is-wait'));
-    };
-    const badgesList = () => {
-      if (badgeQueue) return badgeQueue;
-      badgeQueue = [];
-      for (const r of rowFx) for (const aw of r.aws) badgeQueue.push({ r, aw, done: false });
-      return badgeQueue;
-    };
-    const showBadge = (b, silent) => {
-      if (b.done) return;
-      b.done = true;
-      const el2 = awardBadge(b.aw);
-      b.r.badges.appendChild(el2);
-      if (boss && b.aw.id === 'mvp') { b.r.row.classList.add(silent ? 'has-stamp' : 'is-stamping', 'has-stamp'); if (!silent) this._sfx('splat_big', 0.08); }
-      if (!silent) this._sfx('ui_toggle', 0.05);
-    };
-    const stampMedal = (m, silent) => {
-      if (m.done) return;
-      m.done = true;
-      m.el.classList.add(silent ? 'is-shown' : 'is-in');
-      if (!silent) { this._sfx('splat_big', 0.08); if (m.mvp) this._sfx('special_ready', 0.1); }
-    };
-    if (reduced) { landCover(true); rowFx.forEach(finishRow); }
-
-    // XP animation state machine
-    const segs = [];
-    {
-      const lb = xp.levelBefore | 0, la = Math.max(lb, xp.levelAfter | 0);
-      if (la > lb) {
-        segs.push({ lv: lb, from: xp.xpBefore, to: xp.xpToNextBefore, max: xp.xpToNextBefore, up: true });
-        for (let l = lb + 1; l < la; l++) { const m = PROGRESSION.xpForLevel(l); segs.push({ lv: l, from: 0, to: m, max: m, up: true }); }
-        segs.push({ lv: la, from: 0, to: xp.xpAfter, max: xp.xpToNextAfter, up: false });
-      } else segs.push({ lv: lb, from: xp.xpBefore, to: xp.xpAfter, max: xp.xpToNextBefore, up: false });
-    }
-    const totalFill = segs.reduce((a, s) => a + Math.max(0, s.to - s.from), 0) || 1;
-    let si = 0, cur = segs[0].from, filled = 0, pause = 0, xpTick = 0, done = false;
-    const setBar = (v, max) => { bar.style.setProperty('--t', clamp(v / Math.max(1, max)).toFixed(4)); nextEl.textContent = `${fmtInt(Math.max(0, max - v))} XP to next level`; };
-    setBar(cur, segs[0].max);
-    const showBd = (frac) => { for (const b of bdEls) if (!b.shown && frac >= b.at - 1e-6) { b.shown = true; b.el.classList.add('is-in'); } };
-    const finish = () => {
-      if (done) return;
-      endIntro(true);
-      landCover(true);
-      rowFx.forEach(finishRow);
-      badgesList().forEach((b) => showBadge(b, true));
-      medalFx.forEach((m) => stampMedal(m, true));
-      const last = segs[segs.length - 1];
-      if (segs.length > 1 && lvlNum.textContent !== String(last.lv)) { lvlNum.textContent = String(last.lv); xpPanel.classList.add('is-levelup'); }
-      si = segs.length - 1; cur = last.to; setBar(cur, last.max);
-      gainEl.textContent = `+${fmtInt(xp.gained)} XP`;
-      showBd(1);
-      done = true; xpPanel.classList.add('is-done');
-      el.classList.add('is-done');
-    };
-    el.addEventListener('pointerdown', (e) => { if (!done && !e.target.closest('[data-nav]')) finish(); });
-    return {
-      el, initial: rematch || home,
-      onNav: (dir) => {
-        if (dir === 'accept' && !done) { finish(); this._sfx('ui_click'); return true; } // first press skips the count-ups (no accidental rematch)
-        if (dir === 'back') return true;
-        return false;
-      },
-      tick: (dt) => {
-        if (lobbyPill && lobbyPill.isConnected) {
-          lobbyT += dt;
-          const left = Math.max(0, backIn - lobbyT), sec = Math.ceil(left);
-          if (String(sec) !== lobbySecs.textContent && sec > 0) { lobbySecs.textContent = String(sec); if (sec <= 3) restartAnim(lobbySecs, 'is-tick'); }
-          if (left <= 0 && !lobbyPill.classList.contains('is-due')) { lobbyPill.classList.add('is-due'); lobbyPill.querySelector('small').textContent = 'HEADING BACK'; lobbySecs.textContent = '\u2026'; }
-          lobbyPill.firstChild.style.setProperty('--f', (left / backIn).toFixed(4));
-        }
-        if (done) return;
-        T += dt;
-        if (T < -0.05) return;
-        endIntro(false);
-        // coverage bar
-        if (!coverDone) {
-          if (T >= COVER0) {
-            const k = easeOutCubic(clamp((T - COVER0) / (COVER1 - COVER0)));
-            setCover(k);
-            tickAcc += dt;
-            if (tickAcc > 0.07 && k < 0.98) { tickAcc = 0; this._sfx('xp_tick', 0.06); }
-            if (T >= COVER1) landCover(false);
-          }
-        }
-        // per-row turf count-ups (staggered by rank within each team)
-        let counting = false;
-        for (const r of rowFx) {
-          if (r.done || T < r.start) continue;
-          const k = clamp((T - r.start) / 0.75);
-          setRow(r, easeOutCubic(k));
-          counting = true;
-          if (k >= 1) finishRow(r);
-        }
-        if (counting) { xpTick += dt; if (xpTick > 0.075) { xpTick = 0; this._sfx('xp_tick', 0.06); } }
-        // award badges pop in next to names
-        if (T >= BADGE0) {
-          const q = badgesList();
-          const n = Math.floor((T - BADGE0) / 0.07) + 1;
-          for (let i = 0; i < Math.min(n, q.length); i++) showBadge(q[i], false);
-        }
-        // your medals: flip + stamp, one by one
-        for (const m of medalFx) if (!m.done && T >= m.at) stampMedal(m, false);
-        // XP bar
-        if (T < XP0) return;
-        if (pause > 0) { pause -= dt; return; }
-        const s = segs[si];
-        const rate = Math.max(totalFill / 1.7, 300);
-        const step = Math.min(rate * dt, s.to - cur);
-        cur += step; filled += step;
-        setBar(cur, s.max);
-        const frac = Math.min(1, filled / totalFill);
-        gainEl.textContent = `+${fmtInt(Math.min(xp.gained, frac * xp.gained))} XP`;
-        showBd(frac);
-        xpTick += dt;
-        if (xpTick > 0.065) { xpTick = 0; this._sfx('xp_tick', 0.05); }
-        if (cur >= s.to - 1e-6) {
-          if (s.up) {
-            si++;
-            const nx = segs[si];
-            lvlNum.textContent = String(nx.lv);
-            restartAnim(xpPanel, 'is-levelup');
-            restartAnim(lvl, 'is-pop');
-            this._sfx('level_up', 0.1);
-            cur = nx.from; setBar(cur, nx.max);
-            pause = 0.75;
-          } else if (si >= segs.length - 1) { finish(); }
-          else si++;
-        }
-      },
-    };
-  }
+  // (SCREEN: results lives in results.js)
 
   _demoResults() {
     const pal = TEAM_PALETTES[0];
@@ -4433,7 +3024,12 @@ export class Menus {
 
 installApp(Menus, { h, GLYPHS, fmtInt });
 installHome(Menus, { h, GLYPHS, fmtInt, weaponIcon });
+installMissions(Menus, { h, fmtInt });
+installLocker(Menus, { h, clamp, safeCall, restartAnim, prefersReducedMotion });
+installWeapons(Menus, { h, clamp, safeCall, restartAnim, KIT_LINES, SUB_ICONS, specialIcon });
 installBuy(Menus, { h });
+installResults(Menus, { MODE_INFO, ZONE_REASON });
+installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS });
 installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
 // iPhone fires resize while it is still turning, with the old width and height, so check again once it has settled.

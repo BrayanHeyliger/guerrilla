@@ -10,7 +10,8 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CS, MC, PART } from './character-mats.js';
-import { addBodyLimbs, addBareFeet, addOutfit, bakeBodyAO, bodyLevel, tankGlass, armRadiusAt, armFlatAt, teeSurfacePoint } from './character-outfit.js';
+import { addBodyLimbs, addBareFeet, addOutfit, outfitSteps, bakeBodyAO, aoSteps, bodyLevel, tankGlass, armRadiusAt, armFlatAt, teeSurfacePoint } from './character-outfit.js';
+import { garmentSpec } from './garment-spec.js';
 import { HEAD_C, EYE, MOUTH, BROW, EAR, headShape, hairline, addHeadSkin, addEyeballs, JAW_PIVOT, FACE_BONES } from './character-face.js';
 import { TentacleSurface, tentacleTube, suctionCups, curlTip, lockSpines, spineSamples, hairDetail, hairQuality } from './character-hair.js';
 
@@ -432,8 +433,32 @@ function interpTable(keys, vals, x) {
 // Builder: concatenates parts with skin weights + per-vertex extras into one skinned geometry.
 // ------------------------------------------------------------------------------------------------
 const _c = new THREE.Color();
+const _pieces = new Map();   // garment pieces shared by every look, by piece + detail level (see Builder.part)
 class Builder {
   constructor() { this.pos = []; this.nrm = []; this.uv = []; this.col = []; this.si = []; this.sw = []; this.ex = []; this.v3 = []; this.idx = []; this.fc = []; this.hasFc = false; }
+  /** A piece that is the same in every garment (tee body, harness, tank …): built once per detail level, then copied in.
+   *  Only before the first add(): the pieces come first in the mesh, in the order they are asked for. */
+  part(key, fill) {
+    let c = _pieces.get(key);
+    if (!c) {
+      const b = new Builder(); fill(b);
+      c = { n: b.pos.length / 3, pos: new Float32Array(b.pos), nrm: new Float32Array(b.nrm), uv: new Float32Array(b.uv), col: new Float32Array(b.col), si: new Uint16Array(b.si), sw: new Float32Array(b.sw), ex: new Float32Array(b.ex), v3: new Float32Array(b.v3), idx: new Uint32Array(b.idx) };
+      _pieces.set(key, c);
+    }
+    (this.pre || (this.pre = [])).push(c);
+  }
+  _joined(extraName, v3Name) {
+    const parts = [...this.pre, { ...this, n: this.pos.length / 3 }], n = parts.reduce((a, c) => a + c.n, 0), g = new THREE.BufferGeometry();
+    const put = (name, k, Arr, size, Attr) => { const o = new Arr(n * size); let at = 0; for (const c of parts) { o.set(c[k], at); at += c.n * size; } g.setAttribute(name, new Attr(o, size)); };
+    const F = [Float32Array, THREE.BufferAttribute], U = [Uint16Array, THREE.BufferAttribute], A = (name, k, T, size) => put(name, k, T[0], size, T[1]);
+    if (v3Name) A(v3Name, 'v3', F, 3);
+    A('position', 'pos', F, 3); A('normal', 'nrm', F, 3); A('uv', 'uv', F, 2); A('color', 'col', F, 3); A('skinIndex', 'si', U, 4); A('skinWeight', 'sw', F, 4); A(extraName, 'ex', F, 1);
+    const ix = new (n > 65535 ? Uint32Array : Uint16Array)(parts.reduce((a, c) => a + c.idx.length, 0)); let at = 0, base = 0;
+    for (const c of parts) { const q = c.idx; for (let i = 0; i < q.length; i++) ix[at + i] = q[i] + base; at += q.length; base += c.n; }
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    g.boundingSphere = new THREE.Sphere(new V3(0, 0.75, 0), 1.3);
+    return g;
+  }
   /** o.bone | o.weights(p,i) -> [[name,w],..] ; o.color: hex|Color|fn(p,i)->Color ; o.ex: number|fn ; o.uv: bool|fn(i)->[u,v] ; o.v3: fn(p,i)->[x,y,z] | [x,y,z] */
   add(geo, o = {}) {
     const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv;
@@ -472,6 +497,7 @@ class Builder {
     return this;
   }
   build(extraName = 'aEx', v3Name = null) {
+    if (this.pre) return this._joined(extraName, v3Name);
     const g = new THREE.BufferGeometry();
     if (v3Name) g.setAttribute(v3Name, new THREE.Float32BufferAttribute(this.v3, 3));
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -521,7 +547,10 @@ function handParts(s, sx, lv = 3) {
   });
   palm.translate(0.0022, -0.0302, 0.0015);
   if (sx < 0) mirrorX(palm);
-  parts.push({ geo: palm, weights: () => [['hand' + s, 1]], ex: 0 });
+  // uv of the hands is for the skin shader: palm (0.5, how much it faces the palm); fingers (1 + place along the finger, back of the finger)
+  const pn = palm.attributes.normal;
+  parts.push({ geo: palm, weights: () => [['hand' + s, 1]], ex: 0, uv: (i) => [0.5, sstep(-0.1, 0.6, -pn.getX(i) * sx)] });
+  const along = (t, ...k) => { const v = [1, 1.1, 1.5, 1.75, 2]; for (let q = 0; q < 4; q++) if (t <= k[q + 1] || q === 3) return lerp(v[q], v[q + 1], clamp((t - k[q]) / Math.max(1e-4, k[q + 1] - k[q]), 0, 1)); };
   // ---- fingers
   for (const [fn, mcp, r, lens] of FINGERS) {
     const ch = fingerChain(mcp, r, lens).map((p) => new V3(p.x * sx, p.y, p.z));
@@ -537,7 +566,7 @@ function handParts(s, sx, lv = 3) {
     });
     const tA = sw.t;
     parts.push({
-      geo: sw.geo, ex: 0,
+      geo: sw.geo, ex: 0, uv: (i) => [along(tA[i], 0, tM, tP, tD, 1), sw.cs[i]],
       weights: (p, i) => { const t = tA[i]; const w2 = sstep(tP - 0.05, tP + 0.05, t); const w1 = (1 - w2) * sstep(tM - 0.08, tM + 0.03, t); return [[fb(s, fn, 2), w2], [fb(s, fn, 1), w1], ['hand' + s, 1 - w1 - w2]]; },
     });
     // nail on the distal phalanx (dorsal side)
@@ -566,7 +595,7 @@ function handParts(s, sx, lv = 3) {
       flat: 0.88, outward: outwardFromGrip,
     });
     const tA = sw.t;
-    parts.push({ geo: sw.geo, ex: 0, weights: (p, i) => { const t = tA[i]; const w2 = sstep(tMp - 0.05, tMp + 0.05, t); const w1 = (1 - w2) * sstep(0, tC + 0.05, t); return [[fb(s, 'thumb', 2), w2], [fb(s, 'thumb', 1), w1], ['hand' + s, 1 - w1 - w2]]; } });
+    parts.push({ geo: sw.geo, ex: 0, uv: (i) => [along(tA[i], 0, tC, tMp, tI, 1), sw.cs[i]], weights: (p, i) => { const t = tA[i]; const w2 = sstep(tMp - 0.05, tMp + 0.05, t); const w1 = (1 - w2) * sstep(0, tC + 0.05, t); return [[fb(s, 'thumb', 2), w2], [fb(s, 'thumb', 1), w1], ['hand' + s, 1 - w1 - w2]]; } });
     const dirT = tp[3].clone().sub(tp[2]).normalize();
     const o = new V3(); outwardFromGrip(tp[2].clone().lerp(tp[3], 0.6), o); o.addScaledVector(dirT, -o.dot(dirT)).normalize();
     const zb = new V3().crossVectors(dirT, o).normalize();
@@ -589,7 +618,7 @@ function buildSkin(lod = 'hero') {
     const wr = R['hand' + s];
     for (const part of handParts(s, sx, bodyLevel(lod))) {
       part.geo.translate(wr.x, wr.y, wr.z);
-      B.add(part.geo, { v3: [0, 0, 0], ex: part.ex, weights: part.weights });
+      B.add(part.geo, { v3: [0, 0, 0], ex: part.ex, uv: part.uv || false, weights: part.weights });
     }
   }
   return B.build('aEx', 'aHead');
@@ -628,9 +657,9 @@ function revolve(profile, seg) {
   return gridGeo(rows, { wrapU: true, outward: (p, out) => out.set(0, p.y, 0), uv: (i, j) => [i / seg, (profile[j][1] - y0) / Math.max(1e-6, y1 - y0)] });
 }
 
-function buildCloth(lod = 'hero') {
+function buildCloth(lod = 'hero', spec = null) {
   const B = new Builder();
-  addOutfit(B, bodyLevel(lod));
+  addOutfit(B, bodyLevel(lod), spec);
   return B.build('aEx', 'aCloth');
 }
 
@@ -1805,6 +1834,7 @@ export function getKidShared(lod = 'hero') {
   if (!sh) {
     sh = { skin: buildSkin(lod), cloth: buildCloth(lod), eyes: buildEyes(lod), tank: buildTankParts(lod), squid: buildSquid(lod) };
     bakeBodyAO(sh.skin, sh.cloth, bodyLevel(lod));
+    sh.skin0 = { attributes: { position: sh.skin.attributes.position.clone(), normal: sh.skin.attributes.normal }, index: sh.skin.index };   // before the fit: what a costume's shading is baked against
     refFit(sh.skin, false); refFit(sh.cloth, true);
     _shared.set(key, sh);
   }
@@ -1823,23 +1853,55 @@ const keyStr = (k) => `${k.hair}.${k.hat}.${k.brows}`;
 /** Hair mesh of a style at a LOD tier ('hero' | 'game' | 'far'; resolution also follows the settings quality). */
 export function getHairStyle(st, lod = 'hero') {
   const k = hairKey(st), ks = `${keyStr(k)}.${lod}.${hairQuality()}`;
-  if (!_hair.has(ks)) _hair.set(ks, buildHair(k.hair, k.hat, k.brows, lod));
-  return _hair.get(ks);
+  let g = _hair.get(ks);
+  if (g) _hair.delete(ks); else g = buildHair(k.hair, k.hat, k.brows, lod);
+  _hair.set(ks, g);   // most recent last; past a few matches' worth the oldest goes (kids on screen hold on to their own)
+  while (_hair.size > 40) _hair.delete(_hair.keys().next().value);
+  return g;
 }
+const _hairInfo = new Map();   // what the skeleton needs from a hair style (joints, strand data): the same at every level of detail
+function hairInfo(st) {
+  if (!st) return NO_HAIR;
+  const ks = keyStr(hairKey(st));
+  if (!_hairInfo.has(ks)) { const h = getHairStyle(st, 'far'); _hairInfo.set(ks, { meta: h.meta, rest: h.rest }); }
+  return _hairInfo.get(ks);
+}
+const NO_HAIR = { meta: [], rest: {} };   // under a helmet, a hat or a surfer's own haircut no loose strands are drawn: nothing to work out
+export const getHairMeta = (st) => hairInfo(st).meta;
 export function getRestPositions(st) {
-  const h = getHairStyle(st); const out = {};
+  const h = hairInfo(st); const out = {};
   for (const n of BONE_NAMES) out[n] = (REST_BODY[n] || h.rest[n] || HEAD_C).clone();
   for (const n of BONE_NAMES) if (/^(uArm|fArm|hand|thigh|shin|foot)[LR]$/.test(n)) refPoint(n, REST_BODY[n], out[n], false);
   return out;
 }
 const _inv = new Map();
 export function getBoneInverses(st) {
-  const ks = keyStr(hairKey(st));
+  const ks = st ? keyStr(hairKey(st)) : '';
   if (!_inv.has(ks)) { const rest = getRestPositions(st); _inv.set(ks, BONE_NAMES.map((n) => new THREE.Matrix4().makeTranslation(-rest[n].x, -rest[n].y, -rest[n].z))); }
   return _inv.get(ks);
 }
-/** Cloth (garment) mesh for a style — every outfit currently shares the tee cut (patterns/colours are shader-side). */
-export function getClothGeo(st, lod = 'hero') { return getKidShared(lod).cloth; }
+/** Cloth mesh for a style: the plain tee, shorts and flip-flops, or the costume / garments of garments.js (kept: the last 28). */
+const _wardrobe = new Map();
+export function getClothGeo(st, lod = 'hero') { const it = clothSteps(st, lod); let r; do r = it.next(); while (!r.done); return r.value; }
+/** The same, built in short steps (see Character.prepare): a menu keeps drawing while the next look is being made. */
+export function* clothSteps(st, lod = 'hero') {
+  const sh = getKidShared(lod), spec = garmentSpec(st); if (!spec) return sh.cloth;
+  const key = spec.key + '|' + lod + '|' + bodyLevel(lod);
+  let g = _wardrobe.get(key); if (g) { _wardrobe.delete(key); _wardrobe.set(key, g); return g; }
+  const B = new Builder();
+  yield* outfitSteps(B, bodyLevel(lod), spec);
+  g = B.build('aEx', 'aCloth'); yield;
+  yield* aoSteps(sh.skin0, g, bodyLevel(lod), true);
+  yield; refFit(g, true); _wardrobe.set(key, g);
+  while (_wardrobe.size > 28) { const [k0, g0] = _wardrobe.entries().next().value; _wardrobe.delete(k0); g0.dispose(); }   // kids on screen hold on to their own
+  return g;
+}
+/** A match starts: the close-up garments and hair made for the menus go (a kid still showing one keeps its own). */
+export function trimKids() {
+  for (const [k, g] of _wardrobe) if (k.includes('|hero|')) { _wardrobe.delete(k); g.dispose(); }
+  for (const k of _hair.keys()) if (k.includes('.hero.')) _hair.delete(k);
+  for (const k of _pieces.keys()) if (/^[a-z]+[34]/.test(k)) _pieces.delete(k);
+}
 /** Triangle count of the visible meshes under an object (for budgets / the lab). */
 export function countTriangles(obj) {
   let n = 0;

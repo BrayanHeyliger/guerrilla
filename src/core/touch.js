@@ -14,6 +14,7 @@
 //     steal events from the menus.
 //   * Every control stays clear of the screen edges. Android 10+ gesture navigation owns edge swipes, and it wins:
 //     a control within ~32dp of an edge eats a `pointercancel` instead of a tap.
+import { makeTurnGate } from '../ui/turn-gate.js';
 import { G } from './ctx.js';
 import { TOUCH, PLAYER } from '../config.js';
 
@@ -66,6 +67,8 @@ const EDGE_CODES = { cheer: 'KeyC', view: 'KeyV' };
 
 // Controls that are NOT levels, so lifting the finger must not clear them: `map` is a latch (nobody has a thumb free
 // to hold a map button while dragging) and `pause` is a one-shot action. Every other button is hold-to-use.
+const GESTURES = ['touchstart', 'touchmove', 'gesturestart', 'gesturechange'];
+const TOUCH_COUNT = ['touchstart', 'touchend', 'touchcancel'];
 const NOT_LEVEL = new Set(['map', 'pause', 'aim']);   // aim is a latch: tap to raise the sight, tap to lower it
 
 // Is the PRIMARY pointer a finger? A touchscreen laptop reports maxTouchPoints > 0 but `pointer: fine`, and it wants
@@ -86,8 +89,11 @@ export class TouchControls {
   constructor(input) {
     this.input = input;
     this.roles = new Map();        // pointerId -> 'move' | 'look' | 'fire' | 'btn:<name>'
-    this.look = { id: null, x: 0, y: 0 };
+    this.aimAt = new Map();        // pointerId -> last position, for each finger that aims (look and fire at once)
+    this.at = new Map();           // pointerId -> where that finger last was, whatever its job
+    this.stale = new Set();        // fingers the touch list no longer shows: let go of on the next frame (see _count)
     this.move = { id: null, ox: 0, oy: 0 };
+    this.retired = new Set();       // fingers another finger took over from: never adopt those again
     this.buttons = [];             // { name, el, ux, uy, ur, top, cx, cy, r }
     this.u = TOUCH.minStep;
     this.stickR = 1;
@@ -116,9 +122,7 @@ export class TouchControls {
     // suggestion — a portrait 4v4 shooter has no horizontal field of view and nowhere to put two thumbs. Mounted as a
     // SIBLING of the control layer, not a child of it: the layer sits at z-index 15 and the menu layer at 20, so a
     // child can never paint over the menus — and the portrait menu is exactly what the gate exists to replace.
-    const rotate = document.createElement('div');
-    rotate.className = 'iw-touch-rotate';
-    rotate.innerHTML = '<div><i>▭</i><b>Turn your phone</b><span>WATER RUMBLE is played sideways.</span></div>';
+    const rotate = makeTurnGate();   // src/ui/turn-gate.js
     parent.appendChild(rotate);
     this.rotateEl = rotate;
 
@@ -135,6 +139,8 @@ export class TouchControls {
     window.removeEventListener('pointermove', this._onMove, true);
     window.removeEventListener('pointerup', this._onUp, true);
     window.removeEventListener('pointercancel', this._onUp, true);
+    for (const n of TOUCH_COUNT) window.removeEventListener(n, this._onCount, true);
+    for (const n of GESTURES) window.removeEventListener(n, this._onGesture, true);
     window.removeEventListener('resize', this._onResize);
     window.removeEventListener('orientationchange', this._onOrient);
     visualViewport?.removeEventListener?.('resize', this._onResize);
@@ -153,6 +159,16 @@ export class TouchControls {
     window.addEventListener('pointermove', this._onMove, true);
     window.addEventListener('pointerup', this._onUp, true);
     window.addEventListener('pointercancel', this._onUp, true);
+    this._onCount = (e) => this._count(e);
+    for (const n of TOUCH_COUNT) window.addEventListener(n, this._onCount, { passive: true, capture: true });
+    // In a live match a finger on the game view belongs to the game: no long-press loupe, selection, callout or pinch
+    // zoom, any of which would cancel the other fingers. Real HTML buttons (map list, briefcase) keep their taps.
+    this._onGesture = (e) => {
+      if (!this.enabled || !e.cancelable) return;
+      const t = e.target;
+      if (e.type.startsWith('gesture') || t?.tagName === 'CANVAS' || t?.closest?.('.iw-touch')) e.preventDefault();
+    };
+    for (const n of GESTURES) window.addEventListener(n, this._onGesture, { passive: false, capture: true });
     window.addEventListener('resize', this._onResize);
     window.addEventListener('orientationchange', this._onOrient);
     visualViewport?.addEventListener?.('resize', this._onResize);
@@ -201,69 +217,118 @@ export class TouchControls {
     // The controls are invisible unless the layer is live, so they must be untouchable too — a hidden control that
     // still fires is how a tap lands on a button nobody can see (and, for the map latch, one that then gets wiped).
     if (!this.enabled) return;
-    const b = this._btnAt(e.clientX, e.clientY);
+    this.retired.delete(e.pointerId); this.stale.delete(e.pointerId);
+    const x = e.clientX, y = e.clientY;
+    this.at.set(e.pointerId, [x, y]);
+    const b = this._btnAt(x, y);
     if (b) {
-      // The fire button is also a look origin: touch it and drag, and you fire while aiming with the same thumb.
       const role = b.name === 'fire' ? 'fire' : 'btn:' + b.name;
-      if (this._taken(role)) { e.preventDefault(); return; }   // a second finger on a live control is inert
+      // a control still marked as held by another finger lost its release somewhere: the new finger takes it over
+      for (const [id, r] of this.roles) if (r === role) { this.retired.add(id); this._drop(id); }
       this.roles.set(e.pointerId, role);
       b.el.classList.add('is-down');
-      if (b.name === 'fire') { this.look.id = e.pointerId; this.look.x = e.clientX; this.look.y = e.clientY; }
+      // every button of the right-thumb cluster also turns the camera when the finger drags from it (fire at once,
+      // the others after a small drift so a plain tap never nudges the view)
+      if (!b.top) this.aimAt.set(e.pointerId, [x, y, b.name === 'fire']);
       this._press(b.name);
       e.preventDefault();                                        // also suppresses the synthesized mouse events
       return;
     }
-    const inLeft = e.clientX < innerWidth * MOVE_ZONE && e.clientY > innerHeight * TOUCH.topGuard;
-    if (inLeft && this.move.id === null) {
+    const inLeft = x < innerWidth * MOVE_ZONE && y > innerHeight * TOUCH.topGuard;
+    // The left thumb walks. With the stick already held, only a touch right by it replaces it (a lost release); any
+    // other finger, anywhere on the screen, turns the camera.
+    const nearStick = this.move.id !== null && Math.hypot(x - this.move.ox, y - this.move.oy) < this.stickR * 2.2;
+    if (inLeft && (this.move.id === null || nearStick)) {
+      if (this.move.id !== null) { this.retired.add(this.move.id); this.roles.delete(this.move.id); }
+      this.input.touch.mx = 0; this.input.touch.mz = 0;
       this.roles.set(e.pointerId, 'move');
       this.move.id = e.pointerId;
-      this.move.ox = e.clientX; this.move.oy = e.clientY;
-      this._showStick(e.clientX, e.clientY, e.clientX, e.clientY);
-    } else if (!inLeft && this.look.id === null) {
-      this.roles.set(e.pointerId, 'look');
-      this.look.id = e.pointerId;
-      this.look.x = e.clientX; this.look.y = e.clientY;
-    } else { e.preventDefault(); return; }                       // an axis is already owned: this finger is inert
+      this.move.ox = x; this.move.oy = y;
+      this._showStick(x, y, x, y);
+    } else {
+      this.roles.set(e.pointerId, 'look');                       // several fingers may aim: none can lock the others out
+      this.aimAt.set(e.pointerId, [x, y, true]);
+    }
     e.preventDefault();
+  }
+
+  // The touch list says which fingers are really on the glass, so a release iOS swallowed is caught here. The finger that
+  // goes is the one missing from that list, matched by where it was, and only on the next frame: the list can arrive just
+  // before the normal release of the finger that lifted. (Dropping the oldest at once let go of the walking thumb each
+  // time the other thumb came off fire or jump, and the player stopped dead.)
+  _count(e) {
+    if (this.roles.size <= e.touches.length) return;
+    const left = new Set(this.roles.keys());
+    for (const t of e.touches) {
+      let best = null, bd = Infinity;
+      for (const id of left) { const p = this.at.get(id); const d = p ? Math.hypot(t.clientX - p[0], t.clientY - p[1]) : 1e6; if (d < bd) { bd = d; best = id; } }
+      if (best !== null) left.delete(best);
+    }
+    for (const id of left) this.stale.add(id);
+  }
+
+  // A moving finger with no job (its role was wiped, say by a menu opening and closing under it) gets one again,
+  // instead of staying dead until it is lifted.
+  _adopt(e) {
+    const id = e.pointerId;
+    if (e.pointerType !== 'touch' || !this.enabled || !this.input.touch.active || this.retired.has(id)) return;
+    if (e.target?.closest?.('button')) return;   // dragging a list or a menu button is not aiming
+    const x = e.clientX, y = e.clientY;
+    if (x < innerWidth * MOVE_ZONE && y > innerHeight * TOUCH.topGuard && this.move.id === null) {
+      this.roles.set(id, 'move'); this.move.id = id; this.move.ox = x; this.move.oy = y;
+      this._showStick(x, y, x, y);
+    } else { this.roles.set(id, 'look'); this.aimAt.set(id, [x, y, true]); }
+    this.input.touch.fingers = this.roles.size;
   }
 
   _move(e) {
     const role = this.roles.get(e.pointerId);
-    if (role === undefined) return;
-    if (role === 'look' || role === 'fire') {
+    this.stale.delete(e.pointerId);
+    if (role === undefined) { this._adopt(e); return; }
+    const at = this.at.get(e.pointerId); if (at) { at[0] = e.clientX; at[1] = e.clientY; } else this.at.set(e.pointerId, [e.clientX, e.clientY]);
+    if (role !== 'move') {
       // Raw pixels into the field the camera and both map cursors read. The camera applies the touch gain itself
       // (see player.js), which keeps the map cursors' existing screen-normalized feel intact.
-      this.input.mouse.dx += e.clientX - this.look.x;
-      this.input.mouse.dy += e.clientY - this.look.y;
-      this.look.x = e.clientX; this.look.y = e.clientY;
+      // Each aiming finger keeps its own last position: holding fire while another thumb aims must not jump.
+      const p = this.aimAt.get(e.pointerId); if (!p) return;
+      if (!p[2]) { if (Math.hypot(e.clientX - p[0], e.clientY - p[1]) < 10) return; p[2] = true; p[0] = e.clientX; p[1] = e.clientY; }
+      this.input.mouse.dx += e.clientX - p[0];
+      this.input.mouse.dy += e.clientY - p[1];
+      p[0] = e.clientX; p[1] = e.clientY;
       return;
     }
     if (role === 'move') {
-      const dx = e.clientX - this.move.ox, dy = e.clientY - this.move.oy;
-      const m = Math.hypot(dx, dy), r = this.stickR;
-      const k = m > r ? r / m : 1;                               // clamp to the rim; no runaway past the edge
-      this.move.x = (dx / r) * k; this.move.y = (dy / r) * k;
+      let dx = e.clientX - this.move.ox, dy = e.clientY - this.move.oy;
+      let m = Math.hypot(dx, dy); const r = this.stickR;
+      // the base follows a thumb that runs past the rim, so turning back answers at once instead of passing through
+      // a dead stretch first
+      const reach = r * 1.25;
+      if (m > reach) { const t = 1 - reach / m; this.move.ox += dx * t; this.move.oy += dy * t; dx -= dx * t; dy -= dy * t; m = reach; }
+      const k = m > r ? r / m : 1;                               // the knob stays inside the rim
+      // flat out well before the rim: a short push of the thumb already runs, only a light one walks
+      const v = Math.min(1, Math.max(0, m / r - TOUCH.stickDead) / (TOUCH.stickFull - TOUCH.stickDead)) / Math.max(m, 1e-3);
+      this.move.x = dx * v; this.move.y = dy * v;
       this.input.touch.mx = this.move.x;
       this.input.touch.mz = -this.move.y;                        // screen-up is forward
       this._showStick(this.move.ox, this.move.oy, this.move.ox + dx * k, this.move.oy + dy * k);
     }
   }
 
-  _up(e) {
-    const role = this.roles.get(e.pointerId);
+  _up(e) { this.retired.delete(e.pointerId); this._drop(e.pointerId); }
+
+  _drop(pointerId) {
+    const role = this.roles.get(pointerId);
     if (role === undefined) return;
-    this.roles.delete(e.pointerId);
+    this.roles.delete(pointerId);
+    this.aimAt.delete(pointerId); this.at.delete(pointerId); this.stale.delete(pointerId);
     if (role === 'move') {
       this.move.id = null;
       this.input.touch.mx = 0; this.input.touch.mz = 0;
       this._hideStick();
-    } else if (role === 'look' || role === 'fire') {
-      if (this.look.id === e.pointerId) this.look.id = null;
-      if (role === 'fire') this.input.touchUp('fire');           // pointercancel lands here too, and is a release
-      for (const b of this.buttons) if (b.name === 'fire') b.el.classList.remove('is-down');
-    } else if (role.startsWith('btn:')) {
-      const name = role.slice(4);
-      if (!NOT_LEVEL.has(name)) this.input.touchUp(name);   // a latch/one-shot is set on press and only press changes it
+    } else if (role === 'fire' || role.startsWith('btn:')) {
+      const name = role === 'fire' ? 'fire' : role.slice(4);
+      // a latch/one-shot is set on press and only a press changes it (pointercancel lands here too, and is a release)
+      if (!NOT_LEVEL.has(name)) this.input.touchUp(name);
       for (const b of this.buttons) if (b.name === name) b.el.classList.remove('is-down');
     }
     this.input.touch.fingers = this.roles.size;
@@ -294,7 +359,8 @@ export class TouchControls {
   releaseAll() {
     for (const b of this.buttons) b.el.classList.remove('is-down');
     this.roles.clear();
-    this.move.id = null; this.look.id = null;
+    this.aimAt.clear(); this.at.clear(); this.stale.clear();
+    this.move.id = null;
     this.input.touch.mx = 0; this.input.touch.mz = 0;
     this.input.touch.fingers = 0;
     this.input.touch.fire = false;
@@ -337,6 +403,7 @@ export class TouchControls {
   // Gate: a live match with no menu open. Deliberately NOT match.controller.enabled — that clears when the local
   // player is splatted, which is exactly when the map (and super-jump planning) must still work.
   update() {
+    if (this.stale.size) for (const id of [...this.stale]) { this.stale.delete(id); this._drop(id); }
     const live = G.mode === 'match' && !!G.match && !G.menus?.current;
     // Arm the portrait gate only when there is something unusable underneath it — a real menu screen or a match.
     // NOT the loading screen: that is where a player looks to see whether the game is coming up at all, and covering

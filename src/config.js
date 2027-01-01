@@ -2,7 +2,7 @@
 
 export const GAME_TITLE = 'WATER RUMBLE';
 export const GAME_SUBTITLE = '';
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 // Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
 export const TEAM_PALETTES = [
@@ -23,8 +23,16 @@ export const PLAYER = {
   height: 1.45,          // kid form standing height (feet -> top of head)
   squidHeight: 0.55,
   runSpeed: 6.0,
-  // SURF: the board. Fast on anything that isn't your own water, and you keep shooting from it. Limited by a charge.
-  surfSpeed: 9.4, surfFireSpeed: 8.2, surfAccel: 26, surfTurn: 5.2, surfTime: 4, surfRecharge: 5, surfJumpVel: 1.16, surfTrail: 0.42,
+  // SURF: the propulsor on your back. Fast on anything that isn't your own water, and you keep shooting from it. Limited by a charge.
+  surfSpeed: 10.2, surfFireSpeed: 8.2, surfAccel: 40, surfTurn: 5.2, surfTime: 4, surfRecharge: 5, surfJumpVel: 1.16, surfTrail: 0.42,
+  surfRelight: 0.35,     // an empty tank lights again from this much charge; one you let go of early, straight away
+  surfKick: 2.5,         // m/s thrown in the moment it lights
+  // over a gap it carries you: it holds the height you left from (jetRise / jetSink = how fast it gets back to it) and
+  // burns jetBurn× faster; off a ledge onto a lower floor it lets you down gently (jetFall)
+  jetSpeed: 11, jetAccel: 34, jetLift: 75, jetRise: 6, jetSink: 3.2, jetFall: 4.5, jetBurn: 1.4, jetGap: 1.5, jetReach: 16,
+  // SHARK: diving into dry ground opens its own water as it goes, on the same charge
+  carveSpeed: 11, carveRadius: 0.74, carveStep: 0.8, plungeRadius: 1.05, plungeVel: 11,
+  flowTime: 0.8, flowDecel: 7,   // out of the water or off the propulsor you run on from that speed, easing down instead of braking
   squidDrySpeed: 2.9,    // squid hopping on unpainted ground
   swimSpeed: 11.8,       // squid submerged in own ink
   enemyInkSpeed: 1.9,
@@ -74,10 +82,10 @@ export const PLAYER = {
   hardLandSlow: 0.72, hardLandTime: 0.16,
   // character controller
   footRadius: 0.24,       // flat footprint for the ground probe (ledge hold / lips)
-  stepUp: 0.35,           // curbs/lips a kid walks straight onto (body capsule is lifted by this much)
-  stepDown: 0.45,         // ground stick range while grounded (ramps, steps down)
-  squidStepUp: 0.24, squidBodyLift: 0.16,
-  ledgeAssist: 0.35,      // falling feet this far below a ledge top still land on it (pop-up, visually smoothed)
+  stepUp: 0.55,           // curbs/lips a kid walks straight onto (body capsule is lifted by this much); 0.35 left knee-high edges that stopped you dead
+  stepDown: 0.6,         // ground stick range while grounded (ramps, steps down)
+  squidStepUp: 0.42, squidBodyLift: 0.36,
+  ledgeAssist: 0.57,      // (never less than stepUp: the body would rest on the edge with the feet hanging below it) falling feet this far below a ledge top still land on it (pop-up, visually smoothed)
   // facing (angular spring with a rate cap: smooth ease-in/out turns, never a snap)
   faceOmega: 20, faceMaxRate: 12.5, faceMaxAcc: 170, squidFaceOmega: 26, squidFaceMaxRate: 17, swimFaceMaxRate: 14, squidFaceMaxAcc: 260,
   aimFaceOmega: 36, aimFaceMaxRate: 24, aimFaceMaxAcc: 380,
@@ -304,19 +312,35 @@ export const WEAPONS = {
 // the roster (upstream's dualies / splatling / slosher were A/B-tested against ours and retired: twins, spinner and
 // bucket kept, wearing upstream's reticles + spin-up feedback — the defs above stay for old saves and the HUD kinds)
 // the crab blaster: a Spritzer in the rules, its own model (character-weapons.js 'pinza')
-WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Pinza', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
+WEAPONS.pinza = { ...WEAPONS.shooter, id: 'pinza', name: 'Claw', model: 'pinza', blurb: 'The crab blaster. Sprays a steady stream of water blobs.' };
 // the beach-toy shooters: same rules as the Spritzer, each with its own model
 for (const [id, name, blurb] of [
-  ['tiburon', 'Tiburón', 'A shark with a mouthful of water.'],
-  ['rana', 'Rana', 'Hops along and spits a steady stream.'],
-  ['coco', 'Coco', 'A coconut with a straw and plenty of juice.'],
-  ['estrella', 'Estrella', 'A starfish that sprays from the middle.'],
-  ['pez', 'Pez Globo', 'Puffed up and full of water.'],
-  ['caracola', 'Caracola', 'The sea shell that shoots the sea.'],
+  ['tiburon', 'Shark', 'A shark with a mouthful of water.'],
+  ['rana', 'Frog', 'Hops along and spits a steady stream.'],
+  ['coco', 'Coconut', 'A coconut with a straw and plenty of juice.'],
+  ['estrella', 'Starfish', 'A starfish that sprays from the middle.'],
+  ['pez', 'Pufferfish', 'Puffed up and full of water.'],
+  ['caracola', 'Conch', 'The sea shell that shoots the sea.'],
 ]) WEAPONS[id] = { ...WEAPONS.shooter, id, name, blurb, model: id };
+// the heavy two-handed water machine guns (1.1, models in game/heavy-guns.js). Spritzer rules plus: a fire rate that
+// winds up (rampTo / rampTime), three-round bursts (burst / burstGap), and a slower walk while carrying (runMul)
+for (const g of [
+  { id: 'morsa', name: 'Walrus', blurb: 'Twin tusk barrels. Hold the trigger and it speeds up.',
+    stats: { range: 0.6, damage: 0.35, rate: 1.0, mobility: 0.35, paint: 0.75 },
+    damage: 20, fireInterval: 0.12, rampTo: 0.062, rampTime: 1.0, inkPerShot: 0.8, projSpeed: 42, straightTime: 0.23, range: 18,
+    spreadGround: 6.5, spreadAir: 12, bloomPerShot: 0.1, impactRadius: 0.8, trailRadius: 0.42, moveSpeedFiring: 3.4, runMul: 0.92, sfxPitch: 0.86 },
+  { id: 'cachalote', name: 'Sperm Whale', blurb: 'Big, slow water shots that cover a wide patch. Three hits soak.',
+    stats: { range: 0.55, damage: 0.9, rate: 0.4, mobility: 0.25, paint: 0.9 },
+    damage: 55, fireInterval: 0.36, inkPerShot: 2.9, projSpeed: 33, straightTime: 0.27, range: 17, dropSize: 0.25,
+    spreadGround: 3, spreadAir: 9, bloomPerShot: 0.2, impactRadius: 1.35, trailRadius: 0.6, moveSpeedFiring: 3.0, runMul: 0.9, sfxPitch: 0.62 },
+  { id: 'martillo', name: 'Hammerhead', blurb: 'A long rifle that fires three precise shots at a time.',
+    stats: { range: 0.9, damage: 0.65, rate: 0.5, mobility: 0.45, paint: 0.45 },
+    damage: 30, fireInterval: 0.72, burst: 3, burstGap: 0.065, inkPerShot: 1.9, projSpeed: 55, straightTime: 0.25, range: 25,
+    spreadGround: 1.1, spreadAir: 7, bloomPerShot: 0.08, impactRadius: 0.7, trailRadius: 0.36, moveSpeedFiring: 3.8, runMul: 0.95, sfxPitch: 1.22 },
+]) WEAPONS[g.id] = { ...WEAPONS.shooter, ...g, model: g.id };
 // pictures of the toy shooters for the menu cards
-for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
-export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
+for (const id of ['pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'morsa', 'cachalote', 'martillo', 'shooter', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket']) WEAPONS[id].thumb = `assets/weapons/${id}.png`;
+export const WEAPON_ORDER = ['shooter', 'pinza', 'tiburon', 'rana', 'coco', 'estrella', 'pez', 'caracola', 'morsa', 'cachalote', 'martillo', 'twins', 'brolly', 'blaster', 'spinner', 'charger', 'bow', 'roller', 'brush', 'blade', 'mitts', 'bucket'];
 // retired weapon → the one that replaced it (saved loadouts, links)
 export const WEAPON_SUCCESSOR = { dualies: 'twins', splatling: 'spinner', slosher: 'bucket' };
 // effective reach (m) for aim assist, the in-range reticle and bots
@@ -444,7 +468,7 @@ export const SPECIALS = {
   strike: { id: 'strike', name: 'Vortex Strike', blurb: 'Pick a spot on the map and launch a missile. It lands as a huge swirling vortex of water.',
     aimTime: 7, flight: 2.2, radius: 5.5, duration: 4.5, dps: 62, pull: 1.6 },
   // bazooka: tall narrow twisters in quick succession, long range, one-shot splats
-  zooka: { id: 'zooka', name: 'Twister Zooka', blurb: 'A bazooka that fires tall twisters of water in quick succession — soaks foes at long range.',
+  zooka: { id: 'zooka', name: 'Twister Cannon', blurb: 'A bazooka that fires tall twisters of water in quick succession — soaks foes at long range.',
     duration: 6, interval: 1.0, speed: 34, range: 44, damage: 180, height: 2.8, radius: 0.55, paintEvery: 0.7, paintRadius: 0.95 },
   // speaker: after a short charge, a sound wave in the aimed direction through walls; splats anything in it
   wail: { id: 'wail', name: 'Howl Box', blurb: 'Hold up a huge speaker, aim it and click: it blasts a sound wave that goes through walls and soaks anything in its path.',
@@ -469,7 +493,7 @@ export const SPECIALS = {
     // swing in the air: one flip — hits behind you as the stamp goes over, then a longer-reaching smash in front
     flipTime: 0.5, flipReach: 2.7, flipRadius: 1.9, flipBackReach: 1.2, flipBackRadius: 1.6 },
   // a ball of ink held overhead charges over time (faster with "Yeah!" cheers); throw it once full for a huge blast
-  booyah: { id: 'booyah', name: 'Cheer Orb', blurb: 'Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates\' "Yeah!" cheers (C) charge it faster and top up their own special.',
+  booyah: { id: 'booyah', name: 'Cheer Orb', blurb: 'Hold up a ball of water that charges over time, then throw it for a huge blast. Teammates\' cheers (C) charge it faster and top up their own special.',
     charge: 4.5, cheer: 0.12, cheerSpecial: 12, autoThrow: 2.5, moveSpeed: 1.8, throwSpeed: 19.6, fuse: 1.5, radius: 8.4, killRadius: 4.6, damageMax: 220, damageMin: 60 },
   // grapple: the sub button fires a tether to latch onto surfaces and zip over; super jump back when it ends
   zipcaster: { id: 'zipcaster', name: 'Zipline', blurb: 'Cloaked in a mysterious aura, your sub becomes a grapple: latch onto walls from afar and zip over, main weapon in hand. You super jump back when it ends (marked for everyone to see).',
@@ -519,18 +543,19 @@ export const ZONES = {
 export const DIFFICULTY = {
   // aimOmega / aimTurn: bot aim spring stiffness (rad/s) and turn-rate cap (rad/s) — see bots.js
   easy:   { id: 'easy',   name: 'Chill',  reaction: 0.55, aimError: 0.11, fireDiscipline: 0.55, awareness: 16, aimOmega: 9,  aimTurn: 7 },
-  normal: { id: 'normal', name: 'Fresh',  reaction: 0.32, aimError: 0.06, fireDiscipline: 0.8,  awareness: 21, aimOmega: 13, aimTurn: 10 },
+  normal: { id: 'normal', name: 'Normal', reaction: 0.32, aimError: 0.06, fireDiscipline: 0.8,  awareness: 21, aimOmega: 13, aimTurn: 10 },
   hard:   { id: 'hard',   name: 'Fierce', reaction: 0.17, aimError: 0.03, fireDiscipline: 0.95, awareness: 26, aimOmega: 18, aimTurn: 14 },
 };
 
 // Every stage can be played by day or at dusk: `times` maps the time of day to an environment theme (`theme` is the
 // stage's day look, kept for older callers). Pick with mapTheme(map, time).
-export const TIMES = ['day', 'dusk'];
-export const mapTheme = (map, time = 'day') => (map && map.times && map.times[time]) || (map && map.theme) || 'day';
+export const TIMES = ['day', 'dusk', 'night'];   // night = every stage under the full moon (theme 'night'); online lobbies pick day or dusk
+export const mapTheme = (map, time = 'day') => time === 'night' ? 'night' : (map && map.times && map.times[time]) || (map && map.theme) || 'day';
 
 export const MAPS = [
   { id: 'playa', name: 'Playa Caribe', blurb: 'Painted balcony houses, a giant sand castle and two piers over warm water: take the lifeguard deck and rule the beach.', theme: 'day', times: { day: 'day', dusk: 'sunset' }, noBoss: true },
   { id: 'tidewater', name: 'Tidewater Plaza', blurb: 'A Victorian seaside square: fight round the Jubilee clock tower, under the colonnade and along the promenade.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
+  { id: 'paraiso', name: 'Volcán Splash', blurb: 'A Caribbean and Hawaiian water park: slides round the centre tower, gingerbread houses, tiki bars and a volcano out at sea.', theme: 'day', times: { day: 'day', dusk: 'sunset' }, noBoss: true },
   { id: 'kelpline', name: 'Kelpline Terminal', blurb: 'A container terminal at shift change: a gantry crane straddles the pier between two moored ships. Mind the water.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
   { id: 'halyard', name: 'Halyard Marina', blurb: 'Floating docks, a tug on blocks and a car ferry moored across the middle. Mind the water.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
   { id: 'saltpan', name: 'Saltpan Basin', blurb: 'An open salt works: sunken pans and boardwalks round a wind pump, with the shed roof and salt heap as high ground.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
@@ -586,6 +611,7 @@ export const TOUCH = {
   edgeSteps: 1.4,           // keep this far (in steps) off the screen edge …
   edgeMin: 34,              // … but never closer than this in px: Android's back gesture owns the edge and cancels touches
   stickR: 4.6,              // movement stick radius, in steps
+  stickDead: 0.05, stickFull: 0.45,   // share of that radius where you start to walk / run at full speed
   topGuard: 0.16,           // the stick never starts above this fraction of the screen height
   // Camera gain for touch look. The mouse path is calibrated for pointer-lock counts, which are unbounded; a drag is
   // bounded by the screen, so a full-width swipe has to be able to turn you around. Scaled by settings.touchSensitivity.

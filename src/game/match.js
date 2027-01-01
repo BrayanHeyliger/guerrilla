@@ -214,7 +214,7 @@ export class Match {
   }
 
   update(dt) {
-    if (this.paused) return;
+    if (this.paused || this.replaying) return;
     this.stateT += dt;
     switch (this.state) {
       case 'intro':
