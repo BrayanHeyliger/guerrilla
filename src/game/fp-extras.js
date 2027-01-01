@@ -23,9 +23,10 @@ export class AimMark {
 
   update(m) {
     const me = m && !m.attract && m.state === 'playing' && !m.paused ? m.local : null;
+    if (!me?.alive) { if (!this.el.hidden) this.el.hidden = true; return; }   // (reading the window's height makes the browser lay the page out: not in the menus)
     const rig = G.game.rig;
     let best = null, bestD = innerHeight * 0.22;
-    if (me?.alive && rig.aiming && rig.fpK > 0.5 && rig.mode === 'follow') {
+    if (rig.aiming && rig.fpK > 0.5 && rig.mode === 'follow') {
       for (const a of m.actors) {
         if (a.team === me.team || !a.alive || a.form !== 'kid') continue;   // swimmers stay hidden
         const p = a.visualPos ? a.visualPos(chest) : chest.copy(a.pos);

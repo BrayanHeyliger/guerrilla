@@ -1604,8 +1604,9 @@ class Game {
     // the online lobby / hub stand in their own full-frame set (showcase): the attract match behind them is neither
     // simulated nor drawn while it's covered — it resumes exactly where it was when the set fades away
     const setUp = !!this.showcase?.fullFrame;
+    const hidden = setUp || (!!m?.attract && !!this.menus?.coversWorld);
     this.R.setSharp(setUp);
-    if (m && !(setUp && m.attract)) {
+    if (m && !(hidden && m.attract)) {
       m.updateController(dt);
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames
       for (let i = 0; i < sub; i++) m.update(dt / sub);
@@ -1703,7 +1704,7 @@ class Game {
     // are left out of it and get contact shadows (fx/contactShadows.js).
     // (the iPhone app runs medium for the web look, but keeps the cheap drawn-once stage shadows)
     const staticSh = this.touchMode && (this.settings.quality === 'low' || (this.settings.quality === 'medium' && !!globalThis.Capacitor?.isNativePlatform?.())) && !STATIC_SH_OFF;
-    this._bakeStaticShadow(sm, staticSh, !setUp && !this._skipRender);
+    this._bakeStaticShadow(sm, staticSh, !hidden && !this._skipRender);
     if (staticSh) { /* shadow map redrawn only on change (above) */ }
     else if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;
     if (this.contactShadows) {
@@ -1714,7 +1715,7 @@ class Game {
     const no3d = NO3D && G.mode !== 'match';
     if (!this._skipRender && !no3d) {
       this.R.resize();   // the canvas follows the window even while a picture screen covers the world
-      if (!setUp && this.menus?.current !== 'results') this.R.render();   // the results picture covers the world
+      if (!hidden && this.menus?.current !== 'results') this.R.render();   // the results picture covers the world
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
     }

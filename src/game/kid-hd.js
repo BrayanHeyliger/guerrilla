@@ -26,6 +26,14 @@ const faceUrl = (id, k) => new URL(`../../assets/kids/${id}-${k}.webp`, import.m
 const faceImages = (id) => { const s = id.endsWith('~') ? 's' : '', f = s ? id.slice(0, -1) : id; return _img[id] || (_img[id] = { color: load(faceUrl(f, 'c' + s)), relief: load(faceUrl(f, 'n' + s)) }); };   // 'nina~' = the half-size pair
 /** Reads the faces ahead of the screens that show many kids at once (small files; nothing goes to the GPU yet). */
 export const warmFaces = (ids) => { if (KHD.on) for (const id of ids) if (HD_CAST[id]) { faceImages(id); if (isTouchDevice()) faceImages(id + '~'); } };
+/** Decodes one kid's close-up pictures off the main thread; the returned check says when they are ready to draw. */
+export function readFace(char, small) {
+  const F = hdFace(char); if (!F) return () => true;
+  const im = F.key === undefined || F.key === 'own' ? _img.own : faceImages(F.key + (small ? '~' : '')), list = [im?.color, im?.relief].filter((i) => i?.decode);
+  let left = list.length; const one = () => { left--; };
+  for (const i of list) i.decode().then(one, one);
+  return () => left <= 0;
+}
 const _tex = new Map();
 
 function texture(key, img, srgb) {

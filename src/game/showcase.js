@@ -33,6 +33,7 @@ import { weaponKeyColor } from './character.js';
 import { getWeaponDef } from './character-weapons.js';
 import { trimKids } from './character-geo.js';
 import { trimCast } from './newkid.js';
+import { LOD_QUALITY, TIERS, T_GAME } from './character-lod.js';
 import { trimHeadgear } from './headgear.js';
 import { getPlasticMaterial, getInkMaterial } from './character-mats.js';
 import { GUN_SKINS } from './character-style.js';
@@ -1243,7 +1244,7 @@ export class Showcase {
     if (fresh) {
       this._clear();
       if (!this.stageL) this.stageL = this._buildLoadoutStage();
-      const c = new this.CharacterClass({ color: color.clone(), weapon, style: { ...look }, name: 'preview', isLocal: false });
+      const c = new this.CharacterClass({ color: color.clone(), weapon, style: { ...look }, name: 'preview', isLocal: false, tier: menuTier() });
       c._a = this._anim(); c._a.grounded = false;
       c._y = -1.6; c.root.position.set(0, -1.6, 0);
       this.scene.add(c.root);
@@ -1300,7 +1301,7 @@ export class Showcase {
     const kind = cause === 'preset' || cause === 'random' ? 'dip' : 'pop';
     const L = this.look;
     // still before the swap point of the running change → just retarget it
-    if (L && !L.swapped) { L.style = look; if (kind === 'dip' && L.kind === 'pop') { L.kind = 'dip'; } L.cause = cause; return; }
+    if (L && !L.swapped) { L.style = look; L.prep = this._prepare(look); if (kind === 'dip' && L.kind === 'pop') { L.kind = 'dip'; } L.cause = cause; return; }
     if (L || this.phase !== 'pose') { this.lookNext = { style: look, cause, kind }; return; }
     this._startLook(look, cause, kind);
   }
@@ -1308,15 +1309,34 @@ export class Showcase {
   _startLook(style, cause, kind) {
     // full turns only (they end where they started, so nothing has to unwind): outfit spins one way, hair the other
     const spin = cause === 'outfit' ? TAU : cause === 'hair' ? -TAU : 0;
-    this.look = { style, cause, kind, t0: this.t, swapped: false, landed: false, spin, dove: false };
+    this.look = { style, cause, kind, t0: this.t, prep: this._prepare(style), swapped: false, landed: false, spin, dove: false };
     this.danceBack = -1;
     if (kind === 'dip') { this.phase = 'dip'; this.chars[0].trigger('jump'); }
+  }
+
+  /** A real match (or its results) is in memory: cards are made one at a time, nothing kept between them. */
+  _busyWorld() { const m = G.game?.match; return !!m && !m.attract; }
+
+  /** A look is made in short steps, a few milliseconds per frame, while the kid on the stand keeps moving; the change itself
+   *  happens when it is ready. */
+  _prepare(style, tier = menuTier(), name = 'preview') {
+    const P = this.CharacterClass.prepare;
+    return { it: P ? P.call(this.CharacterClass, style, T_NAME[tier] || tier, name) : null, done: !P };
+  }
+  /** Runs one preparation until `end` (ms clock); true when finished. */
+  _advance(job, end) {
+    while (!job.done) {
+      let q; try { q = job.it.next(); } catch (e) { console.error('[showcase] prepare', e); q = { done: true }; }
+      if (q.done) job.done = true;
+      else if (q.value === 'wait' || performance.now() >= end) return false;
+    }
+    return true;
   }
 
   /** Replace the pedestal kid with one wearing `style` (pre-warmed off-screen so it appears mid-pose, not T-posed). */
   _swapChar(style, dance = 'lobby_pose') {
     const old = this.chars[0];
-    const c = new this.CharacterClass({ color: this.color.clone(), weapon: this.weapon || 'shooter', style: { ...style }, name: 'preview', isLocal: false });
+    const c = new this.CharacterClass({ color: this.color.clone(), weapon: this.weapon || 'shooter', style: { ...style }, name: 'preview', isLocal: false, tier: menuTier() });
     c._a = old ? old._a : this._anim();
     if (old) { c.root.position.copy(old.root.position); c.root.rotation.copy(old.root.rotation); c.root.scale.copy(old.root.scale); }
     if (dance) {
@@ -1327,7 +1347,7 @@ export class Showcase {
       for (let i = 0; i < n; i++) { a.time += warm / n; c.update(warm / n, a); }
       a.grounded = g;
     }
-    if (old) { this.scene.remove(old.root); old.dispose?.(); }
+    if (old) { this.scene.remove(old.root); old.dispose?.(c.shapes?.()); }
     this.scene.add(c.root);
     this.chars[0] = c;
     this.style = { ...style };
@@ -1469,7 +1489,8 @@ export class Showcase {
           this.fx.ripple(0, PED.ink, 0, 0.1, 0.7, 0.7);
           G.audio?.play?.('squid_in', { volume: 0.7 });
         }
-        if (x >= 1) {
+        if (x >= 1 && !L.prep.done) y = y1;      // stays under until the new look is made
+        else if (x >= 1) {
           c = this._swapChar(L.style, null);
           c._a.form = 'kid'; c._a.grounded = false;
           L.swapped = true;
@@ -1533,6 +1554,7 @@ export class Showcase {
       sy = 1 - 0.13 * wobble(tl, 15, 6.5);
       // look change: squash (anticipation) → swap at full squash under an ink pop → stretch hop with a twirl → settle
       if (L && L.kind === 'pop') {
+        if (!L.swapped && !L.prep.done) L.t0 = t;   // starts when the new look is made
         const lt = t - L.t0, ant = 0.085, T = 0.34, H = L.cause === 'outfit' ? 0.2 : 0.13;
         if (lt < ant) { sy *= 1 - 0.15 * Math.sin((Math.PI * 0.5 * lt) / ant); y -= 0.015 * (lt / ant); }
         else {
@@ -1731,6 +1753,7 @@ export class Showcase {
    *  during the set's cross-dissolves, which need the live world underneath (render() handles either case). */
   get fullFrame() {
     if (BEACH.has(this.mode) && this.chars.length && this.fadeIn >= 1 && this.beachK >= 1) return true;
+    if (this.mode === 'loadout' && this.chars.length && this.fadeIn >= 1) return true;   // its own backdrop hides everything
     return this.lobbyCovers;
   }
 
@@ -3051,7 +3074,7 @@ export class Showcase {
   }
   freePortraits() {
     trimKids(); trimCast(); trimHeadgear();
-    this._pq = [];
+    this._pq = []; this._pkid?.dispose(); this._pkid = null;
     this._pcache.clear();
     if (this._pflight) return;   // a read-back is still out: its target stays until the next match
     this._prt?.dispose(); this._prt8?.dispose();
@@ -3060,12 +3083,29 @@ export class Showcase {
 
   _portraitStep() {
     // the podium lights are aimed at the results stage; portraits wait until it's gone. Shaders first (see _warmup).
-    if (this.mode === 'results' || (!OVERLAY.has(this.mode) && this._out > 0 && this._lastMode === 'results')) return;
-    if (this._warmState !== 'done' || (this._pflight || 0) >= 2) return;
-    while (this._pq.length && !this._pq[0].cbs.length) this._pq.shift();
-    const job = this._pq.shift();
-    if (!job) return;
-    const t0 = performance.now();
+    if (this.mode === 'results' || (!OVERLAY.has(this.mode) && this._out > 0 && this._lastMode === 'results')) {
+      for (const j of this._pq) j.prep = null;   // half-made kids don't sit in memory beside a match
+      return;
+    }
+    if (this._warmState !== 'done') return;
+    const busy = (this._pflight || 0) >= 4;   // pictures still on their way back: go on making the next kids meanwhile
+    for (let i = this._pq.length - 1; i >= 0; i--) if (!this._pq[i].cbs.length) this._pq.splice(i, 1);
+    if (!this._pq.length) return;
+    // the first few are made side by side: while one waits for its pictures the next one goes on
+    const side = this._busyWorld() ? 1 : 4;
+    const t0 = performance.now(), until = t0 + SLICE, ok = (j) => j.req.kind === 'gun' || !!j.prep?.done;
+    let at = this._pq.findIndex((j, i) => i < side && ok(j));
+    if (at < 0 || busy) {
+      for (let i = 0; i < side && i < this._pq.length && performance.now() < until; i++) {
+        const j = this._pq[i];
+        if (ok(j)) continue;
+        if (!j.prep) j.prep = this._prepare(j.req.style, cardTier(j.req), 'portrait');
+        this._advance(j.prep, until);
+      }
+      at = this._pq.findIndex((j, i) => i < side && ok(j));
+      if (at < 0 || busy || performance.now() - t0 > 2) return;   // the picture itself gets a frame of its own
+    }
+    const job = this._pq.splice(at, 1)[0];
     let read = null;
     try { read = this._renderPortrait(job.req); } catch (e) { console.error('[showcase] portrait', e); }
     this.portraitMs = performance.now() - t0;
@@ -3174,8 +3214,9 @@ export class Showcase {
     if (idle) { this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout'); this._setColor(col); }
     // kind 'gun': the water gun alone, in the colour picked for it, side on (Loadout's big picture)
     const gun = kind === 'gun' ? this._gunModel(req.weapon || 'shooter', req.style?.guns?.[req.weapon] ?? req.style?.gun, col) : null;
-    const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false });
-    if (!gun && isTouchDevice() && (kind === 'body' || S <= 160)) c.setLod?.('game');   // small on a phone: the close-up tier would not show
+    const tier = gun ? undefined : T_NAME[cardTier(req)];
+    const c = gun ? { root: gun, setDance() {}, update() {}, dispose() {} } : new this.CharacterClass({ color: col.clone(), weapon: req.weapon || 'shooter', style: { ...req.style }, name: 'portrait', isLocal: false, tier });
+    if (tier && isTouchDevice()) c.setLod?.(tier);
     const a = this._anim();
     c.setDance(kind === 'body' && !req.smile ? 'lobby_pose' : 'menu_idle');
     if (req.smile) c.smile?.();
@@ -3240,7 +3281,9 @@ export class Showcase {
     r.autoClear = prevAuto;
     r.shadowMap.needsUpdate = true; // the pedestal render after us needs its own shadow pass
     // restore
-    this.scene.remove(c.root); c.dispose?.();
+    // the last card's kid leaves when the next one is drawn: the shapes they share stay on the graphics card
+    this.scene.remove(c.root); this._pkid?.dispose(c.shapes?.()); this._pkid = null;
+    if (this._pq.length && c.shapes && !this._busyWorld()) this._pkid = c; else c.dispose?.();
     for (const o of hidden) o.visible = true;
     if (idle) this._setColor(keepCol);
     return read.then(() => {
@@ -3265,7 +3308,7 @@ export class Showcase {
       if (!this.stageL) this.stageL = this._buildLoadoutStage();
       const stageWas = this.stageL.group.visible;
       this.stageL.group.visible = true;
-      const c = (this._warmChar = new this.CharacterClass({ color: this.color.clone(), weapon: 'shooter', style: this._profileStyle(), name: 'warm', isLocal: false }));
+      const c = (this._warmChar = new this.CharacterClass({ color: this.color.clone(), weapon: 'shooter', style: this._profileStyle(), name: 'warm', isLocal: false, tier: menuTier() }));
       this.scene.add(c.root);
       this._aimLights(this._tgt.set(0, 0.8, 0), 1, 'loadout');
       this.scene.environment = G.env?.envMap || null;
@@ -3341,8 +3384,23 @@ export class Showcase {
     r.render(this._bd, this.compCam);
   }
 
+  /** Shaders made for the menus stay ready: three drops a shader with the last kid wearing it, so every new look compiled
+   *  the same ones again, and on a phone that is most of the wait after a tap. */
+  _keepShaders(from) {
+    const P = this.r.info.programs; if (!P) return;
+    for (let i = Math.max(0, from); i < P.length; i++) if (!P[i].iwKept && (this._kept = this._kept || 0) < 120) { P[i].iwKept = true; P[i].usedTimes++; this._kept++; }
+  }
+
   render() {
-    if (this._pq.length) this._portraitStep();
+    const n0 = this.r.info.programs?.length || 0;
+    this._render();
+    this._keepShaders(n0);
+  }
+  _render() {
+    const prep = this.look && !this.look.swapped ? this.look.prep : null;
+    if (prep && !prep.done) this._advance(prep, performance.now() + SLICE);   // what was tapped comes before the cards
+    else if (this._pq.length) this._portraitStep();
+    if (this._pkid && (!this._pq.length || this.mode === 'results')) { this._pkid.dispose(); this._pkid = null; }   // no more cards coming: nothing to share with
     const r = this.r, W = innerWidth, H = innerHeight;
     this._fdt = 1 / 60;
     const L = this.lob, setA = L && L.ready && L.set ? L.k : 0;
@@ -3394,6 +3452,11 @@ export class Showcase {
   }
 }
 const _c1 = new THREE.Color();
+const SLICE = 7;   // ms of a menu frame that may go to building looks
+const T_NAME = TIERS;
+// on a phone's small card a whole kid looks the same one level down; heads (helmets, hats, masks) fill theirs and keep the close-up one
+const cardTier = (req) => (isTouchDevice() && req.kind !== 'head' && req.kind !== 'face' ? T_GAME : menuTier());
+const menuTier = () => (LOD_QUALITY[G.settings?.quality] || LOD_QUALITY.high).menu;
 // a live layout box (offset chain: transform-free, so mid-animation panels measure where they will rest)
 function domBox(sel) {
   const list = document.querySelectorAll(sel);

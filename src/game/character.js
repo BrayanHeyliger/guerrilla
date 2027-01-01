@@ -24,7 +24,7 @@ import { PLAYER } from '../config.js';
 import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
-  getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo, STANCE,
+  getKidShared, getHairStyle, getHairMeta, getRestPositions, getBoneInverses, getClothGeo, clothSteps, STANCE,
   jetSplashGeo,
 } from './character-geo.js';
 import {
@@ -41,7 +41,7 @@ import { TIERS, T_HERO, T_GAME, T_FAR, LOD_QUALITY, KID_H, FADE_S, heroInMatch, 
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
-import { newKidGeometry, newKidMaterials, stripOldHead, hoodFit, headScale } from './newkid.js';
+import { newKidGeometry, newKidMaterials, warmFace, stripOldHead, hoodFit, headScale } from './newkid.js';
 import { CAST } from './cast.js';
 import { SURFER_LOOKS } from './surfer-looks.js';
 import { buildHelmet, addCrabGear, closeNeck, HELMET_KINDS, SNACK_HOOD_OF } from './helmets.js';
@@ -141,6 +141,13 @@ const _gO = new THREE.Vector3(), _gHit = { hit: false, dist: 0, point: new THREE
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), XAX = new THREE.Vector3(1, 0, 0), YAX = new THREE.Vector3(0, 1, 0);
 const _sEnd = new THREE.Quaternion(), _sQp = new THREE.Quaternion(), _sQa = new THREE.Quaternion(), _sQb = new THREE.Quaternion(), _sP = new THREE.Vector3(), _sT = new THREE.Vector3(), _sPole = new THREE.Vector3();
 const IDENT = new THREE.Matrix4();
+// three forgets a hand-written shader with the last material that used it, and the next kid would compile it again: one
+// small material of each kind stays behind (colours and numbers only)
+const _held = new Set();
+function letGo(m) {
+  if (m.isShaderMaterial && G.renderer?.properties?.get(m).programs?.size) { const code = m.vertexShader + m.fragmentShader; if (!_held.has(code)) { _held.add(code); return; } }
+  m.dispose();
+}
 const NO_GEO = new THREE.BufferGeometry();   // what a released kid's meshes point at
 const _cW = new THREE.Color(1, 1, 1);
 const _vVH = new THREE.Vector2(), _lodC = new THREE.Vector3(), _lodK = new THREE.Vector3();
@@ -616,6 +623,38 @@ function neonKit() {
   return neonCache;
 }
 
+/** Everything a look decides before anything is built: the full style, helmet or hood, hat, body type. */
+function readStyle(o, st, seed) {
+  o.style = resolveStyle(st, seed);
+  // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
+  o.helmetKind = (o.style.helmet == null || o.style.helmet < 0) ? null : HELMET_KINDS[o.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
+  // beach snacks (toon 28-35): an WaterRumble-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
+  o.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
+  // a helmet from the shop (style.helm) goes on instead of the hood
+  o.shopHelmet = SHOP_HELMETS[(o.style.helm | 0) - 1] || null;
+  const cast = INK_ON ? CAST[o.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
+  // the clothes you pick win over their own
+  if (cast?.suit && !(o.style.suit | 0) && !(o.style.top | 0) && !(o.style.pants | 0) && !(o.style.shoe | 0) && o.style.outfit === cast.look.outfit) o.style = { ...o.style, suit: cast.suit };
+  // ...and everyone else starts in their own top, so the squad is not one colour
+  const mine = INK_ON && !cast ? SURFER_LOOKS[o.style.char] : null;
+  if (mine?.top && !(o.style.suit | 0) && !(o.style.top | 0)) o.style = { ...o.style, top: mine.top };
+  // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
+  // (a chosen hat or mask wins over the costume's own hat, which would hide it)
+  const hat = !o.shopHelmet && !(o.style.gorro | 0) && !(o.style.mask | 0) && INK_ON ? STYLE.SUITS?.[o.style.suit | 0]?.hood : null;
+  o.costumeHat = !!hat;
+  if (hat) o.shopHelmet = { id: hat };
+  if (o.shopHelmet) { o.helmetKind = o.shopHelmet.id; o.hoodKind = o.shopHelmet.id; }   // shop helmets are hoods: the face shows
+  // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
+  o.crabSuit = o.shopHelmet?.id === 'h_cangrejo_pro';
+  // an open beach hat (GORROS): only on a bare head; it covers the hair
+  o.beachHat = o.shopHelmet || o.helmetKind ? null : SHOP_HATS[(o.style.gorro | 0) - 1] || null;
+  if (o.crabSuit) { o.hoodKind = o.shopHelmet.id; o.style = { ...o.style, suit: 0, top: 5, shoe: 3 }; }
+  // whose loose strands show: nobody's under a helmet or a hat, nor on a surfer with a haircut of their own
+  o.strands = o.helmetKind || o.beachHat || (INK_ON && SURFER_LOOKS[o.style.char]) ? null : o.style;
+  o.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
+  o.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(o.style)) : null;   // the surfer's body type (looks only)
+}
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -626,33 +665,8 @@ export class Character {
     const st = opts.style || {};
     const seed = hashStr(this.name);
     this.seed = seed;
-    this.style = resolveStyle(st, seed);
+    readStyle(this, st, seed);
     this.rng = mulberry(seed);
-    // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
-    this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
-    // beach snacks (toon 28-35): an WaterRumble-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    this.hoodKind = null;   // surfers are bare-headed; hoods and helmets come from CASCOS (style.helm)
-    // a helmet from the shop (style.helm) goes on instead of the hood
-    this.shopHelmet = SHOP_HELMETS[(this.style.helm | 0) - 1] || null;
-    const cast = INK_ON ? CAST[this.style.char] : null;   // a cast kid wears their own clothes unless a costume is picked
-    // the clothes you pick win over their own
-    if (cast?.suit && !(this.style.suit | 0) && !(this.style.top | 0) && !(this.style.pants | 0) && !(this.style.shoe | 0) && this.style.outfit === cast.look.outfit) this.style = { ...this.style, suit: cast.suit };
-    // ...and everyone else starts in their own top, so the squad is not one colour
-    const mine = INK_ON && !cast ? SURFER_LOOKS[this.style.char] : null;
-    if (mine?.top && !(this.style.suit | 0) && !(this.style.top | 0)) this.style = { ...this.style, top: mine.top };
-    // a job costume brings its own hat hood, unless you chose a helmet or a hood yourself
-    // (a chosen hat or mask wins over the costume's own hat, which would hide it)
-    const hat = !this.shopHelmet && !(this.style.gorro | 0) && !(this.style.mask | 0) && INK_ON ? STYLE.SUITS?.[this.style.suit | 0]?.hood : null;
-    this.costumeHat = !!hat;
-    if (hat) this.shopHelmet = { id: hat };
-    if (this.shopHelmet) { this.helmetKind = this.shopHelmet.id; this.hoodKind = this.shopHelmet.id; }   // shop helmets are hoods: the face shows
-    // Cangrejo Pro is a whole costume: the hood leaves the face showing, with its own top and shoes
-    this.crabSuit = this.shopHelmet?.id === 'h_cangrejo_pro';
-    // an open beach hat (GORROS): only on a bare head; it covers the hair
-    this.beachHat = this.shopHelmet || this.helmetKind ? null : SHOP_HATS[(this.style.gorro | 0) - 1] || null;
-    if (this.crabSuit) { this.hoodKind = this.shopHelmet.id; this.style = { ...this.style, suit: 0, top: 5, shoe: 3 }; }
-    this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
-    this.body = INK_ON ? (cast ? BODY_TYPES[cast.body] || null : bodyTypeOf(this.style)) : null;   // the surfer's body type (looks only)
     this.color = new THREE.Color();
     this.enemyColor = new THREE.Color('#2f5bff');
     /** Distance from root to the wall surface while climbing (engine keeps the player centre this far off the wall). */
@@ -702,6 +716,8 @@ export class Character {
       this._camOK = true; this._rendered = true; this._camFrame = renderer.info.render.frame;
     };
 
+    // the first detail level: menus name the one they will show, so the other is never built for nothing
+    this._tier0 = opts.tier === undefined ? T_GAME : typeof opts.tier === 'string' ? Math.max(0, TIERS.indexOf(opts.tier)) : opts.tier;
     this._buildRig();
     this.toon = this.toonOn ? buildToon(this, this.style.toon, this.style) : null;
     this._gunSkin = null;   // water-gun skin, picked per weapon (_getWeapon)
@@ -798,10 +814,28 @@ export class Character {
   }
 
   // ---------------------------------------------------------------------------------------------
+  /** Builds ahead, in short steps, the shapes a kid with this look will ask for (they wait in the shared stores), so that
+   *  making the kid afterwards is quick. `yield 'wait'` = nothing to do until a picture has been read. */
+  static* prepare(style, tier = 'hero', name = 'preview') {
+    const o = {}; readStyle(o, style || {}, hashStr(name));
+    const S = o.style, K = getKidShared(tier), made = [];
+    made.push(yield* clothSteps(S, tier)); yield;
+    getHairMeta(o.strands); yield;
+    if (o.strands) { const h = getHairStyle(S, tier); yield; if (INK_ON && S.hair !== STYLE.AFRO) { narrowHair(h.geo); yield; } }
+    if (INK_ON) {
+      const NK = newKidGeometry(o.helmetKind ? null : S.char, tier); yield;
+      made.push(stripOldHead(K.skin)); yield;
+      if (o.helmetKind) made.push(hoodFit(NK.head), hoodFit(NK.neck, true)); else { made.push(NK.head, NK.neck, NK.ears); yield; void (o.beachHat ? NK.hatHair : NK.hair); }
+      yield;
+      if (o.body) { const rest = getRestPositions(o.strands); for (const g of made) { bodyGeometry(g, o.body, rest); yield; } }
+      const ready = warmFace(STYLE.SKIN_TONES[S.skin] || STYLE.SKIN_TONES[0], S.char, tier); yield;
+      if (tier === 'hero') for (let n = 0; n < 15 && !ready(); n++) yield 'wait';   // (the half-size pictures of the cards are quick)
+    }
+  }
+
   _buildRig() {
-    const hair = getHairStyle(this.style);   // keyed on the style object (hair + hat + brows)
-    this.hairMeta = hair.meta;
-    const rest = getRestPositions(this.style);
+    this.hairMeta = getHairMeta(this.strands);   // keyed on the style object (hair + hat + brows)
+    const rest = getRestPositions(this.strands);
     const bones = []; const byName = {};
     const yxz = new Set(['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'clavR']);
     for (const n of BONE_NAMES) {
@@ -814,11 +848,11 @@ export class Character {
     }
     this.bones = byName; this.boneList = bones;
     this.rest = rest;
-    this.skeleton = new THREE.Skeleton(bones, getBoneInverses(this.style));
+    this.skeleton = new THREE.Skeleton(bones, getBoneInverses(this.strands));
     // body meshes live in LOD tiers (character-lod.js): hero / game / far sets, each built on first use and all bound to
     // this one skeleton; _updateLod shows one (or two, dither cross-fading). Starts on the game tier.
     this.lodSets = [null, null, null];
-    this._setTier(T_GAME);
+    this._setTier(this._tier0);
     if (this.helmetKind) {
       const pal = HELMET_PALS[(this.seed >>> 3) % HELMET_PALS.length];
       const hm = buildHelmet(this.helmetKind, this.shopHelmet?.c1 ?? pal[0], this.shopHelmet?.c2 ?? pal[1], !!this.shopHelmet && !BEACH_HOODS.has(this.shopHelmet.id)); hm.position.sub(rest.head);
@@ -1080,11 +1114,12 @@ export class Character {
   // ---------------------------------------------------------------------------------------------
   _tierParts(t) {
     const tn = TIERS[t];
-    const K = getKidShared(tn), H = getHairStyle(this.style, tn);
+    const K = getKidShared(tn);
     // under a hood or helmet every kid keeps the plain head shape, so the face fits the opening
     const cast = INK_ON ? CAST[this.style.char] : null;
     const NK = INK_ON ? newKidGeometry(this.helmetKind ? null : this.style.char, tn) : null;
     const cut = INK_ON ? SURFER_LOOKS[this.style.char] : null;   // a surfer's own haircut replaces the old hair
+    const H = this.strands ? getHairStyle(this.style, tn) : null;
     if (NK && !this.mats.nkFace) {
       this.nkBlink = { value: 0 };
       const M = newKidMaterials(STYLE.SKIN_TONES[this.style.skin] || STYLE.SKIN_TONES[0], STYLE.HAIR_COLORS[this.style.hairCol] || STYLE.HAIR_COLORS[0], this.nkBlink, this.style.char, tn);
@@ -1101,7 +1136,7 @@ export class Character {
         ...(this.helmetKind || !(cut || (this.style.hair === STYLE.AFRO && !this.beachHat)) || !(this.beachHat ? NK.hatHair : NK.hair) ? [] : [{ key: 'afro', geo: this.beachHat ? NK.hatHair : NK.hair, mat: 'nkHair', shadow: true }])]
         : [{ key: 'eyes', geo: K.eyes, mat: 'eye', shadow: false }]),
     ];
-    for (const x of [...(K.extra || []), ...(this.helmetKind || this.beachHat || cut ? [] : H.extra || [])]) {
+    for (const x of [...(K.extra || []), ...(H?.extra || [])]) {
       if (!x || !x.geo || (x.tiers && !x.tiers.includes(tn))) continue;
       parts.push({ key: x.name || 'part' + parts.length, geo: x.geo, mat: x.mat || 'skin', shadow: x.shadow !== false, order: x.renderOrder || 0 });
     }
@@ -1525,16 +1560,19 @@ export class Character {
     return out.copy(HEAD_CTR).applyMatrix4(this.bones.head.matrixWorld);
   }
 
-  dispose() {
+  /** The shapes this kid is drawn with. */
+  shapes(out = new Set()) { this.root.traverse((o) => { if (o.geometry) out.add(o.geometry); }); return out; }
+  /** `keep`: shapes another kid is about to draw with (they stay on the graphics card instead of going up again). */
+  dispose(keep = null) {
     LIVE.delete(this);
     this.root.parent?.remove(this.root);
-    for (const k of ['skin', 'cloth', 'hair', 'eye', 'fill', 'squid', 'squidGhost', 'glow']) this.mats[k].dispose();
-    for (const m of this._ownMats) m.dispose();
-    for (const D of this.matsD) for (const k in D) D[k].dispose();
+    for (const k of ['skin', 'cloth', 'hair', 'eye', 'fill', 'squid', 'squidGhost', 'glow']) letGo(this.mats[k]);
+    for (const m of this._ownMats) letGo(m);
+    for (const D of this.matsD) for (const k in D) letGo(D[k]);
     for (const k in this.weapons) for (let w = this.weapons[k]; w; w = w.left) { for (const m of w.lamps) m.dispose(); w.coil?.dispose(); }
     // Free every shape this kid was drawn with. Hats, helmets, hair and props built for one kid were never released, so
     // each match left more behind until iOS closed the game. A shape shared with another kid just uploads again.
-    this.root.traverse((o) => { if (!o.geometry) return; o.geometry.dispose(); o.geometry = NO_GEO; });
+    this.root.traverse((o) => { if (!o.geometry) return; if (!keep?.has(o.geometry)) o.geometry.dispose(); o.geometry = NO_GEO; });
     this.toon?.dispose();
     this.skeleton.dispose();
     // whatever still remembers this player (a pooled shot, a bot's last target) keeps a name, not the shapes and faces

@@ -8,7 +8,7 @@ import { CAST, CAST_IDS } from './cast.js';
 import { CAST_FACES } from './cast-data.js';
 import { SURFER_LOOKS } from './surfer-looks.js';
 import { haircut } from './surfer-hair.js';
-import { KHD, hdFace, hdMaterials, hdAfro, hdEars, warmFaces } from './kid-hd.js';
+import { KHD, hdFace, hdMaterials, hdAfro, hdEars, warmFaces, readFace } from './kid-hd.js';
 import { hdHaircut } from './kid-hair.js';
 
 const S = 0.00217;                                   // model px → metres
@@ -294,11 +294,12 @@ const PARTS = {                                         // [centre x, centre y, 
 const PLAIN = 'dani';                                   // no marks on it: the base under every mix
 const faceImage = (id, key) => (CAST[id] ? _castImg[id][key] : _img[key]);
 
+const SOFT = { willReadFrequently: true };               // painted in memory: reading it back never waits for the graphics card
 function mixFace(F, key) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 384;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', SOFT);
   g.drawImage(faceImage(PLAIN, key), 0, 0, 768, 384);
-  const patch = document.createElement('canvas'), pg = patch.getContext('2d');
+  const patch = document.createElement('canvas'), pg = patch.getContext('2d', SOFT);
   for (const part of ['nose', 'mouth', 'eyes', 'brows']) for (const [x, y, rx, ry] of PARTS[part]) {
     // the base feature goes first (plain skin from the forehead), then the new one with a soft edge
     for (const [img, sx, sy] of [[faceImage(PLAIN, key), x, 128], [faceImage(F[part], key), x, y]]) {
@@ -348,7 +349,7 @@ function faceTextures(skinHex, char) {
   if (T) return T;
   // the cast paints smaller on phones: up to twelve more faces may be alive at once
   const W = hdFace(char && SURFER_LOOKS[char] ? char : undefined) && SURFER_LOOKS[char] ? 384 : isTouchDevice() ? (SURFER_LOOKS[char] ? 384 : 512) : 768, H = W / 2;   // the features come from the close-up file in HD
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = skinHex; g.fillRect(0, 0, W, H); return c; };
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = skinHex; g.fillRect(0, 0, W, H); return c; };
   const tone = [1, 3, 5].map((i) => parseInt(skinHex.slice(i, i + 2), 16));
   const k = tone.map((v, c) => v / [163, 83, 68][c]);
   const br = BASE[0] / (BASE[0] + BASE[1] + BASE[2]), bg = BASE[1] / (BASE[0] + BASE[1] + BASE[2]);
@@ -453,6 +454,11 @@ const light = (c, k) => c.multiplyScalar(Math.min(k, 0.58 / Math.max(c.r, c.g, c
 // the shaved band in the hair's own hue: seen through short hair the sky greys it, so it is painted a little richer
 const stubble = (c) => { const l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11, k = 1 + 0.45 * (1 - Math.min(1, l / 0.25)); c.setRGB(Math.max(0, l + (c.r - l) * k), Math.max(0, l + (c.g - l) * k), Math.max(0, l + (c.b - l) * k)); return c.multiplyScalar(0.66); };
 
+/** Paints a kid's face ahead of time and has its pictures read; returns () => true once they are. */
+export function warmFace(skinHex, char, tier = 'hero') {
+  faceTextures(skinHex, char);
+  return readFace(SURFER_LOOKS[char] ? char : undefined, tier !== 'hero' && isTouchDevice());
+}
 /** Per-kid materials. `blink` is the kid's own { value } (0 open … 1 shut). `tier` = the detail it is first seen at: on a
  *  phone, kids met in a match (never large on screen) use the half-size faces, a quarter of the memory. */
 export function newKidMaterials(skinHex, hairHex, blink, char, tier = 'hero') {

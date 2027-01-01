@@ -45,7 +45,9 @@ const TEX = {
   sizzle: { dur: 2, rate: 450, crackle: true, d: [0.0006, 0.003], amp: [0.05, 1] },
 };
 const texCache = new WeakMap();
-export function texture(ctx, kind) {
+export function texture(ctx, kind) { const it = textureSteps(ctx, kind); let r; do r = it.next(); while (!r.done); return r.value; }
+/** The same, in short steps, so making them never holds up the menu. */
+function* textureSteps(ctx, kind) {
   let m = texCache.get(ctx);
   if (!m) { m = new Map(); texCache.set(ctx, m); }
   let buf = m.get(kind);
@@ -59,6 +61,7 @@ export function texture(ctx, kind) {
   const lerp = (r, x) => r[0] + (r[1] - r[0]) * x;
   const n = Math.floor(s.rate * s.dur), atk = 0.0012 * sr;
   for (let k = 0; k < n; k++) {
+    yield;
     const start = Math.floor(rnd() * len);
     const dec = lerp(s.d, rnd()) * sr, amp = lerp(s.amp, Math.pow(rnd(), 3));
     const L = Math.min(len, Math.floor(dec * 5));
@@ -164,7 +167,16 @@ export class AudioEngine {
   // pre-render grain textures in idle slices so the first swim/roll doesn't hitch
   _warm() {
     const kinds = Object.keys(TEX);
-    const step = () => { const k = kinds.shift(); if (!k || !this.ctx) return; texture(this.ctx, k); setTimeout(step, 40); };
+    let it = null;
+    const step = () => {
+      if (!this.ctx) return;
+      const end = performance.now() + 4;
+      while (performance.now() < end) {
+        if (!it) { const k = kinds.shift(); if (!k) return; it = textureSteps(this.ctx, k); }
+        if (it.next().done) it = null;
+      }
+      setTimeout(step, 24);
+    };
     setTimeout(step, 60);
   }
 

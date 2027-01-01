@@ -13,14 +13,14 @@ import { TOP } from './garment-spec.js';
 const V3 = THREE.Vector3, TAU = Math.PI * 2, PI = Math.PI;
 const C = { gold: '#f2c14e', steel: '#c9ced6', black: '#17171c', leather: '#4a2c1a', white: '#fbf8f2', navy: '#1b2338' };
 
-export function addGarments(B, lv, spec) {
+export function* garmentSteps(B, lv, spec) {
   const X = kit(B, lv);
-  if (spec.legs) for (const s of ['L', 'R']) trouser(X, s, spec.legs);
-  if (spec.arms) for (const s of ['L', 'R']) sleeve(X, s, spec.arms, spec.suit);
-  if (spec.shoe) shoes(X, spec.shoe);
-  if (spec.suit) DRESS[spec.suit]?.(X, SUITS[spec.suit]);
-  if (spec.top) TOPDRESS[TOP[spec.top]]?.(X, TOPS[spec.top]);
-  if (spec.pants) PANTS[spec.pants]?.(X, BOTTOMS[spec.pants]);
+  if (spec.legs) for (const s of ['L', 'R']) { trouser(X, s, spec.legs); yield; }
+  if (spec.arms) for (const s of ['L', 'R']) { sleeve(X, s, spec.arms, spec.suit); yield; }
+  if (spec.shoe) { shoes(X, spec.shoe); yield; }
+  if (spec.suit) { DRESS[spec.suit]?.(X, SUITS[spec.suit]); yield; }
+  if (spec.top) { TOPDRESS[TOP[spec.top]]?.(X, TOPS[spec.top]); yield; }
+  if (spec.pants) { PANTS[spec.pants]?.(X, BOTTOMS[spec.pants]); yield; }
 }
 
 // ---- kit -----------------------------------------------------------------------------------------------------------

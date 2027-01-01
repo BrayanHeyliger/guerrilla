@@ -73,6 +73,7 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
     show(MODES.find((m) => m.id === cur) || MODES[0]);
     return {
       el, initial: rows.find((c) => c._mode === cur) || rows[0],
+      covers: () => performance.now() - this._shownAt > 700,   // its own painted ground, edge to edge, once it has come in
       onFocus: (f) => { if (f && f._mode && this._navFocus) show(MODES.find((m) => m.id === f._mode)); },
       onNav: (dir) => this._graphNav(graph, dir),
     };
@@ -96,9 +97,10 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
     const timeOf = (id) => this._stageTime(id);
 
     const art = h('div', { class: 'pl-art' });
+    let covered = false;   // the map's picture fills the screen: main.js need not draw the 3D world under it
     const showArt = () => {
       const img = h('img', { src: stageArt(st.mapId, timeOf(st.mapId)), alt: '', draggable: 'false' });
-      const swap = () => { img.classList.add('is-on'); const olds = [...art.children].filter((c) => c !== img); setTimeout(() => olds.forEach((o) => o.remove()), 450); };
+      const swap = () => { img.classList.add('is-on'); const olds = [...art.children].filter((c) => c !== img); setTimeout(() => { olds.forEach((o) => o.remove()); covered = true; }, 450); };
       img.addEventListener('load', () => requestAnimationFrame(swap), { once: true });
       art.appendChild(img);
     };
@@ -187,6 +189,7 @@ export function installPlay(Menus, { modeOf, stageArt, BOSS_DURATIONS }) {
     let placed = false;
     return {
       el, initial: selTile(),
+      covers: () => covered,
       onFocus: (f) => {
         if (!f._mid) return;
         if (this._navFocus) select(f._mid);

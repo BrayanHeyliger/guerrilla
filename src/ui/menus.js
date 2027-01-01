@@ -446,6 +446,9 @@ export class Menus {
     return this._nav(dir);
   }
 
+  /** This screen is an opaque picture from edge to edge: the world behind it is neither moved nor drawn. */
+  get coversWorld() { return !!(this.current && this._scr?.covers?.()); }
+
   /** main.js: can this build show `name`? (online screens are new) */
   hasScreen(name) { return SCREENS.includes(name); }
 

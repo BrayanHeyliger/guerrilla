@@ -41,10 +41,14 @@ export function hdHaircut(name, tier, hat = false) {
   /** path(t) → point; up = which way is out of the head; flat < 1 presses it onto the head. */
   const strand = (path, rad, { sides, steps, up, flat = 1, seed = rnd(), shade = () => 1, a0 = 0, a1 = 1 }) => {
     const su = seed * 3.1, sv = seed * 7.7;
+    let t = 0, r = 0;
     grid(steps, sides, (i, j, p) => {
-      const t = i / steps, r = Math.max(rad(t), 0.0002), th = (j / sides) * Math.PI * 2;
-      path(t, _q); path(Math.min(1, t + 0.02), _t); path(Math.max(0, t - 0.02), _a); _t.sub(_a).normalize();
-      up(_q, _n); _b.crossVectors(_t, _n).normalize(); _n.crossVectors(_b, _t).normalize();
+      const th = (j / sides) * Math.PI * 2;
+      if (j === 0) {                                     // the ring's place and frame: once for all its points
+        t = i / steps; r = Math.max(rad(t), 0.0002);
+        path(t, _q); path(Math.min(1, t + 0.02), _t); path(Math.max(0, t - 0.02), _a); _t.sub(_a).normalize();
+        up(_q, _n); _b.crossVectors(_t, _n).normalize(); _n.crossVectors(_b, _t).normalize();
+      }
       p.copy(_q).addScaledVector(_b, Math.cos(th) * r).addScaledVector(_n, Math.sin(th) * r * flat);
       const s = Math.sin(th); return [shade(t) * (0.62 + 0.38 * sstep(-0.3, 0.8, flat < 1 ? s : 0.5 + 0.5 * s)), along(a0 + (a1 - a0) * t), su + Math.cos(th) * r, sv + Math.sin(th) * r];
     }, true);
